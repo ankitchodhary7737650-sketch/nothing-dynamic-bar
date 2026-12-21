@@ -45,8 +45,9 @@ public class DynamicOverlayService extends Service {
             }
             if (ACTION_TEST_POPUP.equals(act) && DynamicNotchController.active != null) {
                 DynamicNotchController.active.showNotifPopup(
+                        getPackageName(),
                         "DYNAMIC BAR", "Notification Pop-up",
-                        "3 second mein ye auto hide hokar camera ke peeche chala jaayega.",
+                        "Auto-hides behind camera after timer completes.",
                         "", "#5FE2FF");
             }
         }

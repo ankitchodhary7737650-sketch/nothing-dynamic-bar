@@ -250,9 +250,29 @@
   .score-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; gap: 6px; padding: 7px 8px; border-radius: 12px; background: var(--pill-chip); }
   .score-line .tm { font-family: var(--font-dot); font-size: 10px; color: var(--pill-muted); }
   .score-line .sc { font-family: var(--font-dot); font-size: 15px; font-weight: 700; }
-  .tile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
-  .tile { border: 1px solid rgba(255,255,255,0.18); background: var(--pill-chip); color: var(--pill-fg); border-radius: 13px; padding: 9px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; cursor: pointer; }
-  .tile.on { background: var(--red); color: #fff; border-color: transparent; }
+  .tile-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 8px; }
+  .tile {
+    position: relative; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.28);
+    background: linear-gradient(145deg, rgba(44,50,62,0.88), rgba(14,17,24,0.92), rgba(30,36,46,0.9));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -1px 0 rgba(255,255,255,0.08), 0 6px 14px rgba(0,0,0,0.38);
+    color: #fff; border-radius: 17px; padding: 10px 3px 8px;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 4px; font-size: 9.5px; font-weight: 600; font-family: var(--font-dot); cursor: pointer;
+    transition: transform 0.14s, border-color 0.2s;
+  }
+  .tile::before {
+    content: ''; position: absolute; top: 1px; left: 10%; right: 10%; height: 42%;
+    border-radius: 14px; background: linear-gradient(180deg, rgba(255,255,255,0.24), transparent);
+    pointer-events: none;
+  }
+  .tile:active { transform: scale(0.92); }
+  .tile.on {
+    border-color: var(--red);
+    background: linear-gradient(145deg, rgba(75,18,24,0.92), rgba(20,16,22,0.95));
+    box-shadow: 0 0 14px rgba(215,25,33,0.45), inset 0 1px 0 rgba(255,255,255,0.35);
+    color: #fff;
+  }
   .amp-bars { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 28px; margin-top: 8px; }
   .amp-bars span { width: 4px; border-radius: 2px; background: var(--cyan); min-height: 3px; }
   .stage-hint { margin-top: 9px; font-size: 10px; color: var(--muted); font-family: var(--font-dot); text-align: center; }
@@ -332,7 +352,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.0</span></div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.1</span></div>
         <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
@@ -534,7 +554,29 @@
     mic: '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>',
     head: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
     zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    torch: '<path d="M7 2h10v3l-2.5 3.5V20a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2V8.5L7 5V2z"/><circle cx="12" cy="14" r="1.4" fill="currentColor" stroke="none"/>',
+    wifi: '<path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/>',
+    bt: '<path d="m6.5 7.5 11 9-5.5 4.5V3l5.5 4.5-11 9"/>',
+    flight: '<path fill="currentColor" stroke="none" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>',
+    pin: '<path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7z"/><circle cx="12" cy="9" r="2.2"/>',
+    hotspot: '<path d="M12 12v8M8.5 15.3a5 5 0 1 1 7 0M5.5 17.8a9 9 0 1 1 13 0"/><circle cx="12" cy="10" r="1.5" fill="currentColor" stroke="none"/>',
+    moon: '<path fill="currentColor" stroke="none" d="M20.3 14.6A8.5 8.5 0 0 1 9.4 3.7a.8.8 0 0 0-1-1A10 10 0 1 0 21.3 15.6a.8.8 0 0 0-1-1z"/>',
+    cam: '<path d="M4 8l3-3h10l3 3v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/>',
+    calc: '<path d="M6 7h5M8.5 4.5v5M14 7h4M6 15l4 4M10 15l-4 4M14 15.5h4M14 18.5h4"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   };
+  const iconCache = {};
+  function appIconHtml(pkg, fallbackLetter) {
+    if (pkg && B && B.getAppIconDataUrl) {
+      if (!(pkg in iconCache)) {
+        try { iconCache[pkg] = B.getAppIconDataUrl(pkg) || ''; } catch { iconCache[pkg] = ''; }
+      }
+      if (iconCache[pkg]) {
+        return `<img src="${iconCache[pkg]}" alt="" style="width:28px;height:28px;border-radius:8px;flex-shrink:0;object-fit:contain;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);padding:2px">`;
+      }
+    }
+    return `<div class="item-badge">${esc((fallbackLetter||'A')[0])}</div>`;
+  }
   const svg = (n, s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
   const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const fmt = (s) => { s = Math.max(0, Math.floor(s)); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; };
@@ -734,7 +776,7 @@
       case 'notifs':
         body = `${hdr('LIVE NOTIFICATIONS')}
           ${!st.notifOk ? `<div class="empty-box">Notification aate hi auto pop-up ke liye <b>Notification Access</b> ON karein.</div><div class="exp-btns"><button class="pbtn primary" data-action="open-notif-perm">Allow Access</button></div>`
-          : st.notifs.length ? `<div class="item-list">${st.notifs.slice(0,8).map((n,i)=>`<div class="item-card" data-action="open-n" data-val="${i}"><div class="item-badge">${esc((n.app||'A')[0])}</div><div style="min-width:0;flex:1"><b style="font-size:12px">${esc(n.title||n.app)}</b><div class="exp-muted">${esc(n.text)}</div></div></div>`).join('')}</div><div class="exp-btns"><button class="pbtn" data-action="clear-n">Clear</button></div>`
+          : st.notifs.length ? `<div class="item-list">${st.notifs.slice(0,8).map((n,i)=>`<div class="item-card" data-action="open-n" data-val="${i}">${appIconHtml(n.pkg, n.app)}<div style="min-width:0;flex:1"><b style="font-size:12px">${esc(n.title||n.app)}</b><div class="exp-muted">${esc(n.text)}</div></div></div>`).join('')}</div><div class="exp-btns"><button class="pbtn" data-action="clear-n">Clear</button></div>`
           : `<div class="empty-box">Abhi koi notification nahi hai. Nayi notification aate hi pill khud pop-up hokar message dikhayega!</div>`}`;
         break;
       case 'music': {
@@ -797,14 +839,20 @@
       case 'toggles':
         body = `${hdr('QUICK CONTROLS')}
           <div class="tile-grid">
-            <button class="tile ${st.torchOn?'on':''}" data-action="tg-torch">${svg('zap',16)}<span>${st.torchOn?'Torch ON':'Torch'}</span></button>
-            <button class="tile" data-action="tg-ring">${svg('bell',16)}<span>${esc(st.ringer)}</span></button>
-            <button class="tile" data-action="tg-panel" data-val="wifi">${svg('sun',16)}<span>Internet</span></button>
-            <button class="tile" data-action="tg-panel" data-val="bt">${svg('head',16)}<span>Bluetooth</span></button>
-            <button class="tile" data-action="tg-panel" data-val="hotspot">${svg('nav',16)}<span>Hotspot</span></button>
-            <button class="tile" data-action="tg-panel" data-val="display">${svg('sliders',16)}<span>Display</span></button>
+            <button class="tile ${st.torchOn?'on':''}" data-action="tg-torch">${svg('torch',20)}<span>${st.torchOn?'ON':'Torch'}</span></button>
+            <button class="tile ${st.ringer!=='Ring'?'on':''}" data-action="tg-ring">${svg('bell',20)}<span>${esc(st.ringer)}</span></button>
+            <button class="tile" data-action="tg-panel" data-val="wifi">${svg('wifi',20)}<span>Wi-Fi</span></button>
+            <button class="tile" data-action="tg-panel" data-val="bt">${svg('bt',20)}<span>BT</span></button>
+            <button class="tile" data-action="tg-panel" data-val="airplane">${svg('flight',20)}<span>Flight</span></button>
+            <button class="tile" data-action="tg-panel" data-val="location">${svg('pin',20)}<span>GPS</span></button>
+            <button class="tile" data-action="tg-panel" data-val="hotspot">${svg('hotspot',20)}<span>Hotspot</span></button>
+            <button class="tile" data-action="tg-panel" data-val="display">${svg('sun',20)}<span>Display</span></button>
+            <button class="tile" data-action="tg-panel" data-val="dnd">${svg('moon',20)}<span>DND</span></button>
+            <button class="tile" data-action="tg-util" data-val="camera">${svg('cam',20)}<span>Camera</span></button>
+            <button class="tile" data-action="tg-util" data-val="calc">${svg('calc',20)}<span>Calc</span></button>
+            <button class="tile" data-action="tg-panel" data-val="settings">${svg('gear',20)}<span>Settings</span></button>
           </div>
-          <input type="range" min="0" max="100" value="${st.vol}" id="volSlider" style="margin-top:8px">`;
+          <input type="range" min="0" max="100" value="${st.vol}" id="volSlider" style="margin-top:9px">`;
         break;
       case 'recorder':
         body = `${hdr('VOICE RECORDER (.M4A)')}
@@ -893,6 +941,7 @@
       case 'tg-torch': if (B) st.torchOn = B.toggleTorch(); break;
       case 'tg-ring': if (B) st.ringer = B.cycleRingerMode(); break;
       case 'tg-panel': if (B) B.openSystemPanel(val); break;
+      case 'tg-util': if (B && B.launchUtility) B.launchUtility(val); break;
       case 'rec-toggle':
         if (!B) break;
         if (st.recOn) { B.stopRecording(); st.recOn=false; pullReal(); }

@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
@@ -25,6 +24,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
@@ -36,6 +36,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
@@ -46,10 +47,11 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 /**
- * Shared Dynamic Notch overlay engine.
- * Runs with TYPE_ACCESSIBILITY_OVERLAY when Accessibility is enabled (draws TRUE ABOVE
- * Android status bar icons & network speed and receives taps right over the camera cutout!)
- * and gracefully falls back to TYPE_APPLICATION_OVERLAY otherwise.
+ * Shared Nothing OS × Liquid Glass Dynamic Notch overlay engine.
+ * - Uses TYPE_ACCESSIBILITY_OVERLAY when Accessibility is enabled (draws TRUE ABOVE
+ *   Android status bar notification icons & network speed!).
+ * - Renders REAL app icons (WhatsApp, Instagram, Gmail, Zomato, etc.) on every notification!
+ * - Renders crisp Nothing OS Liquid Glass squircle icon tiles (zero emoji!) for Quick Controls!
  */
 public class DynamicNotchController {
 
@@ -64,9 +66,16 @@ public class DynamicNotchController {
 
     private FrameLayout touchWrapper;
     private LinearLayout pillRoot, notifBox, controlsBox, mediaBox, alignBox;
+    private ImageView nAppIcon;
     private TextView nKicker, nTitle, nText, nBtnOpen, nBtnClear, nBtnClose;
-    private TextView cTorch, cRing, cWifi, cBt, cHotspot, cDisplay, cOpenApp, cClose;
+
+    // Liquid Glass Quick Controls tiles (exact Nothing OS style)
+    private FrameLayout tileTorch, tileRing, tileWifi, tileBt, tileAir, tileLoc,
+            tileHot, tileSun, tileMoon, tileCam, tileCalc, tileSet;
+    private TextView lblTorch, lblRing;
+    private TextView cMusicBtn, cOpenApp, cClose;
     private SeekBar cVolSeek;
+
     private TextView mTitle, mArtist, mRw10, mPrev, mPlay, mNext, mFf10, mOpen, mClose;
     private ProgressBar mProgress;
     private TextView alignText;
@@ -82,7 +91,6 @@ public class DynamicNotchController {
 
     private String popupApp = "", popupTitle = "", popupText = "", activeKey = "", activePkg = "";
 
-    // Gesture tracking
     private float downX = 0f, downY = 0f;
     private long downTime = 0L;
     private boolean longPressed = false;
@@ -104,15 +112,15 @@ public class DynamicNotchController {
                             : m == AudioManager.RINGER_MODE_VIBRATE ? "Vibrate Mode" : "Ring Mode";
                     String col = m == AudioManager.RINGER_MODE_SILENT ? "#D71921"
                             : m == AudioManager.RINGER_MODE_VIBRATE ? "#F5A623" : "#5FE2FF";
-                    showNotifPopup("SOUND", lbl, "System ringer mode changed", "", col);
+                    showNotifPopup(ctx.getPackageName(), "SOUND", lbl, "System ringer mode changed", "", col);
                 }
             } else if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(act) && Prefs.isBtPopup(ctx)) {
                 BluetoothDevice dev = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
                 String name = "Bluetooth Device";
                 try { if (dev != null && dev.getName() != null) name = dev.getName(); } catch (SecurityException ignored) {}
-                showNotifPopup("BLUETOOTH", name, "Connected", "", "#52A8FF");
+                showNotifPopup("com.android.bluetooth", "BLUETOOTH", name, "Connected", "", "#52A8FF");
             } else if (Intent.ACTION_POWER_CONNECTED.equals(act) && Prefs.isChargeAnim(ctx)) {
-                showNotifPopup("CHARGING", "Power Connected", "Fast charging active", "", "#38D96C");
+                showNotifPopup(ctx.getPackageName(), "CHARGING", "Power Connected", "Fast charging active", "", "#38D96C");
             }
         }
     };
@@ -124,7 +132,6 @@ public class DynamicNotchController {
             if (curMode == Mode.ALIGN && now >= hideAtMs) {
                 hideToBlankCamera();
             } else if (curMode == Mode.POPUP_NOTIF && hideAtMs > 0 && now >= hideAtMs) {
-                // Wipe current notification completely blank & slide straight back behind camera!
                 popupApp = ""; popupTitle = ""; popupText = ""; activeKey = "";
                 hideToBlankCamera();
             } else if (curMode == Mode.MEDIA) {
@@ -138,10 +145,6 @@ public class DynamicNotchController {
         this.ctx = ctx;
         this.windowType = windowType;
         this.wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
-    }
-
-    public boolean isAccessibilityOverlay() {
-        return windowType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
     }
 
     private int dp(int v) {
@@ -195,7 +198,13 @@ public class DynamicNotchController {
         touchWrapper = null;
     }
 
+    /** Backwards-compatible overload */
     public void showNotifPopup(String app, String title, String text, String key, String accentHex) {
+        showNotifPopup("", app, title, text, key, accentHex);
+    }
+
+    /** Shows notification popup WITH REAL installed app icon (WhatsApp, Instagram, Gmail, etc.)! */
+    public void showNotifPopup(String pkg, String app, String title, String text, String key, String accentHex) {
         handler.post(() -> {
             if (touchWrapper == null) return;
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
@@ -203,9 +212,23 @@ public class DynamicNotchController {
             popupTitle = title == null ? "" : title;
             popupText = text == null ? "" : text;
             activeKey = key == null ? "" : key;
+            activePkg = pkg == null ? "" : pkg;
             if (Prefs.isHideSensitive(ctx) && !popupText.isEmpty()) {
                 popupText = "Hidden content · Tap to open";
             }
+
+            // Load the REAL application icon!
+            try {
+                if (!activePkg.isEmpty()) {
+                    Drawable appIc = ctx.getPackageManager().getApplicationIcon(activePkg);
+                    nAppIcon.setImageDrawable(appIc);
+                } else {
+                    nAppIcon.setImageResource(R.mipmap.ic_launcher);
+                }
+            } catch (Throwable ignored) {
+                nAppIcon.setImageResource(R.mipmap.ic_launcher);
+            }
+
             setGlowHex(accentHex);
             int sec = Math.max(2, Math.min(10, Prefs.getAutoHideSec(ctx)));
             hideAtMs = System.currentTimeMillis() + sec * 1000L;
@@ -235,8 +258,64 @@ public class DynamicNotchController {
         });
     }
 
+    /** Creates one crisp Nothing OS × Liquid Glass squircle tile with vector icon! */
+    private FrameLayout makeGlassTile(int iconRes, String label, View.OnClickListener onClick, TextView[] outLbl) {
+        FrameLayout tile = new FrameLayout(ctx);
+        tile.setBackgroundResource(R.drawable.lg_tile_bg);
+        tile.setElevation(dp(4));
+
+        LinearLayout inner = new LinearLayout(ctx);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setGravity(Gravity.CENTER);
+        inner.setPadding(dp(2), dp(6), dp(2), dp(5));
+
+        ImageView iv = new ImageView(ctx);
+        iv.setImageResource(iconRes);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(22), dp(22));
+        inner.addView(iv, ilp);
+
+        TextView tv = new TextView(ctx);
+        tv.setText(label);
+        tv.setTextColor(Color.parseColor("#DDE3EC"));
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
+        tv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tv.setSingleLine(true);
+        tv.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = dp(3);
+        inner.addView(tv, tlp);
+
+        if (outLbl != null && outLbl.length > 0) outLbl[0] = tv;
+
+        tile.addView(inner, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+        tile.setOnClickListener(v -> {
+            vib(9);
+            v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(80)
+                    .withEndAction(() -> v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()).start();
+            onClick.onClick(v);
+        });
+        return tile;
+    }
+
+    private LinearLayout makeTileRow(View... tiles) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(56));
+        rlp.topMargin = dp(6);
+        row.setLayoutParams(rlp);
+        for (int i = 0; i < tiles.length; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+            if (i > 0) lp.setMarginStart(dp(6));
+            row.addView(tiles[i], lp);
+        }
+        return row;
+    }
+
     private void buildViews() {
-        // Generous invisible touch wrapper around camera cutout so tapping ALWAYS registers cleanly!
         touchWrapper = new FrameLayout(ctx);
         touchWrapper.setBackgroundColor(Color.TRANSPARENT);
 
@@ -267,37 +346,58 @@ public class DynamicNotchController {
         alignBox.setVisibility(View.GONE);
         pillRoot.addView(alignBox);
 
-        // 2) NOTIFICATION POPUP BOX (with OPEN / CLEAR / × buttons + swipe-to-dismiss!)
+        // 2) NOTIFICATION POPUP BOX (WITH REAL APP ICON!)
         notifBox = new LinearLayout(ctx);
         notifBox.setOrientation(LinearLayout.VERTICAL);
         notifBox.setVisibility(View.GONE);
+
         LinearLayout nTop = new LinearLayout(ctx);
         nTop.setOrientation(LinearLayout.HORIZONTAL);
         nTop.setGravity(Gravity.CENTER_VERTICAL);
+
+        nAppIcon = new ImageView(ctx);
+        nAppIcon.setBackgroundResource(R.drawable.lg_icon_frame);
+        int ip = dp(5);
+        nAppIcon.setPadding(ip, ip, ip, ip);
+        nAppIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        nAppIcon.setImageResource(R.mipmap.ic_launcher);
+        LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(dp(42), dp(42));
+        icLp.setMarginEnd(dp(10));
+        nTop.addView(nAppIcon, icLp);
+
+        LinearLayout nTextCol = new LinearLayout(ctx);
+        nTextCol.setOrientation(LinearLayout.VERTICAL);
         nKicker = new TextView(ctx);
         nKicker.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         nKicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-        nTop.addView(nKicker, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        nBtnClose = makeChip("×");
-        nBtnClose.setOnClickListener(v -> hideToBlankCamera());
-        nTop.addView(nBtnClose);
-        notifBox.addView(nTop);
+        nTextCol.addView(nKicker);
 
         nTitle = new TextView(ctx);
         nTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         nTitle.setSingleLine(true);
         nTitle.setEllipsize(TextUtils.TruncateAt.END);
-        nTitle.setPadding(0, dp(3), 0, 0);
-        notifBox.addView(nTitle);
+        nTextCol.addView(nTitle);
 
         nText = new TextView(ctx);
         nText.setMaxLines(2);
         nText.setEllipsize(TextUtils.TruncateAt.END);
-        nText.setPadding(0, dp(2), 0, dp(7));
-        notifBox.addView(nText);
+        nText.setPadding(0, dp(1), 0, 0);
+        nTextCol.addView(nText);
+
+        nTop.addView(nTextCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        nBtnClose = makeChip("×");
+        nBtnClose.setOnClickListener(v -> hideToBlankCamera());
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(30), dp(30));
+        clp.setMarginStart(dp(8));
+        nTop.addView(nBtnClose, clp);
+        notifBox.addView(nTop);
 
         LinearLayout nActs = new LinearLayout(ctx);
         nActs.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams actWrapLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        actWrapLp.topMargin = dp(8);
         nBtnOpen = makeChip("OPEN");
         nBtnOpen.setOnClickListener(v -> {
             if (!activeKey.isEmpty()) DynamicNotifService.openPendingIntent(activeKey);
@@ -305,18 +405,19 @@ public class DynamicNotchController {
         });
         nBtnClear = makeChip("DISMISS");
         nBtnClear.setOnClickListener(v -> hideToBlankCamera());
-        LinearLayout.LayoutParams nlp1 = new LinearLayout.LayoutParams(0, dp(30), 1f);
-        LinearLayout.LayoutParams nlp2 = new LinearLayout.LayoutParams(0, dp(30), 1f);
+        LinearLayout.LayoutParams nlp1 = new LinearLayout.LayoutParams(0, dp(31), 1f);
+        LinearLayout.LayoutParams nlp2 = new LinearLayout.LayoutParams(0, dp(31), 1f);
         nlp2.setMarginStart(dp(6));
         nActs.addView(nBtnOpen, nlp1);
         nActs.addView(nBtnClear, nlp2);
-        notifBox.addView(nActs);
+        notifBox.addView(nActs, actWrapLp);
         pillRoot.addView(notifBox);
 
-        // 3) QUICK CONTROLS PANEL (opens on tap over camera when idle — exact user request!)
+        // 3) QUICK CONTROLS PANEL — EXACT NOTHING OS × LIQUID GLASS SQUIRCLE ICON TILES!
         controlsBox = new LinearLayout(ctx);
         controlsBox.setOrientation(LinearLayout.VERTICAL);
         controlsBox.setVisibility(View.GONE);
+
         LinearLayout cTop = new LinearLayout(ctx);
         cTop.setOrientation(LinearLayout.HORIZONTAL);
         cTop.setGravity(Gravity.CENTER_VERTICAL);
@@ -328,38 +429,32 @@ public class DynamicNotchController {
         cTop.addView(cLbl, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         cClose = makeChip("×");
         cClose.setOnClickListener(v -> hideToBlankCamera());
-        cTop.addView(cClose);
+        cTop.addView(cClose, new LinearLayout.LayoutParams(dp(28), dp(28)));
         controlsBox.addView(cTop);
 
-        LinearLayout row1 = new LinearLayout(ctx);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams r1lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36));
-        r1lp.topMargin = dp(8);
-        cTorch = makeChip("⚡ Torch");
-        cTorch.setOnClickListener(v -> toggleTorch());
-        cRing = makeChip("🔔 Ring");
-        cRing.setOnClickListener(v -> cycleRinger());
-        cWifi = makeChip("📶 Wi-Fi");
-        cWifi.setOnClickListener(v -> openPanel("wifi"));
-        row1.addView(cTorch, weighted(0));
-        row1.addView(cRing, weighted(6));
-        row1.addView(cWifi, weighted(6));
-        controlsBox.addView(row1, r1lp);
+        TextView[] tLblHolder = new TextView[1];
+        TextView[] rLblHolder = new TextView[1];
 
-        LinearLayout row2 = new LinearLayout(ctx);
-        row2.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams r2lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36));
-        r2lp.topMargin = dp(6);
-        cBt = makeChip("🎧 BT");
-        cBt.setOnClickListener(v -> openPanel("bt"));
-        cHotspot = makeChip("📡 Hotspot");
-        cHotspot.setOnClickListener(v -> openPanel("hotspot"));
-        cDisplay = makeChip("☀ Display");
-        cDisplay.setOnClickListener(v -> openPanel("display"));
-        row2.addView(cBt, weighted(0));
-        row2.addView(cHotspot, weighted(6));
-        row2.addView(cDisplay, weighted(6));
-        controlsBox.addView(row2, r2lp);
+        tileTorch = makeGlassTile(R.drawable.ic_lg_torch, "Torch", v -> toggleTorch(), tLblHolder);
+        lblTorch = tLblHolder[0];
+        tileRing = makeGlassTile(R.drawable.ic_lg_bell, "Ring", v -> cycleRinger(), rLblHolder);
+        lblRing = rLblHolder[0];
+        tileWifi = makeGlassTile(R.drawable.ic_lg_wifi, "Wi-Fi", v -> openPanel("wifi"), null);
+        tileBt = makeGlassTile(R.drawable.ic_lg_bt, "BT", v -> openPanel("bt"), null);
+
+        tileAir = makeGlassTile(R.drawable.ic_lg_airplane, "Flight", v -> openPanel("airplane"), null);
+        tileLoc = makeGlassTile(R.drawable.ic_lg_location, "GPS", v -> openPanel("location"), null);
+        tileHot = makeGlassTile(R.drawable.ic_lg_hotspot, "Hotspot", v -> openPanel("hotspot"), null);
+        tileSun = makeGlassTile(R.drawable.ic_lg_sun, "Display", v -> openPanel("display"), null);
+
+        tileMoon = makeGlassTile(R.drawable.ic_lg_moon, "DND", v -> openPanel("dnd"), null);
+        tileCam = makeGlassTile(R.drawable.ic_lg_camera, "Camera", v -> launchCamera(), null);
+        tileCalc = makeGlassTile(R.drawable.ic_lg_calc, "Calc", v -> launchCalculator(), null);
+        tileSet = makeGlassTile(R.drawable.ic_lg_settings, "Settings", v -> openPanel("settings"), null);
+
+        controlsBox.addView(makeTileRow(tileTorch, tileRing, tileWifi, tileBt));
+        controlsBox.addView(makeTileRow(tileAir, tileLoc, tileHot, tileSun));
+        controlsBox.addView(makeTileRow(tileMoon, tileCam, tileCalc, tileSet));
 
         cVolSeek = new SeekBar(ctx);
         cVolSeek.setMax(100);
@@ -383,18 +478,18 @@ public class DynamicNotchController {
 
         LinearLayout row3 = new LinearLayout(ctx);
         row3.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams r3lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32));
-        r3lp.topMargin = dp(4);
-        TextView btnMusicJump = makeChip("♪ Music");
-        btnMusicJump.setOnClickListener(v -> { updateMediaUi(); switchMode(Mode.MEDIA, true); });
+        LinearLayout.LayoutParams r3lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34));
+        r3lp.topMargin = dp(5);
+        cMusicBtn = makeChip("♪ Music");
+        cMusicBtn.setOnClickListener(v -> { updateMediaUi(); switchMode(Mode.MEDIA, true); });
         cOpenApp = makeChip("Open App");
         cOpenApp.setOnClickListener(v -> { hideToBlankCamera(); openMainApp(); });
-        row3.addView(btnMusicJump, weighted(0));
+        row3.addView(cMusicBtn, weighted(0));
         row3.addView(cOpenApp, weighted(6));
         controlsBox.addView(row3, r3lp);
         pillRoot.addView(controlsBox);
 
-        // 4) MUSIC PLAYER BOX (from video: -10s, prev, play/pause, next, +10s, progress bar!)
+        // 4) MUSIC PLAYER BOX
         mediaBox = new LinearLayout(ctx);
         mediaBox.setOrientation(LinearLayout.VERTICAL);
         mediaBox.setVisibility(View.GONE);
@@ -408,7 +503,7 @@ public class DynamicNotchController {
         mTop.addView(mKick, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         mClose = makeChip("×");
         mClose.setOnClickListener(v -> hideToBlankCamera());
-        mTop.addView(mClose);
+        mTop.addView(mClose, new LinearLayout.LayoutParams(dp(28), dp(28)));
         mediaBox.addView(mTop);
 
         mTitle = new TextView(ctx);
@@ -451,11 +546,9 @@ public class DynamicNotchController {
         mediaBox.addView(mRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)));
         pillRoot.addView(mediaBox);
 
-        FrameLayout.LayoutParams innerLp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER);
-        touchWrapper.addView(pillRoot, innerLp);
+        touchWrapper.addView(pillRoot, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
 
-        // Reliable Tap, Long-Press, Swipe-Up & Swipe-Left/Right gesture handler right over the camera cutout!
         touchWrapper.setOnTouchListener((v, ev) -> {
             switch (ev.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -493,9 +586,7 @@ public class DynamicNotchController {
         });
 
         lp = new WindowManager.LayoutParams(
-                dp(74),
-                dp(42),
-                windowType,
+                dp(74), dp(42), windowType,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -523,7 +614,6 @@ public class DynamicNotchController {
     private void onNotchTapped() {
         vib(10);
         if (curMode == Mode.HIDDEN || curMode == Mode.ALIGN) {
-            // Check if real music is actively playing — if yes open music controls, otherwise Quick Controls!
             JSONObject media = DynamicNotifService.getActiveMediaJson(ctx);
             if (media.optBoolean("active", false) && media.optBoolean("playing", false)) {
                 updateMediaUi();
@@ -545,14 +635,17 @@ public class DynamicNotchController {
             AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
             if (am != null) {
                 int r = am.getRingerMode();
-                cRing.setText(r == AudioManager.RINGER_MODE_SILENT ? "🔕 Silent"
-                        : r == AudioManager.RINGER_MODE_VIBRATE ? "📳 Vibrate" : "🔔 Ring");
+                lblRing.setText(r == AudioManager.RINGER_MODE_SILENT ? "Silent"
+                        : r == AudioManager.RINGER_MODE_VIBRATE ? "Vibrate" : "Ring");
+                tileRing.setBackgroundResource(r == AudioManager.RINGER_MODE_NORMAL
+                        ? R.drawable.lg_tile_bg : R.drawable.lg_tile_active_bg);
                 int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
                 int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
                 cVolSeek.setProgress(Math.round((cur * 100f) / max));
             }
         } catch (Throwable ignored) {}
-        cTorch.setText(torchOn ? "⚡ ON" : "⚡ Torch");
+        lblTorch.setText(torchOn ? "ON" : "Torch");
+        tileTorch.setBackgroundResource(torchOn ? R.drawable.lg_tile_active_bg : R.drawable.lg_tile_bg);
     }
 
     private void updateMediaUi() {
@@ -611,7 +704,6 @@ public class DynamicNotchController {
         lp.x = dp(Prefs.getXOffsetDp(ctx));
 
         if (curMode == Mode.HIDDEN) {
-            // Blank invisible micro-ring tucked behind the punch-hole camera, with generous 76×44dp tap hitbox!
             pillRoot.setPadding(0, 0, 0, 0);
             pillRoot.setAlpha(Prefs.isHideIdle(ctx) ? (Prefs.isGlyphEnabled(ctx) ? 0.35f : 0.01f) : 0.9f);
             lp.width = dp(Math.max(72, Prefs.getWidthDp(ctx)));
@@ -633,8 +725,7 @@ public class DynamicNotchController {
             fp.height = FrameLayout.LayoutParams.MATCH_PARENT;
             pillRoot.setLayoutParams(fp);
         } else {
-            // EXPANDED (POPUP_NOTIF / CONTROLS / MEDIA): Full status bar coverage above icons & network speed!
-            pillRoot.setPadding(dp(16), dp(12), dp(16), dp(12));
+            pillRoot.setPadding(dp(14), dp(12), dp(14), dp(12));
             pillRoot.setAlpha(1f);
             int pct = Math.max(75, Math.min(100, Prefs.getPopupWidthPct(ctx)));
             lp.width = Math.round(screenWidthPx() * (pct / 100f));
@@ -675,8 +766,7 @@ public class DynamicNotchController {
             sheenLayer.setColors(new int[] { 0x60FFFFFF, 0x00FFFFFF });
         }
 
-        String bStyle = Prefs.getBorderStyle(ctx);
-        if (!glow || "off".equals(bStyle)) {
+        if (!glow || "off".equals(Prefs.getBorderStyle(ctx))) {
             outerGlow.setColors(new int[] { 0, 0, 0 });
         }
 
@@ -689,24 +779,21 @@ public class DynamicNotchController {
         mTitle.setTextColor(fg);
         mArtist.setTextColor(muted);
 
-        int chipBg = dark ? Color.parseColor("#2EFFFFFF") : Color.parseColor("#1A000000");
-        TextView[] chips = { nBtnOpen, nBtnClear, nBtnClose, cTorch, cRing, cWifi, cBt, cHotspot, cDisplay, cOpenApp, cClose, mRw10, mPrev, mPlay, mNext, mFf10, mOpen, mClose };
+        // Apply crisp glossy Liquid Glass style to ALL pill action buttons (including Music!)
+        TextView[] chips = { nBtnOpen, nBtnClear, nBtnClose, cMusicBtn, cOpenApp, cClose, mRw10, mPrev, mPlay, mNext, mFf10, mOpen, mClose };
         for (TextView tv : chips) {
             if (tv == null) continue;
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(12));
-            bg.setColor(chipBg);
-            bg.setStroke(dp(1), dark ? 0x30FFFFFF : 0x1A000000);
+            GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    dark ? new int[] { 0x3AFFFFFF, 0x1AFFFFFF } : new int[] { 0x28000000, 0x12000000 });
+            bg.setCornerRadius(dp(14));
+            bg.setStroke(dp(1), dark ? 0x45FFFFFF : 0x22000000);
             tv.setBackground(bg);
-            tv.setTextColor((tv == cTorch && torchOn) ? Color.parseColor("#D71921") : fg);
+            tv.setTextColor(fg);
         }
     }
 
     private void setGlowHex(String hex) {
-        try {
-            int c = Color.parseColor(hex);
-            currentGlowColor = c;
-        } catch (Throwable ignored) {}
+        try { currentGlowColor = Color.parseColor(hex); } catch (Throwable ignored) {}
     }
 
     private void startGlowBreath() {
@@ -753,7 +840,6 @@ public class DynamicNotchController {
                     torchOn = !torchOn;
                     cm.setTorchMode(id, torchOn);
                     syncControlsUi();
-                    refreshColors(false);
                     break;
                 }
             }
@@ -773,14 +859,42 @@ public class DynamicNotchController {
         } catch (Throwable ignored) {}
     }
 
+    private void launchCamera() {
+        hideToBlankCamera();
+        try {
+            Intent i = new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+        } catch (Throwable ignored) {}
+    }
+
+    private void launchCalculator() {
+        hideToBlankCamera();
+        try {
+            Intent i = new Intent(Intent.ACTION_MAIN);
+            i.addCategory(Intent.CATEGORY_APP_CALCULATOR);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+        } catch (Throwable ignored) {
+            try {
+                Intent i = ctx.getPackageManager().getLaunchIntentForPackage("com.google.android.calculator");
+                if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i); }
+            } catch (Throwable ignored2) {}
+        }
+    }
+
     private void openPanel(String which) {
         hideToBlankCamera();
         try {
             Intent i;
             if ("wifi".equals(which) && Build.VERSION.SDK_INT >= 29) i = new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY);
             else if ("bt".equals(which)) i = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+            else if ("airplane".equals(which)) i = new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS);
+            else if ("location".equals(which)) i = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
             else if ("hotspot".equals(which)) i = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
-            else i = new Intent(Settings.ACTION_DISPLAY_SETTINGS);
+            else if ("dnd".equals(which)) i = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+            else if ("display".equals(which)) i = new Intent(Settings.ACTION_DISPLAY_SETTINGS);
+            else i = new Intent(Settings.ACTION_SETTINGS);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(i);
         } catch (Throwable ignored) {}

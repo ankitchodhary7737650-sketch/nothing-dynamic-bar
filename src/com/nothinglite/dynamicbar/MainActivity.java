@@ -38,6 +38,11 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -389,6 +394,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (DynamicNotchController.active != null) {
                     DynamicNotchController.active.showNotifPopup(
+                            getPackageName(),
                             "DYNAMIC BAR", "Notification Pop-up",
                             "Auto-hides behind camera after timer completes.",
                             "", "#5FE2FF");
@@ -676,6 +682,42 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getAppIconDataUrl(String pkg) {
+            if (pkg == null || pkg.isEmpty()) return "";
+            try {
+                Drawable d = getPackageManager().getApplicationIcon(pkg);
+                int sz = 72;
+                Bitmap bm = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
+                Canvas c = new Canvas(bm);
+                d.setBounds(0, 0, sz, sz);
+                d.draw(c);
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                bm.compress(Bitmap.CompressFormat.PNG, 85, bos);
+                return "data:image/png;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+            } catch (Throwable ignored) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void launchUtility(String which) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i;
+                    if ("camera".equals(which)) i = new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
+                    else if ("calc".equals(which)) {
+                        i = new Intent(Intent.ACTION_MAIN);
+                        i.addCategory(Intent.CATEGORY_APP_CALCULATOR);
+                    } else if ("airplane".equals(which)) i = new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS);
+                    else if ("location".equals(which)) i = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+                    else i = new Intent(Settings.ACTION_SETTINGS);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
         public void openSystemPanel(String which) {
             runOnUiThread(() -> {
                 try {
@@ -688,6 +730,10 @@ public class MainActivity extends Activity {
                         i = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
                     } else if ("dnd".equals(which)) {
                         i = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+                    } else if ("airplane".equals(which)) {
+                        i = new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS);
+                    } else if ("location".equals(which)) {
+                        i = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
                     } else if ("display".equals(which)) {
                         i = new Intent(Settings.ACTION_DISPLAY_SETTINGS);
                     } else {

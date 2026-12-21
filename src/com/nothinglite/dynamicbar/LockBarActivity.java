@@ -17,6 +17,7 @@ import android.view.Gravity;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -48,11 +49,13 @@ public class LockBarActivity extends Activity {
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                         | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        String pkg = getIntent().getStringExtra("pkg");
         String app = getIntent().getStringExtra("app");
         String title = getIntent().getStringExtra("title");
         String text = getIntent().getStringExtra("text");
         String accent = getIntent().getStringExtra("accent");
         openKey = getIntent().getStringExtra("key");
+        if (pkg == null) pkg = "";
         if (app == null) app = "LIVE";
         if (title == null) title = "";
         if (text == null) text = "";
@@ -87,12 +90,34 @@ public class LockBarActivity extends Activity {
         layer.setLayerInset(1, dp(2), dp(2), dp(2), dp(2));
         pill.setBackground(layer);
 
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        ImageView iconView = new ImageView(this);
+        iconView.setBackgroundResource(R.drawable.lg_icon_frame);
+        int pad = dp(5);
+        iconView.setPadding(pad, pad, pad, pad);
+        iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        try {
+            if (!pkg.isEmpty()) iconView.setImageDrawable(getPackageManager().getApplicationIcon(pkg));
+            else iconView.setImageResource(R.mipmap.ic_launcher);
+        } catch (Throwable ignored) {
+            iconView.setImageResource(R.mipmap.ic_launcher);
+        }
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        ilp.setMarginEnd(dp(11));
+        row.addView(iconView, ilp);
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+
         TextView kTv = new TextView(this);
         kTv.setText("● " + app.toUpperCase());
         kTv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         kTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         kTv.setTextColor(Color.parseColor(accent));
-        pill.addView(kTv);
+        textCol.addView(kTv);
 
         if (!title.isEmpty()) {
             TextView tTv = new TextView(this);
@@ -102,8 +127,8 @@ public class LockBarActivity extends Activity {
             tTv.setTextColor(Color.WHITE);
             tTv.setSingleLine(true);
             tTv.setEllipsize(TextUtils.TruncateAt.END);
-            tTv.setPadding(0, dp(3), 0, 0);
-            pill.addView(tTv);
+            tTv.setPadding(0, dp(2), 0, 0);
+            textCol.addView(tTv);
         }
 
         if (!text.isEmpty()) {
@@ -114,8 +139,11 @@ public class LockBarActivity extends Activity {
             mTv.setMaxLines(2);
             mTv.setEllipsize(TextUtils.TruncateAt.END);
             mTv.setPadding(0, dp(2), 0, 0);
-            pill.addView(mTv);
+            textCol.addView(mTv);
         }
+
+        row.addView(textCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        pill.addView(row);
 
         pill.setOnClickListener(v -> {
             if (!openKey.isEmpty()) DynamicNotifService.openPendingIntent(openKey);

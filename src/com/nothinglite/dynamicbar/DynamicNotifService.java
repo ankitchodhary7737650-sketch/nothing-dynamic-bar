@@ -214,9 +214,9 @@ public class DynamicNotifService extends NotificationListenerService {
                 b.putExtra("accent", accent);
                 sendBroadcast(b);
 
-                // Direct instant call to active controller (Accessibility OR Fallback overlay!)
+                // Direct instant call to active controller (Accessibility OR Fallback overlay!) with REAL app pkg for icon!
                 DynamicNotchController ctrl = DynamicNotchController.active;
-                if (ctrl != null) ctrl.showNotifPopup(appName, title, text, key, accent);
+                if (ctrl != null) ctrl.showNotifPopup(pkg, appName, title, text, key, accent);
 
                 if (Prefs.isLockBarEnabled(this)) {
                     KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
@@ -224,6 +224,7 @@ public class DynamicNotifService extends NotificationListenerService {
                         try {
                             Intent li = new Intent(this, LockBarActivity.class);
                             li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                            li.putExtra("pkg", pkg);
                             li.putExtra("app", appName);
                             li.putExtra("title", title);
                             li.putExtra("text", text);
