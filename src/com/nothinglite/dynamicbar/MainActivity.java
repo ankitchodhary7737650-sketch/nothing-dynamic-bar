@@ -311,18 +311,29 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void updateOverlayStyleV3(int widthDp, int heightDp, int radiusDp, int topDp, boolean darkPill, boolean glyph, boolean hideIdle, int autoHideSec, boolean lockBar) {
+            updateOverlayStyleV4(widthDp, heightDp, radiusDp, topDp, 0, 96, darkPill, glyph, hideIdle, autoHideSec, lockBar);
+        }
+
+        @JavascriptInterface
+        public void updateOverlayStyleV4(int widthDp, int heightDp, int radiusDp, int topDp, int xDp, int popupWidthPct, boolean darkPill, boolean glyph, boolean hideIdle, int autoHideSec, boolean lockBar) {
             Prefs.get(MainActivity.this).edit()
-                    .putInt(Prefs.KEY_WIDTH, Math.max(150, Math.min(340, widthDp)))
-                    .putInt(Prefs.KEY_HEIGHT, Math.max(26, Math.min(64, heightDp)))
-                    .putInt(Prefs.KEY_RADIUS, Math.max(8, Math.min(40, radiusDp)))
-                    .putInt(Prefs.KEY_TOP_OFFSET, Math.max(0, Math.min(64, topDp)))
+                    .putInt(Prefs.KEY_WIDTH, Math.max(40, Math.min(340, widthDp)))
+                    .putInt(Prefs.KEY_HEIGHT, Math.max(20, Math.min(68, heightDp)))
+                    .putInt(Prefs.KEY_RADIUS, Math.max(8, Math.min(44, radiusDp)))
+                    .putInt(Prefs.KEY_TOP_OFFSET, Math.max(-20, Math.min(50, topDp)))
+                    .putInt(Prefs.KEY_X_OFFSET, Math.max(-60, Math.min(60, xDp)))
+                    .putInt(Prefs.KEY_POPUP_WIDTH, Math.max(70, Math.min(100, popupWidthPct)))
                     .putBoolean(Prefs.KEY_DARK_PILL, darkPill)
                     .putBoolean(Prefs.KEY_GLYPH, glyph)
                     .putBoolean(Prefs.KEY_HIDE_IDLE, hideIdle)
-                    .putInt(Prefs.KEY_AUTO_HIDE_SEC, Math.max(2, Math.min(12, autoHideSec)))
+                    .putInt(Prefs.KEY_AUTO_HIDE_SEC, Math.max(2, Math.min(10, autoHideSec)))
                     .putBoolean(Prefs.KEY_LOCK_BAR, lockBar)
                     .apply();
-            if (DynamicOverlayService.isRunning) {
+            // INSTANT zero-lag in-process update straight to floating overlay!
+            DynamicOverlayService svc = DynamicOverlayService.instance;
+            if (svc != null) {
+                svc.applyInstantStyle(true);
+            } else if (DynamicOverlayService.isRunning) {
                 Intent u = new Intent(MainActivity.this, DynamicOverlayService.class);
                 u.setAction(DynamicOverlayService.ACTION_UPDATE_STYLE);
                 try { startService(u); } catch (Throwable ignored) {}

@@ -32,6 +32,10 @@ public class DynamicNotifService extends NotificationListenerService {
     public static final Map<String, PendingIntent> actionAnswer = new ConcurrentHashMap<>();
     public static final Map<String, PendingIntent> actionDecline = new ConcurrentHashMap<>();
 
+    // Deduplication: prevent old/repeated/ongoing notification popup spam!
+    private static final Map<String, String> lastSignature = new ConcurrentHashMap<>();
+    private static final Map<String, Long> lastPopupTime = new ConcurrentHashMap<>();
+
     private static final String[] DELIVERY_PKGS = {
         "zomato", "swiggy", "blinkit", "zepto", "bigbasket", "instamart",
         "amazon", "flipkart", "myntra", "meesho", "dominos", "uber", "ola",
@@ -66,21 +70,34 @@ public class DynamicNotifService extends NotificationListenerService {
     @Override
     public void onListenerConnected() {
         super.onListenerConnected();
+        // Record existing notifications SILENTLY so old alerts NEVER trigger pop-up spam!
         try {
             StatusBarNotification[] active = getActiveNotifications();
             if (active != null) {
-                for (StatusBarNotification sbn : active) onNotificationPosted(sbn);
+                for (StatusBarNotification sbn : active) {
+                    processNotification(sbn, true);
+                }
             }
         } catch (Throwable ignored) {}
     }
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
+        processNotification(sbn, false);
+    }
+
+    private void processNotification(StatusBarNotification sbn, boolean silentLoad) {
         if (sbn == null) return;
         String pkg = sbn.getPackageName();
         if (pkg == null || pkg.equals(getPackageName())) return;
         Notification n = sbn.getNotification();
         if (n == null || n.extras == null) return;
+
+        // Ignore group summary wrapper notifications (causes double pop-ups!)
+        if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+
+        // Ignore Android system background noise
+        if ("android".equals(pkg) || "com.android.systemui".equals(pkg)) return;
 
         Bundle ex = n.extras;
         CharSequence tCs = ex.getCharSequence(Notification.EXTRA_TITLE);
@@ -110,6 +127,15 @@ public class DynamicNotifService extends NotificationListenerService {
             }
         }
 
+        // Strict duplicate guard — never pop up identical notification twice!
+        String sig = title + "|" + text;
+        String prevSig = lastSignature.get(key);
+        long now = System.currentTimeMillis();
+        long prevTime = lastPopupTime.containsKey(key) ? lastPopupTime.get(key) : 0L;
+        boolean isDuplicate = sig.equals(prevSig);
+        boolean tooSoon = (now - prevTime) < 2500L;
+        lastSignature.put(key, sig);
+
         try {
             JSONObject obj = new JSONObject();
             obj.put("key", key);
@@ -117,14 +143,13 @@ public class DynamicNotifService extends NotificationListenerService {
             obj.put("app", appName);
             obj.put("title", title);
             obj.put("text", text);
-            obj.put("time", System.currentTimeMillis());
+            obj.put("time", now);
             obj.put("progress", (prog >= 0 && progMax > 0) ? Math.min(100, Math.round((prog * 100f) / progMax)) : -1);
 
             SharedPreferences prefs = Prefs.get(this);
             String combined = (pkg + " " + title + " " + text).toLowerCase(Locale.US);
 
-            boolean isCall = Notification.CATEGORY_CALL.equals(n.category)
-                    || (n.fullScreenIntent != null && (combined.contains("call") || combined.contains("dialer")));
+            boolean isCall = Notification.CATEGORY_CALL.equals(n.category);
             boolean isNav = Notification.CATEGORY_NAVIGATION.equals(n.category)
                     || (matchesAny(pkg, NAV_PKGS) && (n.flags & Notification.FLAG_ONGOING_EVENT) != 0);
             boolean isDelivery = matchesAny(pkg, DELIVERY_PKGS)
@@ -134,6 +159,9 @@ public class DynamicNotifService extends NotificationListenerService {
                     || combined.contains("your order")
                     || combined.contains("delivery partner");
             boolean isSport = matchesAny(pkg, SPORT_PKGS);
+            boolean isMedia = ex.containsKey(Notification.EXTRA_MEDIA_SESSION);
+            boolean ongoing = (n.flags & Notification.FLAG_ONGOING_EVENT) != 0
+                    || (n.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0;
 
             SharedPreferences.Editor ed = prefs.edit();
             String kind = "notif";
@@ -142,26 +170,18 @@ public class DynamicNotifService extends NotificationListenerService {
             if (isCall) {
                 kind = "call"; accent = "#38D96C";
                 ed.putString(Prefs.KEY_LAST_CALL, obj.toString());
-                ed.putString(Prefs.KEY_LAST_SHORT_STATUS, title.isEmpty() ? "CALL" : title);
-                ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
             } else if (isNav) {
                 kind = "nav"; accent = "#52A8FF";
                 ed.putString(Prefs.KEY_LAST_NAV, obj.toString());
-                ed.putString(Prefs.KEY_LAST_SHORT_STATUS, "MAPS");
-                ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
             } else if (isDelivery) {
                 kind = "delivery"; accent = "#38D96C";
                 ed.putString(Prefs.KEY_LAST_DELIVERY, obj.toString());
-                ed.putString(Prefs.KEY_LAST_SHORT_STATUS, appName);
-                ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
             } else if (isSport) {
                 kind = "sport"; accent = "#5FE2FF";
                 ed.putString(Prefs.KEY_LAST_SPORT_NOTIF, obj.toString());
             }
 
-            boolean ongoing = (n.flags & Notification.FLAG_ONGOING_EVENT) != 0
-                    || (n.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0;
-            if (!ongoing || isCall || isDelivery || isNav) {
+            if ((!ongoing && !isMedia) || isCall || isDelivery || isNav) {
                 JSONArray list = new JSONArray(prefs.getString(Prefs.KEY_NOTIF_LIST, "[]"));
                 JSONArray updated = new JSONArray();
                 updated.put(obj);
@@ -170,38 +190,47 @@ public class DynamicNotifService extends NotificationListenerService {
                     if (prev != null && !key.equals(prev.optString("key"))) updated.put(prev);
                 }
                 ed.putString(Prefs.KEY_NOTIF_LIST, updated.toString());
-                if ("notif".equals(kind)) {
-                    ed.putString(Prefs.KEY_LAST_SHORT_STATUS, title.isEmpty() ? appName : title);
-                    ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
-                }
             }
             ed.apply();
 
-            // Broadcast to floating overlay for instant Liquid Glass AUTO POP-UP
-            Intent b = new Intent(ACTION_NEW_EVENT);
-            b.setPackage(getPackageName());
-            b.putExtra("kind", kind);
-            b.putExtra("app", appName);
-            b.putExtra("title", title);
-            b.putExtra("text", text);
-            b.putExtra("key", key);
-            b.putExtra("accent", accent);
-            sendBroadcast(b);
+            // ONLY trigger popup when:
+            //  - NOT silent initial load
+            //  - NOT a media/ongoing/foreground silent notification
+            //  - NOT a duplicate text update or rapid repeat within 2.5s
+            boolean shouldPopup = !silentLoad && !isMedia && !isDuplicate && !tooSoon
+                    && (!ongoing || isCall);
 
-            // If screen is locked and Lock Screen Glow Bar is enabled, show LockBarActivity!
-            if (Prefs.isLockBarEnabled(this) && (!ongoing || isCall || isDelivery)) {
-                KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
-                if (km != null && km.isKeyguardLocked()) {
-                    try {
-                        Intent li = new Intent(this, LockBarActivity.class);
-                        li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                        li.putExtra("app", appName);
-                        li.putExtra("title", title);
-                        li.putExtra("text", text);
-                        li.putExtra("key", key);
-                        li.putExtra("accent", accent);
-                        startActivity(li);
-                    } catch (Throwable ignored) {}
+            if (shouldPopup) {
+                lastPopupTime.put(key, now);
+
+                Intent b = new Intent(ACTION_NEW_EVENT);
+                b.setPackage(getPackageName());
+                b.putExtra("kind", kind);
+                b.putExtra("app", appName);
+                b.putExtra("title", title);
+                b.putExtra("text", text);
+                b.putExtra("key", key);
+                b.putExtra("accent", accent);
+                sendBroadcast(b);
+
+                // Direct instant call if overlay service is already running
+                DynamicOverlayService svc = DynamicOverlayService.instance;
+                if (svc != null) svc.showPopupNow(appName, title, text, key, accent);
+
+                if (Prefs.isLockBarEnabled(this)) {
+                    KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+                    if (km != null && km.isKeyguardLocked()) {
+                        try {
+                            Intent li = new Intent(this, LockBarActivity.class);
+                            li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                            li.putExtra("app", appName);
+                            li.putExtra("title", title);
+                            li.putExtra("text", text);
+                            li.putExtra("key", key);
+                            li.putExtra("accent", accent);
+                            startActivity(li);
+                        } catch (Throwable ignored) {}
+                    }
                 }
             }
 
@@ -216,6 +245,8 @@ public class DynamicNotifService extends NotificationListenerService {
         pendingIntents.remove(key);
         actionAnswer.remove(key);
         actionDecline.remove(key);
+        lastSignature.remove(key);
+        lastPopupTime.remove(key);
 
         SharedPreferences p = Prefs.get(this);
         SharedPreferences.Editor ed = p.edit();
@@ -223,11 +254,6 @@ public class DynamicNotifService extends NotificationListenerService {
         clearIfKeyMatches(p, ed, Prefs.KEY_LAST_DELIVERY, key);
         clearIfKeyMatches(p, ed, Prefs.KEY_LAST_NAV, key);
         ed.apply();
-
-        Intent b = new Intent(ACTION_NEW_EVENT);
-        b.setPackage(getPackageName());
-        b.putExtra("kind", "removed");
-        sendBroadcast(b);
         DynamicWidgetProvider.refreshAll(this);
     }
 

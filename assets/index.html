@@ -297,6 +297,21 @@
   .seg-btn { padding: 7px 4px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 11px; font-weight: 600; cursor: pointer; }
   .seg-btn.active { background: var(--cyan); color: #05070d; border-color: transparent; }
   input[type="range"] { width: 100%; accent-color: var(--cyan); }
+  .ctrl-row { display: flex; align-items: center; gap: 6px; }
+  .ctrl-row input[type="range"] { flex: 1; }
+  .step-btn {
+    width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-size: 16px; font-weight: 700;
+    display: grid; place-items: center; cursor: pointer; flex-shrink: 0; line-height: 1;
+  }
+  .step-btn:active { background: var(--cyan); color: #05070d; transform: scale(0.92); }
+  .sec-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; margin-top: 2px; }
+  .sec-btn {
+    padding: 6px 0; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-family: var(--font-dot);
+    font-size: 10px; font-weight: 700; cursor: pointer; text-align: center;
+  }
+  .sec-btn.active { background: var(--cyan); color: #05070d; border-color: transparent; }
   .trow { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
   .switch { width: 42px; height: 24px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); position: relative; cursor: pointer; }
   .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transition: transform 0.2s; }
@@ -317,7 +332,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">LIQUID GLASS BAR · <span id="appVerLabel">v3.1</span></div>
+        <div class="brand-title">LIQUID GLASS BAR · <span id="appVerLabel">v3.2</span></div>
         <div class="brand-sub">AUTO POP-UP · NO CLOCK · NO BATTERY %</div>
       </div>
     </div>
@@ -347,21 +362,45 @@
     <div class="stage-hint" id="stageHint">Idle = camera ke peeche · Tap ya notification par Liquid Glow pop-up!</div>
   </div>
 
-  <!-- Settings Sheet -->
+  <!-- Settings Sheet (Instant Zero-Lag Camera Alignment + Sliders & +/- Buttons!) -->
   <div class="glass-card settings-sheet" id="settingsSheet">
-    <div class="section-label" style="padding:0"><span>LIQUID GLASS &amp; OVERLAY SETTINGS</span><button class="mini-act" id="closeSettingsBtn">Done</button></div>
+    <div class="section-label" style="padding:0"><span>QUICK CAMERA ALIGN &amp; SETTINGS</span><button class="mini-act" id="closeSettingsBtn">Done</button></div>
     <div class="sgroup">
-      <div class="shead"><span>Pill Width</span><span class="sval" id="widthVal">248px</span></div>
-      <input type="range" id="widthSlider" min="170" max="340" value="248">
-      <div class="shead"><span>Size Scale</span><span class="sval" id="scaleVal">100%</span></div>
-      <input type="range" id="scaleSlider" min="80" max="118" value="100">
-      <div class="shead"><span>Corner Radius</span><span class="sval" id="radiusVal">26px</span></div>
-      <input type="range" id="radiusSlider" min="12" max="40" value="26">
-      <div class="shead"><span>Camera Offset (Top)</span><span class="sval" id="topVal">6dp</span></div>
-      <input type="range" id="topSlider" min="0" max="48" value="6">
-      <div class="shead"><span>Auto-Hide Pop-up Delay</span><span class="sval" id="hideSecVal">5s</span></div>
-      <input type="range" id="hideSecSlider" min="2" max="10" value="5">
+      <div class="shead"><span>Compact Width</span><span class="sval" id="widthVal">118dp</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-step="width" data-d="-4">−</button><input type="range" id="widthSlider" min="40" max="320" value="118"><button class="step-btn" data-step="width" data-d="4">+</button></div>
+
+      <div class="shead"><span>Camera Height</span><span class="sval" id="heightVal">34dp</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-step="height" data-d="-1">−</button><input type="range" id="heightSlider" min="20" max="64" value="34"><button class="step-btn" data-step="height" data-d="1">+</button></div>
+
+      <div class="shead"><span>Top / Bottom (Y)</span><span class="sval" id="topVal">4dp</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-step="topDp" data-d="-1">−</button><input type="range" id="topSlider" min="-20" max="50" value="4"><button class="step-btn" data-step="topDp" data-d="1">+</button></div>
+
+      <div class="shead"><span>Left / Right (X)</span><span class="sval" id="xVal">0dp</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-step="xDp" data-d="-1">−</button><input type="range" id="xSlider" min="-60" max="60" value="0"><button class="step-btn" data-step="xDp" data-d="1">+</button></div>
+
+      <div class="shead"><span>Popup Width (Covers Status &amp; Net)</span><span class="sval" id="popWVal">96%</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-step="popWidth" data-d="-2">−</button><input type="range" id="popWSlider" min="70" max="100" value="96"><button class="step-btn" data-step="popWidth" data-d="2">+</button></div>
+
+      <div class="shead"><span>Corner Roundness</span><span class="sval" id="radiusVal">26dp</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-step="radius" data-d="-2">−</button><input type="range" id="radiusSlider" min="8" max="44" value="26"><button class="step-btn" data-step="radius" data-d="2">+</button></div>
     </div>
+
+    <div class="sgroup">
+      <div class="shead"><span>Pop-up Timer (2s – 10s)</span><span class="sval" id="hideSecVal">4s</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-step="hideSec" data-d="-1">−</button><input type="range" id="hideSecSlider" min="2" max="10" value="4"><button class="step-btn" data-step="hideSec" data-d="1">+</button></div>
+      <div class="sec-grid" id="secGrid">
+        <button class="sec-btn" data-sec="2">2</button>
+        <button class="sec-btn" data-sec="3">3</button>
+        <button class="sec-btn" data-sec="4">4</button>
+        <button class="sec-btn" data-sec="5">5</button>
+        <button class="sec-btn" data-sec="6">6</button>
+        <button class="sec-btn" data-sec="7">7</button>
+        <button class="sec-btn" data-sec="8">8</button>
+        <button class="sec-btn" data-sec="9">9</button>
+        <button class="sec-btn" data-sec="10">10</button>
+      </div>
+    </div>
+
     <div class="sgroup">
       <div class="shead"><span>Theme</span></div>
       <div class="seg-row">
@@ -466,16 +505,18 @@
     { key: 'cricket', label: 'Cricket Notif' },
   ];
 
-  const DEF = { width:248, scale:100, radius:26, topDp:6, hideSec:5, theme:'dark', pillStyle:'obsidian', glow:true, hideIdle:true, lockBar:true, haptics:true };
-  let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v3_set')||'{}')) }; } catch { return { ...DEF }; } })();
+  const DEF = { width:118, height:34, popWidth:96, radius:26, topDp:4, xDp:0, hideSec:4, theme:'dark', pillStyle:'obsidian', glow:true, hideIdle:true, lockBar:true, haptics:true };
+  let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v32_set')||'{}')) }; } catch { return { ...DEF }; } })();
+  const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], radius:[8,44], hideSec:[2,10] };
   function saveSettings() {
-    try { localStorage.setItem('ndb_v3_set', JSON.stringify(settings)); } catch {}
+    try { localStorage.setItem('ndb_v32_set', JSON.stringify(settings)); } catch {}
     if (B) {
       const darkPill = settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark';
-      const wDp = Math.round(settings.width * 0.85);
-      const hDp = Math.round(34 * (settings.scale/100));
-      if (B.updateOverlayStyleV3) B.updateOverlayStyleV3(wDp, hDp, settings.radius, settings.topDp, darkPill, settings.glow, settings.hideIdle, settings.hideSec, settings.lockBar);
-      else B.updateOverlayStyle(wDp, hDp, settings.radius, settings.topDp, darkPill, settings.glow);
+      if (B.updateOverlayStyleV4) {
+        B.updateOverlayStyleV4(settings.width, settings.height, settings.radius, settings.topDp, settings.xDp, settings.popWidth, darkPill, settings.glow, settings.hideIdle, settings.hideSec, settings.lockBar);
+      } else if (B.updateOverlayStyleV3) {
+        B.updateOverlayStyleV3(settings.width, settings.height, settings.radius, settings.topDp, darkPill, settings.glow, settings.hideIdle, settings.hideSec, settings.lockBar);
+      }
     }
   }
 
@@ -517,20 +558,24 @@
     const eff = settings.theme === 'auto' ? (sysDark ? 'dark' : 'light') : settings.theme;
     root.setAttribute('data-theme', eff);
     root.setAttribute('data-pill-style', settings.pillStyle);
-    root.style.setProperty('--bar-width', `${settings.width}px`);
-    root.style.setProperty('--bar-scale', `${settings.scale/100}`);
+    root.style.setProperty('--bar-width', `${Math.max(150, settings.width)}px`);
     root.style.setProperty('--bar-radius', `${settings.radius}px`);
     appRoot.classList.toggle('glow-on', settings.glow);
     document.getElementById('widthSlider').value = settings.width;
-    document.getElementById('scaleSlider').value = settings.scale;
-    document.getElementById('radiusSlider').value = settings.radius;
+    document.getElementById('heightSlider').value = settings.height;
     document.getElementById('topSlider').value = settings.topDp;
+    document.getElementById('xSlider').value = settings.xDp;
+    document.getElementById('popWSlider').value = settings.popWidth;
+    document.getElementById('radiusSlider').value = settings.radius;
     document.getElementById('hideSecSlider').value = settings.hideSec;
-    document.getElementById('widthVal').textContent = `${settings.width}px`;
-    document.getElementById('scaleVal').textContent = `${settings.scale}%`;
-    document.getElementById('radiusVal').textContent = `${settings.radius}px`;
+    document.getElementById('widthVal').textContent = `${settings.width}dp`;
+    document.getElementById('heightVal').textContent = `${settings.height}dp`;
     document.getElementById('topVal').textContent = `${settings.topDp}dp`;
+    document.getElementById('xVal').textContent = `${settings.xDp}dp`;
+    document.getElementById('popWVal').textContent = `${settings.popWidth}%`;
+    document.getElementById('radiusVal').textContent = `${settings.radius}dp`;
     document.getElementById('hideSecVal').textContent = `${settings.hideSec}s`;
+    document.querySelectorAll('[data-sec]').forEach(b => b.classList.toggle('active', +b.dataset.sec === settings.hideSec));
     document.querySelectorAll('[data-theme-opt]').forEach(b => b.classList.toggle('active', b.dataset.themeOpt === settings.theme));
     document.querySelectorAll('[data-pill-opt]').forEach(b => b.classList.toggle('active', b.dataset.pillOpt === settings.pillStyle));
     document.querySelectorAll('[data-toggle]').forEach(s => s.classList.toggle('on', !!settings[s.dataset.toggle]));
@@ -827,11 +872,28 @@
     renderAll();
   });
   document.getElementById('closeSettingsBtn').addEventListener('click', () => { settingsSheet.classList.remove('open'); sBtn.classList.remove('active'); });
-  document.getElementById('widthSlider').addEventListener('input', e => { settings.width=+e.target.value; applySettings(); saveSettings(); });
-  document.getElementById('scaleSlider').addEventListener('input', e => { settings.scale=+e.target.value; applySettings(); saveSettings(); });
-  document.getElementById('radiusSlider').addEventListener('input', e => { settings.radius=+e.target.value; applySettings(); saveSettings(); });
-  document.getElementById('topSlider').addEventListener('input', e => { settings.topDp=+e.target.value; applySettings(); saveSettings(); });
-  document.getElementById('hideSecSlider').addEventListener('input', e => { settings.hideSec=+e.target.value; applySettings(); saveSettings(); });
+  function setVal(key, val) {
+    const [mn, mx] = LIMITS[key];
+    settings[key] = Math.max(mn, Math.min(mx, val));
+    applySettings();
+    saveSettings();
+  }
+  document.getElementById('widthSlider').addEventListener('input', e => setVal('width', +e.target.value));
+  document.getElementById('heightSlider').addEventListener('input', e => setVal('height', +e.target.value));
+  document.getElementById('topSlider').addEventListener('input', e => setVal('topDp', +e.target.value));
+  document.getElementById('xSlider').addEventListener('input', e => setVal('xDp', +e.target.value));
+  document.getElementById('popWSlider').addEventListener('input', e => setVal('popWidth', +e.target.value));
+  document.getElementById('radiusSlider').addEventListener('input', e => setVal('radius', +e.target.value));
+  document.getElementById('hideSecSlider').addEventListener('input', e => setVal('hideSec', +e.target.value));
+  document.querySelectorAll('[data-step]').forEach(btn => btn.addEventListener('click', () => {
+    const k = btn.dataset.step, d = +btn.dataset.d;
+    vib(6);
+    setVal(k, settings[k] + d);
+  }));
+  document.querySelectorAll('[data-sec]').forEach(btn => btn.addEventListener('click', () => {
+    vib(6);
+    setVal('hideSec', +btn.dataset.sec);
+  }));
   document.querySelectorAll('[data-theme-opt]').forEach(b => b.addEventListener('click', () => { settings.theme=b.dataset.themeOpt; applySettings(); saveSettings(); }));
   document.querySelectorAll('[data-pill-opt]').forEach(b => b.addEventListener('click', () => { settings.pillStyle=b.dataset.pillOpt; applySettings(); saveSettings(); }));
   document.querySelectorAll('[data-toggle]').forEach(s => s.addEventListener('click', () => { settings[s.dataset.toggle]=!settings[s.dataset.toggle]; applySettings(); saveSettings(); renderAll(); }));

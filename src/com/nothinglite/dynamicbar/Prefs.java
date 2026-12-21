@@ -8,8 +8,10 @@ public final class Prefs {
 
     public static final String KEY_WIDTH = "bar_width_dp";
     public static final String KEY_HEIGHT = "bar_height_dp";
+    public static final String KEY_POPUP_WIDTH = "bar_popup_width_pct"; // 75..100% of screen width
     public static final String KEY_RADIUS = "bar_radius_dp";
     public static final String KEY_TOP_OFFSET = "bar_top_dp";
+    public static final String KEY_X_OFFSET = "bar_x_dp";
     public static final String KEY_DARK_PILL = "bar_dark_pill";
     public static final String KEY_GLYPH = "bar_liquid_glow";
     public static final String KEY_HIDE_IDLE = "bar_hide_idle";
@@ -38,13 +40,15 @@ public final class Prefs {
         return ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE);
     }
 
-    public static int getWidthDp(Context ctx) { return get(ctx).getInt(KEY_WIDTH, 210); }
+    public static int getWidthDp(Context ctx) { return get(ctx).getInt(KEY_WIDTH, 118); }
     public static int getHeightDp(Context ctx) { return get(ctx).getInt(KEY_HEIGHT, 34); }
+    public static int getPopupWidthPct(Context ctx) { return get(ctx).getInt(KEY_POPUP_WIDTH, 96); }
     public static int getRadiusDp(Context ctx) { return get(ctx).getInt(KEY_RADIUS, 26); }
-    public static int getTopOffsetDp(Context ctx) { return get(ctx).getInt(KEY_TOP_OFFSET, 6); }
+    public static int getTopOffsetDp(Context ctx) { return get(ctx).getInt(KEY_TOP_OFFSET, 4); }
+    public static int getXOffsetDp(Context ctx) { return get(ctx).getInt(KEY_X_OFFSET, 0); }
     public static boolean isDarkPill(Context ctx) { return get(ctx).getBoolean(KEY_DARK_PILL, true); }
     public static boolean isGlyphEnabled(Context ctx) { return get(ctx).getBoolean(KEY_GLYPH, true); }
     public static boolean isHideIdle(Context ctx) { return get(ctx).getBoolean(KEY_HIDE_IDLE, true); }
-    public static int getAutoHideSec(Context ctx) { return get(ctx).getInt(KEY_AUTO_HIDE_SEC, 5); }
+    public static int getAutoHideSec(Context ctx) { return get(ctx).getInt(KEY_AUTO_HIDE_SEC, 4); }
     public static boolean isLockBarEnabled(Context ctx) { return get(ctx).getBoolean(KEY_LOCK_BAR, true); }
 }
