@@ -20,6 +20,7 @@ import android.media.MediaPlayer;
 import android.media.MediaRecorder;
 import android.media.session.MediaController;
 import android.media.session.PlaybackState;
+import android.net.TrafficStats;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -49,7 +50,9 @@ public class MainActivity extends Activity {
     private MediaRecorder recorder;
     private MediaPlayer player;
     private boolean isRecording = false;
-    private long recStartMs = 0L;
+    private long lastNetBytes = -1L;
+    private long lastNetMs = 0L;
+    private String lastNetText = "0 KB/s";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -252,13 +255,21 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void updateOverlayStyle(int widthDp, int heightDp, int radiusDp, int topDp, boolean darkPill, boolean glyph) {
+            updateOverlayStyleV3(widthDp, heightDp, radiusDp, topDp, darkPill, glyph, Prefs.isHideIdle(MainActivity.this), Prefs.getAutoHideSec(MainActivity.this), Prefs.isLockBarEnabled(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void updateOverlayStyleV3(int widthDp, int heightDp, int radiusDp, int topDp, boolean darkPill, boolean glyph, boolean hideIdle, int autoHideSec, boolean lockBar) {
             Prefs.get(MainActivity.this).edit()
                     .putInt(Prefs.KEY_WIDTH, Math.max(150, Math.min(340, widthDp)))
-                    .putInt(Prefs.KEY_HEIGHT, Math.max(28, Math.min(64, heightDp)))
+                    .putInt(Prefs.KEY_HEIGHT, Math.max(26, Math.min(64, heightDp)))
                     .putInt(Prefs.KEY_RADIUS, Math.max(8, Math.min(40, radiusDp)))
                     .putInt(Prefs.KEY_TOP_OFFSET, Math.max(0, Math.min(64, topDp)))
                     .putBoolean(Prefs.KEY_DARK_PILL, darkPill)
                     .putBoolean(Prefs.KEY_GLYPH, glyph)
+                    .putBoolean(Prefs.KEY_HIDE_IDLE, hideIdle)
+                    .putInt(Prefs.KEY_AUTO_HIDE_SEC, Math.max(2, Math.min(12, autoHideSec)))
+                    .putBoolean(Prefs.KEY_LOCK_BAR, lockBar)
                     .apply();
             if (DynamicOverlayService.isRunning) {
                 Intent u = new Intent(MainActivity.this, DynamicOverlayService.class);
@@ -266,6 +277,41 @@ public class MainActivity extends Activity {
                 try { startService(u); } catch (Throwable ignored) {}
             }
             DynamicWidgetProvider.refreshAll(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void testPopup() {
+            runOnUiThread(() -> {
+                if (!Settings.canDrawOverlays(MainActivity.this)) {
+                    requestOverlayPermission();
+                    Toast.makeText(MainActivity.this, "Pehle Overlay permission allow karo", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Intent svc = new Intent(MainActivity.this, DynamicOverlayService.class);
+                svc.setAction(DynamicOverlayService.ACTION_TEST_POPUP);
+                try {
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
+                    else startService(svc);
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public String getNetSpeed() {
+            long now = System.currentTimeMillis();
+            long rx = TrafficStats.getTotalRxBytes();
+            long tx = TrafficStats.getTotalTxBytes();
+            if (rx >= 0 && tx >= 0) {
+                long total = rx + tx;
+                if (lastNetBytes >= 0 && lastNetMs > 0 && now > lastNetMs) {
+                    double bps = ((total - lastNetBytes) * 1000.0) / (now - lastNetMs);
+                    if (bps >= 1024 * 1024) lastNetText = String.format(Locale.US, "%.1f MB/s", bps / (1024 * 1024));
+                    else lastNetText = String.format(Locale.US, "%.0f KB/s", Math.max(0, bps / 1024));
+                }
+                lastNetBytes = total;
+                lastNetMs = now;
+            }
+            return lastNetText;
         }
 
         @JavascriptInterface
@@ -588,7 +634,6 @@ public class MainActivity extends Activity {
                 recorder.prepare();
                 recorder.start();
                 isRecording = true;
-                recStartMs = System.currentTimeMillis();
                 return true;
             } catch (Throwable e) {
                 stopRecInternal();

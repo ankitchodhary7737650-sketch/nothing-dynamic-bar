@@ -37,41 +37,55 @@ public class DynamicWidgetProvider extends AppWidgetProvider {
 
     private static void updateOne(Context context, AppWidgetManager manager, int widgetId) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_dynamic);
-        int pct = getBatteryPct(context);
-        boolean chg = isCharging(context);
-        views.setTextViewText(R.id.widget_battery, pct + "%" + (chg ? "+" : ""));
-
         SharedPreferences p = Prefs.get(context);
-        String status = "";
-        // Priority: active delivery -> nav -> recent notif -> weather -> charging
-        try {
-            String del = p.getString(Prefs.KEY_LAST_DELIVERY, "");
-            if (!del.isEmpty()) status = new JSONObject(del).optString("app", "ORDER");
-        } catch (Throwable ignored) {}
-        if (status.isEmpty()) {
+
+        String title = "DYNAMIC BAR";
+        String badge = "LIVE";
+
+        // No clock, no battery % — strictly live activity state!
+        JSONObject media = DynamicNotifService.getActiveMediaJson(context);
+        if (media.optBoolean("active", false) && media.optBoolean("playing", false)) {
+            title = media.optString("title", "Music Playing");
+            badge = "PLAY";
+        } else {
             try {
-                String nav = p.getString(Prefs.KEY_LAST_NAV, "");
-                if (!nav.isEmpty()) status = "MAPS";
-            } catch (Throwable ignored) {}
-        }
-        if (status.isEmpty()) {
-            long t = p.getLong(Prefs.KEY_LAST_SHORT_TIME, 0L);
-            if (System.currentTimeMillis() - t < 15 * 60 * 1000L) {
-                status = p.getString(Prefs.KEY_LAST_SHORT_STATUS, "");
-            }
-        }
-        if (status.isEmpty()) {
-            try {
-                String w = p.getString(Prefs.KEY_WEATHER_JSON, "");
-                if (!w.isEmpty()) {
-                    JSONObject wo = new JSONObject(w);
-                    status = wo.optInt("temp") + "°C";
+                String call = p.getString(Prefs.KEY_LAST_CALL, "");
+                if (!call.isEmpty()) {
+                    title = new JSONObject(call).optString("title", "Call");
+                    badge = "CALL";
+                } else {
+                    String del = p.getString(Prefs.KEY_LAST_DELIVERY, "");
+                    if (!del.isEmpty()) {
+                        JSONObject d = new JSONObject(del);
+                        title = d.optString("app", "Order");
+                        badge = d.optInt("progress", -1) >= 0 ? d.optInt("progress") + "%" : "ORDER";
+                    } else {
+                        String nav = p.getString(Prefs.KEY_LAST_NAV, "");
+                        if (!nav.isEmpty()) {
+                            title = new JSONObject(nav).optString("title", "Maps");
+                            badge = "NAV";
+                        } else {
+                            long t = p.getLong(Prefs.KEY_LAST_SHORT_TIME, 0L);
+                            if (System.currentTimeMillis() - t < 15 * 60 * 1000L) {
+                                String s = p.getString(Prefs.KEY_LAST_SHORT_STATUS, "");
+                                if (!s.isEmpty()) { title = s; badge = "NEW"; }
+                            } else {
+                                String w = p.getString(Prefs.KEY_WEATHER_JSON, "");
+                                if (!w.isEmpty()) {
+                                    JSONObject wo = new JSONObject(w);
+                                    title = wo.optString("city", "Weather");
+                                    badge = wo.optInt("temp") + "°C";
+                                }
+                            }
+                        }
+                    }
                 }
             } catch (Throwable ignored) {}
         }
-        if (status.isEmpty()) status = chg ? "CHARGING" : "LIVE";
-        if (status.length() > 14) status = status.substring(0, 14);
-        views.setTextViewText(R.id.widget_status, status);
+
+        if (title.length() > 20) title = title.substring(0, 20) + "…";
+        views.setTextViewText(R.id.widget_status, title);
+        views.setTextViewText(R.id.widget_battery, badge);
 
         Intent launch = new Intent(context, MainActivity.class);
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

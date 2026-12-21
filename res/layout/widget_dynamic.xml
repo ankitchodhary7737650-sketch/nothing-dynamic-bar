@@ -26,44 +26,17 @@
             android:src="@drawable/red_dot"
             android:contentDescription="Live" />
 
-        <LinearLayout
+        <TextView
+            android:id="@+id/widget_status"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="10dp"
-            android:orientation="vertical">
-
-            <TextClock
-                android:id="@+id/widget_clock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:format12Hour="hh:mm"
-                android:format24Hour="HH:mm"
-                android:textColor="#FFFFFF"
-                android:textSize="18sp"
-                android:fontFamily="monospace"
-                android:textStyle="bold" />
-
-            <TextClock
-                android:id="@+id/widget_date"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:format12Hour="EEE · dd MMM"
-                android:format24Hour="EEE · dd MMM"
-                android:textColor="#9A9A9A"
-                android:textSize="10sp"
-                android:fontFamily="monospace" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/widget_status"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:text="DYNAMIC"
-            android:textColor="#9A9A9A"
-            android:textSize="10sp"
+            android:text="LIVE BAR"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
             android:fontFamily="monospace"
+            android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end" />
 
@@ -76,9 +49,9 @@
             android:paddingEnd="10dp"
             android:paddingTop="5dp"
             android:paddingBottom="5dp"
-            android:text="--%"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
+            android:text="LIVE"
+            android:textColor="#7CE8FF"
+            android:textSize="11sp"
             android:fontFamily="monospace"
             android:textStyle="bold" />
 

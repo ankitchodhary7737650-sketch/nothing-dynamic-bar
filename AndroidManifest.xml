@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.nothinglite.dynamicbar"
-    android:versionCode="3"
-    android:versionName="2.1">
+    android:versionCode="4"
+    android:versionName="3.0">
 
     <uses-sdk
         android:minSdkVersion="26"
@@ -23,6 +23,7 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
@@ -50,13 +51,24 @@
             </intent-filter>
         </activity>
 
+        <!-- Lock Screen Liquid Glass Dynamic Bar Activity -->
+        <activity
+            android:name=".LockBarActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/LockBarTheme"
+            android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
+
         <service
             android:name=".DynamicOverlayService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Real-time Floating Dynamic Bar overlay" />
+                android:value="Liquid Glass Floating Dynamic Bar overlay" />
         </service>
 
         <service

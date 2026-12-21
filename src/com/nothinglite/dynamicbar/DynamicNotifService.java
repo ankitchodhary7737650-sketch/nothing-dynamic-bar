@@ -1,5 +1,6 @@
 package com.nothinglite.dynamicbar;
 
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.ComponentName;
@@ -7,10 +8,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
-import android.media.MediaMetadata;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -97,7 +98,6 @@ public class DynamicNotifService extends NotificationListenerService {
 
         if (n.contentIntent != null) pendingIntents.put(key, n.contentIntent);
 
-        // Extract Answer/Decline actions if it's a call
         if (n.actions != null) {
             for (Notification.Action a : n.actions) {
                 if (a == null || a.title == null || a.actionIntent == null) continue;
@@ -118,11 +118,7 @@ public class DynamicNotifService extends NotificationListenerService {
             obj.put("title", title);
             obj.put("text", text);
             obj.put("time", System.currentTimeMillis());
-            if (prog >= 0 && progMax > 0) {
-                obj.put("progress", Math.min(100, Math.round((prog * 100f) / progMax)));
-            } else {
-                obj.put("progress", -1);
-            }
+            obj.put("progress", (prog >= 0 && progMax > 0) ? Math.min(100, Math.round((prog * 100f) / progMax)) : -1);
 
             SharedPreferences prefs = Prefs.get(this);
             String combined = (pkg + " " + title + " " + text).toLowerCase(Locale.US);
@@ -141,28 +137,28 @@ public class DynamicNotifService extends NotificationListenerService {
 
             SharedPreferences.Editor ed = prefs.edit();
             String kind = "notif";
+            String accent = "#D71921";
 
             if (isCall) {
-                kind = "call";
+                kind = "call"; accent = "#38D96C";
                 ed.putString(Prefs.KEY_LAST_CALL, obj.toString());
-                ed.putString(Prefs.KEY_LAST_SHORT_STATUS, "CALL");
+                ed.putString(Prefs.KEY_LAST_SHORT_STATUS, title.isEmpty() ? "CALL" : title);
                 ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
             } else if (isNav) {
-                kind = "nav";
+                kind = "nav"; accent = "#52A8FF";
                 ed.putString(Prefs.KEY_LAST_NAV, obj.toString());
                 ed.putString(Prefs.KEY_LAST_SHORT_STATUS, "MAPS");
                 ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
             } else if (isDelivery) {
-                kind = "delivery";
+                kind = "delivery"; accent = "#38D96C";
                 ed.putString(Prefs.KEY_LAST_DELIVERY, obj.toString());
                 ed.putString(Prefs.KEY_LAST_SHORT_STATUS, appName);
                 ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
             } else if (isSport) {
-                kind = "sport";
+                kind = "sport"; accent = "#5FE2FF";
                 ed.putString(Prefs.KEY_LAST_SPORT_NOTIF, obj.toString());
             }
 
-            // Skip noisy media/foreground ongoing services from general inbox
             boolean ongoing = (n.flags & Notification.FLAG_ONGOING_EVENT) != 0
                     || (n.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0;
             if (!ongoing || isCall || isDelivery || isNav) {
@@ -175,12 +171,13 @@ public class DynamicNotifService extends NotificationListenerService {
                 }
                 ed.putString(Prefs.KEY_NOTIF_LIST, updated.toString());
                 if ("notif".equals(kind)) {
-                    ed.putString(Prefs.KEY_LAST_SHORT_STATUS, appName);
+                    ed.putString(Prefs.KEY_LAST_SHORT_STATUS, title.isEmpty() ? appName : title);
                     ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
                 }
             }
             ed.apply();
 
+            // Broadcast to floating overlay for instant Liquid Glass AUTO POP-UP
             Intent b = new Intent(ACTION_NEW_EVENT);
             b.setPackage(getPackageName());
             b.putExtra("kind", kind);
@@ -188,7 +185,25 @@ public class DynamicNotifService extends NotificationListenerService {
             b.putExtra("title", title);
             b.putExtra("text", text);
             b.putExtra("key", key);
+            b.putExtra("accent", accent);
             sendBroadcast(b);
+
+            // If screen is locked and Lock Screen Glow Bar is enabled, show LockBarActivity!
+            if (Prefs.isLockBarEnabled(this) && (!ongoing || isCall || isDelivery)) {
+                KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+                if (km != null && km.isKeyguardLocked()) {
+                    try {
+                        Intent li = new Intent(this, LockBarActivity.class);
+                        li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        li.putExtra("app", appName);
+                        li.putExtra("title", title);
+                        li.putExtra("text", text);
+                        li.putExtra("key", key);
+                        li.putExtra("accent", accent);
+                        startActivity(li);
+                    } catch (Throwable ignored) {}
+                }
+            }
 
             DynamicWidgetProvider.refreshAll(this);
         } catch (Throwable ignored) {}
@@ -236,19 +251,14 @@ public class DynamicNotifService extends NotificationListenerService {
                 if (ps != null && ps.getState() == PlaybackState.STATE_PLAYING) return mc;
             }
             return list.get(0);
-        } catch (Throwable ignored) {
-            return null;
-        }
+        } catch (Throwable ignored) { return null; }
     }
 
     public static JSONObject getActiveMediaJson(Context ctx) {
         JSONObject out = new JSONObject();
         try {
             MediaController mc = getActiveMediaController(ctx);
-            if (mc == null) {
-                out.put("active", false);
-                return out;
-            }
+            if (mc == null) { out.put("active", false); return out; }
             MediaMetadata mm = mc.getMetadata();
             PlaybackState ps = mc.getPlaybackState();
             String title = mm != null ? mm.getString(MediaMetadata.METADATA_KEY_TITLE) : null;
@@ -256,11 +266,7 @@ public class DynamicNotifService extends NotificationListenerService {
             long dur = mm != null ? mm.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0L;
             long pos = ps != null ? ps.getPosition() : 0L;
             boolean playing = ps != null && ps.getState() == PlaybackState.STATE_PLAYING;
-
-            if (title == null || title.trim().isEmpty()) {
-                out.put("active", false);
-                return out;
-            }
+            if (title == null || title.trim().isEmpty()) { out.put("active", false); return out; }
             out.put("active", true);
             out.put("pkg", mc.getPackageName());
             out.put("title", title);

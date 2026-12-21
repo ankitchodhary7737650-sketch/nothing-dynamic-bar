@@ -4,14 +4,17 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 public final class Prefs {
-    public static final String NAME = "nothing_dynamic_prefs_v2";
+    public static final String NAME = "nothing_dynamic_prefs_v3";
 
     public static final String KEY_WIDTH = "bar_width_dp";
     public static final String KEY_HEIGHT = "bar_height_dp";
     public static final String KEY_RADIUS = "bar_radius_dp";
     public static final String KEY_TOP_OFFSET = "bar_top_dp";
     public static final String KEY_DARK_PILL = "bar_dark_pill";
-    public static final String KEY_GLYPH = "bar_glyph";
+    public static final String KEY_GLYPH = "bar_liquid_glow";
+    public static final String KEY_HIDE_IDLE = "bar_hide_idle";
+    public static final String KEY_AUTO_HIDE_SEC = "bar_auto_hide_sec";
+    public static final String KEY_LOCK_BAR = "bar_lock_screen";
 
     public static final String KEY_NOTIF_LIST = "real_notif_list_json";
     public static final String KEY_LAST_CALL = "real_active_call_json";
@@ -35,10 +38,13 @@ public final class Prefs {
         return ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE);
     }
 
-    public static int getWidthDp(Context ctx) { return get(ctx).getInt(KEY_WIDTH, 224); }
-    public static int getHeightDp(Context ctx) { return get(ctx).getInt(KEY_HEIGHT, 36); }
-    public static int getRadiusDp(Context ctx) { return get(ctx).getInt(KEY_RADIUS, 24); }
-    public static int getTopOffsetDp(Context ctx) { return get(ctx).getInt(KEY_TOP_OFFSET, 8); }
+    public static int getWidthDp(Context ctx) { return get(ctx).getInt(KEY_WIDTH, 210); }
+    public static int getHeightDp(Context ctx) { return get(ctx).getInt(KEY_HEIGHT, 34); }
+    public static int getRadiusDp(Context ctx) { return get(ctx).getInt(KEY_RADIUS, 26); }
+    public static int getTopOffsetDp(Context ctx) { return get(ctx).getInt(KEY_TOP_OFFSET, 6); }
     public static boolean isDarkPill(Context ctx) { return get(ctx).getBoolean(KEY_DARK_PILL, true); }
     public static boolean isGlyphEnabled(Context ctx) { return get(ctx).getBoolean(KEY_GLYPH, true); }
+    public static boolean isHideIdle(Context ctx) { return get(ctx).getBoolean(KEY_HIDE_IDLE, true); }
+    public static int getAutoHideSec(Context ctx) { return get(ctx).getInt(KEY_AUTO_HIDE_SEC, 5); }
+    public static boolean isLockBarEnabled(Context ctx) { return get(ctx).getBoolean(KEY_LOCK_BAR, true); }
 }

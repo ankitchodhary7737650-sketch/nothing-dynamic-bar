@@ -15,12 +15,15 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
 import android.media.session.MediaController;
 import android.media.session.PlaybackState;
+import android.net.TrafficStats;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -34,45 +37,66 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import org.json.JSONObject;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.Locale;
 
 public class DynamicOverlayService extends Service {
 
     public static final String ACTION_UPDATE_STYLE = "com.nothinglite.dynamicbar.UPDATE_STYLE";
+    public static final String ACTION_TEST_POPUP = "com.nothinglite.dynamicbar.TEST_POPUP";
     public static final String ACTION_STOP = "com.nothinglite.dynamicbar.STOP_OVERLAY";
     private static final String CHANNEL_ID = "nothing_dynamic_overlay";
     private static final int NOTIF_ID = 301;
 
     public static volatile boolean isRunning = false;
 
+    private enum Mode { HIDDEN, COMPACT, POPUP }
+
     private WindowManager wm;
     private WindowManager.LayoutParams lp;
     private LinearLayout pillRoot, compactRow, expandedBox;
-    private View redDot;
-    private TextView compactLeft, compactRight, expTitle, expSub, expDetail, closeBtn, btnPrev, btnPlay, btnNext, btnTorch, btnOpenActive;
-    private GradientDrawable pillBg, dotBg;
+    private View liveDot, eq1, eq2, eq3;
+    private LinearLayout eqBox;
+    private TextView compactLeft, compactRight, expKicker, expTitle, expText, expNet;
+    private TextView closeBtn, btnPrev, btnPlay, btnNext, btnTorch, btnOpen;
+    private ProgressBar progressBar;
 
-    private boolean expanded = false;
+    private GradientDrawable outerGlow, glassBody, sheenLayer, dotBg;
+    private ValueAnimator glowAnim;
+    private ValueAnimator widthAnim;
+
+    private Mode curMode = Mode.HIDDEN;
+    private boolean userExpanded = false;
     private boolean torchOn = false;
-    private String alertTitle = "", alertText = "", alertApp = "", activeOpenKey = "";
-    private long alertUntil = 0L;
+    private boolean wasPlaying = false;
+    private String lastTrackTitle = "";
+
+    private String popupApp = "", popupTitle = "", popupText = "", popupAccent = "#5FE2FF", activeOpenKey = "";
+    private String activePkg = "";
+    private long popupUntil = 0L;
+    private int currentGlowColor = Color.parseColor("#5FE2FF");
+
+    // Live network speed tracking
+    private long lastTotalBytes = -1L;
+    private long lastSpeedTime = 0L;
+    private String netSpeedTxt = "0 KB/s";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm", Locale.getDefault());
-    private final SimpleDateFormat dateFmt = new SimpleDateFormat("EEE · dd MMM", Locale.getDefault());
+    private int eqStep = 0;
 
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
+            updateNetSpeed();
             updateLiveState();
-            handler.postDelayed(this, 1000);
+            animateEqStep();
+            handler.postDelayed(this, 650);
         }
     };
 
@@ -81,12 +105,17 @@ public class DynamicOverlayService extends Service {
         public void onReceive(Context context, Intent intent) {
             String kind = intent.getStringExtra("kind");
             if (!"removed".equals(kind)) {
-                alertApp = safe(intent.getStringExtra("app"));
-                alertTitle = safe(intent.getStringExtra("title"));
-                alertText = safe(intent.getStringExtra("text"));
+                popupApp = safe(intent.getStringExtra("app"));
+                popupTitle = safe(intent.getStringExtra("title"));
+                popupText = safe(intent.getStringExtra("text"));
                 activeOpenKey = safe(intent.getStringExtra("key"));
-                alertUntil = System.currentTimeMillis() + 6000L;
-                pulseBorder("#D71921");
+                popupAccent = safe(intent.getStringExtra("accent"));
+                if (popupAccent.isEmpty()) popupAccent = "#D71921";
+                int hideMs = Math.max(2, Prefs.getAutoHideSec(DynamicOverlayService.this)) * 1000;
+                popupUntil = System.currentTimeMillis() + hideMs;
+                userExpanded = false;
+                setGlowAccent(popupAccent);
+                transitionTo(Mode.POPUP);
             }
             updateLiveState();
         }
@@ -102,6 +131,8 @@ public class DynamicOverlayService extends Service {
         startForegroundSafe();
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         buildOverlay();
+        startGlowBreath();
+
         IntentFilter f = new IntentFilter(DynamicNotifService.ACTION_NEW_EVENT);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(eventRx, f, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(eventRx, f);
@@ -111,8 +142,20 @@ public class DynamicOverlayService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null) {
-            if (ACTION_STOP.equals(intent.getAction())) { stopSelf(); return START_NOT_STICKY; }
-            if (ACTION_UPDATE_STYLE.equals(intent.getAction())) applyStyle();
+            String act = intent.getAction();
+            if (ACTION_STOP.equals(act)) { stopSelf(); return START_NOT_STICKY; }
+            if (ACTION_UPDATE_STYLE.equals(act)) applyGlassTheme();
+            if (ACTION_TEST_POPUP.equals(act)) {
+                popupApp = "DYNAMIC BAR";
+                popupTitle = "Liquid Glass Auto Pop-up";
+                popupText = "Notification aate hi ye khud khulega aur camera ke peeche chala jaayega.";
+                popupAccent = "#5FE2FF";
+                activeOpenKey = "";
+                popupUntil = System.currentTimeMillis() + (Math.max(3, Prefs.getAutoHideSec(this)) * 1000L);
+                setGlowAccent(popupAccent);
+                transitionTo(Mode.POPUP);
+                updateLiveState();
+            }
         }
         return START_STICKY;
     }
@@ -121,6 +164,8 @@ public class DynamicOverlayService extends Service {
     public void onDestroy() {
         isRunning = false;
         handler.removeCallbacks(ticker);
+        if (glowAnim != null) glowAnim.cancel();
+        if (widthAnim != null) widthAnim.cancel();
         try { unregisterReceiver(eventRx); } catch (Throwable ignored) {}
         try { if (pillRoot != null && wm != null) wm.removeView(pillRoot); } catch (Throwable ignored) {}
         super.onDestroy();
@@ -134,14 +179,16 @@ public class DynamicOverlayService extends Service {
         if (nm != null && Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Dynamic Bar Overlay", NotificationManager.IMPORTANCE_MIN);
             ch.setShowBadge(false);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(ch);
         }
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, CHANNEL_ID)
                 .setContentTitle("Nothing Dynamic Bar Active")
-                .setContentText("Live overlay running")
+                .setContentText("Liquid Glass overlay listening for live alerts & music")
                 .setSmallIcon(android.R.drawable.ic_menu_compass)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(pi)
                 .setOngoing(true)
                 .build();
@@ -160,114 +207,175 @@ public class DynamicOverlayService extends Service {
     private void buildOverlay() {
         pillRoot = new LinearLayout(this);
         pillRoot.setOrientation(LinearLayout.VERTICAL);
-        pillRoot.setGravity(Gravity.CENTER_HORIZONTAL);
-        pillRoot.setPadding(dp(12), dp(6), dp(12), dp(6));
-        pillBg = new GradientDrawable();
-        pillRoot.setBackground(pillBg);
-        pillRoot.setElevation(dp(10));
+        pillRoot.setGravity(Gravity.CENTER);
+        pillRoot.setPadding(dp(12), dp(5), dp(12), dp(5));
+        pillRoot.setElevation(dp(18));
 
+        // 3-layer Liquid Glass Drawable: outer iridescent glow -> frosted glass body -> top specular sheen
+        outerGlow = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { 0x665FE2FF, 0x55FFFFFF, 0x66D71921 });
+        glassBody = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] { 0xE6141923, 0xEE06070A });
+        sheenLayer = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] { 0x38FFFFFF, 0x00FFFFFF });
+
+        LayerDrawable glass = new LayerDrawable(new Drawable[] { outerGlow, glassBody, sheenLayer });
+        glass.setLayerInset(1, dp(2), dp(2), dp(2), dp(2));
+        glass.setLayerInset(2, dp(6), dp(3), dp(6), dp(18));
+        pillRoot.setBackground(glass);
+
+        // Compact row (NO clock, NO battery!)
         compactRow = new LinearLayout(this);
         compactRow.setOrientation(LinearLayout.HORIZONTAL);
         compactRow.setGravity(Gravity.CENTER_VERTICAL);
         compactRow.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        redDot = new View(this);
+        liveDot = new View(this);
         dotBg = new GradientDrawable();
         dotBg.setShape(GradientDrawable.OVAL);
-        dotBg.setColor(Color.parseColor("#D71921"));
-        redDot.setBackground(dotBg);
-        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(7), dp(7));
-        dotLp.setMarginEnd(dp(8));
-        compactRow.addView(redDot, dotLp);
+        dotBg.setColor(Color.parseColor("#5FE2FF"));
+        liveDot.setBackground(dotBg);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(7), dp(7));
+        dlp.setMarginEnd(dp(7));
+        compactRow.addView(liveDot, dlp);
+
+        // Mini equalizer bars for Music
+        eqBox = new LinearLayout(this);
+        eqBox.setOrientation(LinearLayout.HORIZONTAL);
+        eqBox.setGravity(Gravity.CENTER_VERTICAL);
+        eq1 = makeEqBar("#FFFFFF"); eq2 = makeEqBar("#D71921"); eq3 = makeEqBar("#5FE2FF");
+        eqBox.addView(eq1); eqBox.addView(eq2); eqBox.addView(eq3);
+        eqBox.setVisibility(View.GONE);
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(14));
+        elp.setMarginEnd(dp(6));
+        compactRow.addView(eqBox, elp);
 
         compactLeft = new TextView(this);
         compactLeft.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        compactLeft.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        compactLeft.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         compactLeft.setSingleLine(true);
         compactLeft.setEllipsize(TextUtils.TruncateAt.END);
         compactRow.addView(compactLeft, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         compactRight = new TextView(this);
         compactRight.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        compactRight.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        compactRight.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         compactRight.setSingleLine(true);
-        LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rightLp.setMarginStart(dp(8));
-        compactRow.addView(compactRight, rightLp);
+        rlp.setMarginStart(dp(6));
+        compactRow.addView(compactRight, rlp);
+
         pillRoot.addView(compactRow);
 
+        // Expanded Liquid Glass Popup
         expandedBox = new LinearLayout(this);
         expandedBox.setOrientation(LinearLayout.VERTICAL);
         expandedBox.setVisibility(View.GONE);
-        LinearLayout.LayoutParams expLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        expLp.topMargin = dp(4);
-        pillRoot.addView(expandedBox, expLp);
+        pillRoot.addView(expandedBox, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout textCol = new LinearLayout(this);
-        textCol.setOrientation(LinearLayout.VERTICAL);
-        expTitle = new TextView(this);
-        expTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        expTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        expTitle.setSingleLine(true);
-        expTitle.setEllipsize(TextUtils.TruncateAt.END);
-        expSub = new TextView(this);
-        expSub.setTypeface(Typeface.MONOSPACE);
-        expSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        textCol.addView(expTitle);
-        textCol.addView(expSub);
-        topRow.addView(textCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        expKicker = new TextView(this);
+        expKicker.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        expKicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        expKicker.setTextColor(Color.parseColor("#7CE8FF"));
+        topRow.addView(expKicker, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        // Subtle live network speed badge sitting behind/inside top strip
+        expNet = new TextView(this);
+        expNet.setTypeface(Typeface.MONOSPACE);
+        expNet.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        expNet.setTextColor(Color.parseColor("#9DA8B8"));
+        expNet.setPadding(0, 0, dp(8), 0);
+        topRow.addView(expNet);
+
         closeBtn = makeChip("×");
-        closeBtn.setOnClickListener(v -> toggleExpand());
+        closeBtn.setOnClickListener(v -> hideBackToCamera());
         topRow.addView(closeBtn);
         expandedBox.addView(topRow);
 
-        expDetail = new TextView(this);
-        expDetail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        expDetail.setMaxLines(2);
-        expDetail.setEllipsize(TextUtils.TruncateAt.END);
-        expDetail.setPadding(0, dp(6), 0, dp(8));
-        expandedBox.addView(expDetail);
+        expTitle = new TextView(this);
+        expTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        expTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        expTitle.setSingleLine(true);
+        expTitle.setEllipsize(TextUtils.TruncateAt.END);
+        expTitle.setPadding(0, dp(4), 0, 0);
+        expandedBox.addView(expTitle);
+
+        expText = new TextView(this);
+        expText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        expText.setMaxLines(2);
+        expText.setEllipsize(TextUtils.TruncateAt.END);
+        expText.setPadding(0, dp(2), 0, dp(6));
+        expandedBox.addView(expText);
+
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(100);
+        progressBar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(4));
+        pblp.bottomMargin = dp(8);
+        expandedBox.addView(progressBar, pblp);
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER);
 
         btnPrev = makeChip("‹‹");
-        btnPrev.setOnClickListener(v -> mediaAction("prev"));
+        btnPrev.setOnClickListener(v -> { extendPopup(); mediaAction("prev"); });
         btnPlay = makeChip("⏯");
-        btnPlay.setOnClickListener(v -> mediaAction("playpause"));
+        btnPlay.setOnClickListener(v -> { extendPopup(); mediaAction("playpause"); });
         btnNext = makeChip("››");
-        btnNext.setOnClickListener(v -> mediaAction("next"));
+        btnNext.setOnClickListener(v -> { extendPopup(); mediaAction("next"); });
         btnTorch = makeChip("⚡");
-        btnTorch.setOnClickListener(v -> toggleTorch());
-        btnOpenActive = makeChip("Open");
-        btnOpenActive.setOnClickListener(v -> {
-            toggleExpand();
+        btnTorch.setOnClickListener(v -> { extendPopup(); toggleTorch(); });
+        btnOpen = makeChip("Open");
+        btnOpen.setOnClickListener(v -> {
+            hideBackToCamera();
             if (!activeOpenKey.isEmpty() && DynamicNotifService.openPendingIntent(activeOpenKey)) return;
+            if (!activePkg.isEmpty()) {
+                try {
+                    Intent li = getPackageManager().getLaunchIntentForPackage(activePkg);
+                    if (li != null) { li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(li); return; }
+                } catch (Throwable ignored) {}
+            }
             Intent open = new Intent(this, MainActivity.class);
             open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             startActivity(open);
         });
 
-        View[] btns = { btnPrev, btnPlay, btnNext, btnTorch, btnOpenActive };
+        View[] btns = { btnPrev, btnPlay, btnNext, btnTorch, btnOpen };
         for (int i = 0; i < btns.length; i++) {
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, dp(34), 1f);
-            if (i > 0) blp.setMarginStart(dp(6));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, dp(32), 1f);
+            if (i > 0) blp.setMarginStart(dp(5));
             actions.addView(btns[i], blp);
         }
         expandedBox.addView(actions);
 
-        pillRoot.setOnClickListener(v -> toggleExpand());
+        pillRoot.setOnClickListener(v -> {
+            if (curMode == Mode.POPUP) {
+                if (!activeOpenKey.isEmpty() && DynamicNotifService.openPendingIntent(activeOpenKey)) {
+                    hideBackToCamera();
+                } else {
+                    hideBackToCamera();
+                }
+            } else {
+                userExpanded = true;
+                transitionTo(Mode.POPUP);
+                updateLiveState();
+            }
+        });
 
+        // Sits RIGHT over the status bar / punch-hole camera cutout so network speed & system bar sit BEHIND popup!
         lp = new WindowManager.LayoutParams(
-                dp(Prefs.getWidthDp(this)),
-                dp(Prefs.getHeightDp(this)),
+                dp(36),
+                dp(26),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -276,9 +384,34 @@ public class DynamicOverlayService extends Service {
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         lp.y = dp(Prefs.getTopOffsetDp(this));
 
-        applyStyle();
-        updateLiveState();
         wm.addView(pillRoot, lp);
+        applyGlassTheme();
+        transitionTo(Prefs.isHideIdle(this) ? Mode.HIDDEN : Mode.COMPACT);
+        updateLiveState();
+    }
+
+    private View makeEqBar(String hex) {
+        View v = new View(this);
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(Color.parseColor(hex));
+        d.setCornerRadius(dp(2));
+        v.setBackground(d);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(3), dp(8));
+        p.setMarginEnd(dp(2));
+        v.setLayoutParams(p);
+        return v;
+    }
+
+    private void animateEqStep() {
+        if (eqBox == null || eqBox.getVisibility() != View.VISIBLE) return;
+        eqStep = (eqStep + 1) % 4;
+        int[][] h = { {5, 13, 8}, {11, 6, 13}, {7, 14, 5}, {13, 9, 11} };
+        View[] bars = { eq1, eq2, eq3 };
+        for (int i = 0; i < 3; i++) {
+            LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) bars[i].getLayoutParams();
+            p.height = dp(h[eqStep][i]);
+            bars[i].setLayoutParams(p);
+        }
     }
 
     private TextView makeChip(String label) {
@@ -287,207 +420,339 @@ public class DynamicOverlayService extends Service {
         tv.setGravity(Gravity.CENTER);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         tv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        tv.setTextColor(Color.WHITE);
-        tv.setPadding(dp(8), dp(6), dp(8), dp(6));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(14));
-        bg.setColor(Color.parseColor("#2AFFFFFF"));
-        tv.setBackground(bg);
+        tv.setPadding(dp(6), dp(5), dp(6), dp(5));
         return tv;
     }
 
-    private void applyStyle() {
+    private void setGlowAccent(String hex) {
+        try {
+            int nextColor = Color.parseColor(hex);
+            if (nextColor == currentGlowColor) return;
+            currentGlowColor = nextColor;
+            dotBg.setColor(currentGlowColor);
+        } catch (Throwable ignored) {}
+    }
+
+    private void startGlowBreath() {
+        glowAnim = ValueAnimator.ofFloat(0.32f, 0.92f);
+        glowAnim.setDuration(1900);
+        glowAnim.setRepeatMode(ValueAnimator.REVERSE);
+        glowAnim.setRepeatCount(ValueAnimator.INFINITE);
+        glowAnim.addUpdateListener(a -> {
+            if (!Prefs.isGlyphEnabled(this) || outerGlow == null) return;
+            float f = (float) a.getAnimatedValue();
+            int al = Math.round(f * (curMode == Mode.HIDDEN ? 110 : 185));
+            int r = Color.red(currentGlowColor), g = Color.green(currentGlowColor), b = Color.blue(currentGlowColor);
+            outerGlow.setColors(new int[] {
+                    Color.argb(al, r, g, b),
+                    Color.argb(Math.round(al * 0.72f), 255, 255, 255),
+                    Color.argb(Math.round(al * 0.85f), 215, 25, 33)
+            });
+        });
+        glowAnim.start();
+    }
+
+    private void applyGlassTheme() {
         if (pillRoot == null || lp == null) return;
         boolean dark = Prefs.isDarkPill(this);
-        boolean glyph = Prefs.isGlyphEnabled(this);
-        pillBg.setColor(dark ? Color.parseColor("#F20A0A0A") : Color.parseColor("#F6FFFFFF"));
-        pillBg.setCornerRadius(dp(Prefs.getRadiusDp(this)));
-        pillBg.setStroke(dp(1), glyph
-                ? (dark ? Color.parseColor("#55FFFFFF") : Color.parseColor("#44D71921"))
-                : (dark ? Color.parseColor("#28FFFFFF") : Color.parseColor("#22000000")));
-        int fg = dark ? Color.WHITE : Color.parseColor("#111111");
-        int muted = dark ? Color.parseColor("#9A9A9A") : Color.parseColor("#555555");
+        boolean glow = Prefs.isGlyphEnabled(this);
+        int rad = dp(Prefs.getRadiusDp(this));
+
+        outerGlow.setCornerRadius(rad + dp(2));
+        glassBody.setCornerRadius(rad);
+        sheenLayer.setCornerRadius(rad);
+
+        if (dark) {
+            glassBody.setColors(new int[] { 0xE6141A24, 0xF0050609 });
+            glassBody.setStroke(dp(1), glow ? 0x80FFFFFF : 0x33FFFFFF);
+            sheenLayer.setColors(new int[] { 0x36FFFFFF, 0x00FFFFFF });
+        } else {
+            glassBody.setColors(new int[] { 0xE8FFFFFF, 0xDCE8EEF5 });
+            glassBody.setStroke(dp(1), glow ? 0x705FE2FF : 0x26000000);
+            sheenLayer.setColors(new int[] { 0x60FFFFFF, 0x00FFFFFF });
+        }
+
+        if (!glow) outerGlow.setColors(new int[] { 0x00000000, 0x00000000, 0x00000000 });
+
+        int fg = dark ? Color.WHITE : Color.parseColor("#111318");
+        int muted = dark ? Color.parseColor("#B5BCC7") : Color.parseColor("#4B5360");
         compactLeft.setTextColor(fg);
+        compactRight.setTextColor(muted);
         expTitle.setTextColor(fg);
-        expSub.setTextColor(muted);
-        expDetail.setTextColor(muted);
-        int chipBg = dark ? Color.parseColor("#2AFFFFFF") : Color.parseColor("#16000000");
-        TextView[] chips = { closeBtn, btnPrev, btnPlay, btnNext, btnTorch, btnOpenActive };
+        expText.setTextColor(muted);
+
+        int chipBg = dark ? Color.parseColor("#2EFFFFFF") : Color.parseColor("#18000000");
+        TextView[] chips = { closeBtn, btnPrev, btnPlay, btnNext, btnTorch, btnOpen };
         for (TextView tv : chips) {
             if (tv == null) continue;
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(dp(14));
             bg.setColor(chipBg);
+            bg.setStroke(dp(1), dark ? 0x28FFFFFF : 0x1A000000);
             tv.setBackground(bg);
             tv.setTextColor((tv == btnTorch && torchOn) ? Color.parseColor("#D71921") : fg);
         }
 
-        if (!expanded) {
-            lp.width = dp(Prefs.getWidthDp(this));
-            lp.height = dp(Prefs.getHeightDp(this));
-        } else {
-            lp.width = dp(Math.min(344, Math.max(300, Prefs.getWidthDp(this) + 72)));
-            lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-        }
         lp.y = dp(Prefs.getTopOffsetDp(this));
         try { wm.updateViewLayout(pillRoot, lp); } catch (Throwable ignored) {}
     }
 
-    private void pulseBorder(String hex) {
-        if (!Prefs.isGlyphEnabled(this)) return;
-        pillBg.setStroke(dp(2), Color.parseColor(hex));
-        handler.postDelayed(this::applyStyle, 950);
+    private void extendPopup() {
+        popupUntil = System.currentTimeMillis() + 6500L;
     }
 
-    private void toggleExpand() {
-        expanded = !expanded;
-        if (expanded) {
-            expandedBox.setVisibility(View.VISIBLE);
-            compactRow.setVisibility(View.GONE);
-            animateWidth(lp.width, dp(Math.min(344, Math.max(300, Prefs.getWidthDp(this) + 72))));
-            lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            pillRoot.setPadding(dp(16), dp(14), dp(16), dp(14));
-        } else {
-            expandedBox.setVisibility(View.GONE);
-            compactRow.setVisibility(View.VISIBLE);
-            animateWidth(lp.width, dp(Prefs.getWidthDp(this)));
-            lp.height = dp(Prefs.getHeightDp(this));
-            pillRoot.setPadding(dp(12), dp(6), dp(12), dp(6));
-        }
-        try { wm.updateViewLayout(pillRoot, lp); } catch (Throwable ignored) {}
+    private void hideBackToCamera() {
+        userExpanded = false;
+        popupUntil = 0L;
+        transitionTo(hasLiveCompactActivity() || !Prefs.isHideIdle(this) ? Mode.COMPACT : Mode.HIDDEN);
         updateLiveState();
     }
 
-    private void animateWidth(int from, int to) {
-        ValueAnimator anim = ValueAnimator.ofInt(from, to);
-        anim.setDuration(220);
-        anim.setInterpolator(new DecelerateInterpolator());
-        anim.addUpdateListener(a -> {
+    private void transitionTo(Mode next) {
+        if (pillRoot == null || lp == null) return;
+        curMode = next;
+        int targetW, targetH;
+        if (next == Mode.HIDDEN) {
+            // Tucked cleanly right behind/around punch-hole camera!
+            expandedBox.setVisibility(View.GONE);
+            compactRow.setVisibility(View.GONE);
+            pillRoot.setPadding(0, 0, 0, 0);
+            pillRoot.setAlpha(Prefs.isGlyphEnabled(this) ? 0.55f : 0.08f);
+            targetW = dp(32);
+            targetH = dp(24);
+        } else if (next == Mode.COMPACT) {
+            expandedBox.setVisibility(View.GONE);
+            compactRow.setVisibility(View.VISIBLE);
+            pillRoot.setPadding(dp(12), dp(5), dp(12), dp(5));
+            pillRoot.setAlpha(1f);
+            targetW = dp(Prefs.getWidthDp(this));
+            targetH = dp(Prefs.getHeightDp(this));
+        } else {
+            expandedBox.setVisibility(View.VISIBLE);
+            compactRow.setVisibility(View.GONE);
+            pillRoot.setPadding(dp(15), dp(12), dp(15), dp(12));
+            pillRoot.setAlpha(1f);
+            targetW = dp(Math.min(346, Math.max(304, Prefs.getWidthDp(this) + 90)));
+            targetH = WindowManager.LayoutParams.WRAP_CONTENT;
+        }
+
+        if (widthAnim != null) widthAnim.cancel();
+        int fromW = lp.width <= 0 ? targetW : lp.width;
+        widthAnim = ValueAnimator.ofInt(fromW, targetW);
+        widthAnim.setDuration(next == Mode.POPUP ? 310 : 240);
+        widthAnim.setInterpolator(next == Mode.POPUP ? new OvershootInterpolator(1.08f) : new DecelerateInterpolator());
+        widthAnim.addUpdateListener(a -> {
             if (pillRoot == null || lp == null) return;
             lp.width = (int) a.getAnimatedValue();
             try { wm.updateViewLayout(pillRoot, lp); } catch (Throwable ignored) {}
         });
-        anim.start();
+        lp.height = targetH;
+        try { wm.updateViewLayout(pillRoot, lp); } catch (Throwable ignored) {}
+        widthAnim.start();
+    }
+
+    private boolean hasLiveCompactActivity() {
+        SharedPreferences p = Prefs.get(this);
+        if (!p.getString(Prefs.KEY_LAST_CALL, "").isEmpty()) return true;
+        if (!p.getString(Prefs.KEY_LAST_DELIVERY, "").isEmpty()) return true;
+        if (!p.getString(Prefs.KEY_LAST_NAV, "").isEmpty()) return true;
+        if (p.getLong(Prefs.KEY_TIMER_END_MS, 0L) > System.currentTimeMillis()) return true;
+        JSONObject media = DynamicNotifService.getActiveMediaJson(this);
+        return media.optBoolean("active", false) && media.optBoolean("playing", false);
+    }
+
+    private void updateNetSpeed() {
+        long now = System.currentTimeMillis();
+        long rx = TrafficStats.getTotalRxBytes();
+        long tx = TrafficStats.getTotalTxBytes();
+        if (rx < 0 || tx < 0) return;
+        long total = rx + tx;
+        if (lastTotalBytes >= 0 && lastSpeedTime > 0 && now > lastSpeedTime) {
+            double bps = ((total - lastTotalBytes) * 1000.0) / (now - lastSpeedTime);
+            if (bps >= 1024 * 1024) netSpeedTxt = String.format(Locale.US, "%.1f MB/s", bps / (1024 * 1024));
+            else netSpeedTxt = String.format(Locale.US, "%.0f KB/s", Math.max(0, bps / 1024));
+        }
+        lastTotalBytes = total;
+        lastSpeedTime = now;
+        if (expNet != null) expNet.setText("↓↑ " + netSpeedTxt);
     }
 
     private void updateLiveState() {
         SharedPreferences p = Prefs.get(this);
-        Date now = new Date();
-        String hm = timeFmt.format(now);
-        String dt = dateFmt.format(now).toUpperCase(Locale.getDefault());
-        int bat = DynamicWidgetProvider.getBatteryPct(this);
-        boolean chg = DynamicWidgetProvider.isCharging(this);
-        boolean dark = Prefs.isDarkPill(this);
-        int mutedColor = dark ? Color.parseColor("#B0B0B0") : Color.parseColor("#555555");
+        JSONObject media = DynamicNotifService.getActiveMediaJson(this);
+        boolean musicPlaying = media.optBoolean("active", false) && media.optBoolean("playing", false);
+        String trackTitle = media.optString("title", "");
 
-        // Priority 1: Active REAL Call
+        // AUTO POP-UP whenever music STARTS or song CHANGES!
+        if (musicPlaying && (!wasPlaying || !trackTitle.equals(lastTrackTitle))) {
+            wasPlaying = true;
+            lastTrackTitle = trackTitle;
+            popupApp = "NOW PLAYING";
+            popupTitle = trackTitle;
+            popupText = media.optString("artist", "");
+            activePkg = media.optString("pkg", "");
+            popupAccent = "#5FE2FF";
+            popupUntil = System.currentTimeMillis() + 3800L;
+            setGlowAccent(popupAccent);
+            transitionTo(Mode.POPUP);
+        } else if (!musicPlaying) {
+            wasPlaying = false;
+        }
+
+        // Auto-hide POPUP smoothly back behind camera once timeout expires (unless user tapped it)
+        if (curMode == Mode.POPUP && !userExpanded && popupUntil > 0 && System.currentTimeMillis() >= popupUntil) {
+            popupUntil = 0L;
+            transitionTo(hasLiveCompactActivity() || !Prefs.isHideIdle(this) ? Mode.COMPACT : Mode.HIDDEN);
+        }
+
+        // Active POPUP view content
+        if (curMode == Mode.POPUP) {
+            boolean showMediaBtns = musicPlaying;
+            btnPrev.setVisibility(showMediaBtns ? View.VISIBLE : View.GONE);
+            btnPlay.setVisibility(showMediaBtns ? View.VISIBLE : View.GONE);
+            btnNext.setVisibility(showMediaBtns ? View.VISIBLE : View.GONE);
+
+            if (!popupTitle.isEmpty() && System.currentTimeMillis() < popupUntil) {
+                expKicker.setText("● " + popupApp.toUpperCase(Locale.US));
+                expKicker.setTextColor(currentGlowColor);
+                expTitle.setText(popupTitle);
+                expText.setText(popupText.isEmpty() ? "Tap to open" : popupText);
+                progressBar.setVisibility(View.GONE);
+                return;
+            }
+            // User manually tapped pill to expand — show highest priority real live activity!
+            if (fillFromLivePriority(p, media, true)) return;
+            expKicker.setText("● LIQUID GLASS BAR");
+            expKicker.setTextColor(Color.parseColor("#7CE8FF"));
+            expTitle.setText("All Live · Ready");
+            expText.setText("Notifications & Music will auto pop-up here.");
+            progressBar.setVisibility(View.GONE);
+            return;
+        }
+
+        // COMPACT / HIDDEN live updates
+        boolean hasLive = fillFromLivePriority(p, media, false);
+        if (!hasLive && curMode == Mode.COMPACT && Prefs.isHideIdle(this) && !userExpanded) {
+            transitionTo(Mode.HIDDEN);
+        } else if (hasLive && curMode == Mode.HIDDEN) {
+            transitionTo(Mode.COMPACT);
+        }
+    }
+
+    private boolean fillFromLivePriority(SharedPreferences p, JSONObject media, boolean expanded) {
+        // 1. REAL Call
         String callRaw = p.getString(Prefs.KEY_LAST_CALL, "");
         if (!callRaw.isEmpty()) {
             try {
                 JSONObject c = new JSONObject(callRaw);
                 activeOpenKey = c.optString("key", "");
-                dotBg.setColor(Color.parseColor("#38D96C"));
+                eqBox.setVisibility(View.GONE);
+                setGlowAccent("#38D96C");
                 compactLeft.setText(c.optString("title", "Call"));
                 compactRight.setText("CALL");
                 compactRight.setTextColor(Color.parseColor("#38D96C"));
-                expTitle.setText(c.optString("title", "Active Call"));
-                expSub.setText(c.optString("app", "PHONE"));
-                expDetail.setText(c.optString("text", "Tap Open to view call"));
-                return;
+                if (expanded) {
+                    expKicker.setText("● INCOMING / ACTIVE CALL");
+                    expTitle.setText(c.optString("title", "Call"));
+                    expText.setText(c.optString("text", ""));
+                    progressBar.setVisibility(View.GONE);
+                }
+                return true;
             } catch (Throwable ignored) {}
         }
 
-        // Priority 2: Fresh Notification pop-in (6s)
-        if (!alertTitle.isEmpty() && System.currentTimeMillis() < alertUntil) {
-            dotBg.setColor(Color.parseColor("#D71921"));
-            compactLeft.setText(alertTitle);
-            compactRight.setText("NEW");
-            compactRight.setTextColor(Color.parseColor("#D71921"));
-            expTitle.setText(alertTitle);
-            expSub.setText(alertApp);
-            expDetail.setText(alertText);
-            return;
-        }
-
-        // Priority 3: Active REAL Delivery / Ride
+        // 2. REAL Delivery / Ride
         String delRaw = p.getString(Prefs.KEY_LAST_DELIVERY, "");
         if (!delRaw.isEmpty()) {
             try {
                 JSONObject d = new JSONObject(delRaw);
                 activeOpenKey = d.optString("key", "");
-                dotBg.setColor(Color.parseColor("#38D96C"));
+                int prog = d.optInt("progress", -1);
+                eqBox.setVisibility(View.GONE);
+                setGlowAccent("#38D96C");
                 compactLeft.setText(d.optString("app", "Order"));
-                compactRight.setText(d.optInt("progress", -1) >= 0 ? d.optInt("progress") + "%" : "LIVE");
+                compactRight.setText(prog >= 0 ? prog + "%" : "LIVE");
                 compactRight.setTextColor(Color.parseColor("#38D96C"));
-                expTitle.setText(d.optString("title", d.optString("app", "Delivery")));
-                expSub.setText(d.optString("app", "ORDER") + " · LIVE");
-                expDetail.setText(d.optString("text", ""));
-                return;
+                if (expanded) {
+                    expKicker.setText("● " + d.optString("app", "ORDER").toUpperCase(Locale.US));
+                    expTitle.setText(d.optString("title", d.optString("app", "Order")));
+                    expText.setText(d.optString("text", ""));
+                    progressBar.setVisibility(prog >= 0 ? View.VISIBLE : View.GONE);
+                    if (prog >= 0) progressBar.setProgress(prog);
+                }
+                return true;
             } catch (Throwable ignored) {}
         }
 
-        // Priority 4: Active REAL Maps Navigation
+        // 3. REAL Maps Navigation
         String navRaw = p.getString(Prefs.KEY_LAST_NAV, "");
         if (!navRaw.isEmpty()) {
             try {
                 JSONObject n = new JSONObject(navRaw);
                 activeOpenKey = n.optString("key", "");
-                dotBg.setColor(Color.parseColor("#52A8FF"));
+                eqBox.setVisibility(View.GONE);
+                setGlowAccent("#52A8FF");
                 compactLeft.setText(n.optString("title", "Maps"));
                 compactRight.setText("NAV");
                 compactRight.setTextColor(Color.parseColor("#52A8FF"));
-                expTitle.setText(n.optString("title", "Navigation"));
-                expSub.setText(n.optString("app", "MAPS"));
-                expDetail.setText(n.optString("text", ""));
-                return;
+                if (expanded) {
+                    expKicker.setText("● NAVIGATION");
+                    expTitle.setText(n.optString("title", "Maps"));
+                    expText.setText(n.optString("text", ""));
+                    progressBar.setVisibility(View.GONE);
+                }
+                return true;
             } catch (Throwable ignored) {}
         }
 
-        // Priority 5: Active REAL Media Playback
-        JSONObject media = DynamicNotifService.getActiveMediaJson(this);
+        // 4. REAL Music Playback
         if (media.optBoolean("active", false) && media.optBoolean("playing", false)) {
-            dotBg.setColor(Color.parseColor("#D71921"));
+            activePkg = media.optString("pkg", "");
+            activeOpenKey = "";
+            eqBox.setVisibility(View.VISIBLE);
+            setGlowAccent("#5FE2FF");
             compactLeft.setText(media.optString("title", "Playing"));
             compactRight.setText("♪");
-            compactRight.setTextColor(Color.parseColor("#D71921"));
-            expTitle.setText(media.optString("title", ""));
-            expSub.setText("NOW PLAYING · " + media.optString("artist", ""));
-            expDetail.setText("Real media session active");
-            return;
+            compactRight.setTextColor(Color.parseColor("#5FE2FF"));
+            if (expanded) {
+                long dur = media.optLong("durationSec", 0L);
+                long pos = media.optLong("positionSec", 0L);
+                expKicker.setText("● NOW PLAYING");
+                expTitle.setText(media.optString("title", ""));
+                expText.setText(media.optString("artist", ""));
+                if (dur > 0) {
+                    progressBar.setVisibility(View.VISIBLE);
+                    progressBar.setProgress((int) Math.min(100, (pos * 100) / dur));
+                } else progressBar.setVisibility(View.GONE);
+            }
+            return true;
         }
 
-        // Priority 6: Active REAL Timer
+        // 5. REAL Timer Running
         long endMs = p.getLong(Prefs.KEY_TIMER_END_MS, 0L);
         if (endMs > System.currentTimeMillis()) {
             long rem = (endMs - System.currentTimeMillis()) / 1000L;
             String rt = String.format(Locale.US, "%02d:%02d", rem / 60, rem % 60);
-            dotBg.setColor(Color.parseColor("#D71921"));
+            eqBox.setVisibility(View.GONE);
+            setGlowAccent("#D71921");
             compactLeft.setText("TIMER");
             compactRight.setText(rt);
             compactRight.setTextColor(Color.parseColor("#D71921"));
-            expTitle.setText(rt);
-            expSub.setText("TIMER RUNNING");
-            expDetail.setText("Countdown active");
-            return;
+            if (expanded) {
+                expKicker.setText("● TIMER LIVE");
+                expTitle.setText(rt);
+                expText.setText("Countdown running");
+                progressBar.setVisibility(View.GONE);
+            }
+            return true;
         }
 
-        // Idle: Real Clock + Real Battery %
+        // Idle: NO clock, NO battery!
+        eqBox.setVisibility(View.GONE);
         activeOpenKey = "";
-        dotBg.setColor(Color.parseColor(chg ? "#38D96C" : "#D71921"));
-        compactLeft.setText(hm);
-        compactRight.setText(bat + "%" + (chg ? "⚡" : ""));
-        compactRight.setTextColor(chg ? Color.parseColor("#38D96C") : mutedColor);
-        expTitle.setText(hm);
-        expSub.setText(dt + " · " + bat + "%" + (chg ? " CHARGING" : ""));
-        String wRaw = p.getString(Prefs.KEY_WEATHER_JSON, "");
-        if (!wRaw.isEmpty()) {
-            try {
-                JSONObject w = new JSONObject(wRaw);
-                expDetail.setText(w.optString("city") + " · " + w.optInt("temp") + "°C " + w.optString("cond"));
-            } catch (Throwable ignored) { expDetail.setText("Tap Open to manage Dynamic Bar"); }
-        } else {
-            expDetail.setText("Tap Open to manage Dynamic Bar");
-        }
+        compactLeft.setText("LIVE");
+        compactRight.setText("↓↑ " + netSpeedTxt);
+        return false;
     }
 
     private void mediaAction(String act) {
@@ -520,14 +785,11 @@ public class DynamicOverlayService extends Service {
             CameraManager cm = (CameraManager) getSystemService(CAMERA_SERVICE);
             if (cm == null) return;
             for (String id : cm.getCameraIdList()) {
-                Boolean hasFlash = cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
-                if (Boolean.TRUE.equals(hasFlash)) {
+                Boolean has = cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                if (Boolean.TRUE.equals(has)) {
                     torchOn = !torchOn;
                     cm.setTorchMode(id, torchOn);
-                    if (btnTorch != null) {
-                        int normalFg = Prefs.isDarkPill(this) ? Color.WHITE : Color.parseColor("#111111");
-                        btnTorch.setTextColor(torchOn ? Color.parseColor("#D71921") : normalFg);
-                    }
+                    applyGlassTheme();
                     break;
                 }
             }
