@@ -241,7 +241,22 @@ public class MainActivity extends Activity {
         public boolean canDrawOverlay() { return Settings.canDrawOverlays(MainActivity.this); }
 
         @JavascriptInterface
-        public boolean isOverlayRunning() { return DynamicOverlayService.isRunning; }
+        public boolean isOverlayRunning() { return DynamicOverlayService.isRunning || DynamicAccessibilityService.isConnected; }
+
+        @JavascriptInterface
+        public boolean isA11yConnected() { return DynamicAccessibilityService.isConnected; }
+
+        @JavascriptInterface
+        public void openAccessibilitySettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                    Toast.makeText(MainActivity.this, "Installed apps → Nothing Dynamic Bar Overlay → ON", Toast.LENGTH_LONG).show();
+                } catch (Throwable e) {
+                    Toast.makeText(MainActivity.this, "Settings → Accessibility kholo", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
 
         @JavascriptInterface
         public boolean hasNotifAccess() { return isNotifAccessEnabled(); }
@@ -316,6 +331,21 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void updateOverlayStyleV4(int widthDp, int heightDp, int radiusDp, int topDp, int xDp, int popupWidthPct, boolean darkPill, boolean glyph, boolean hideIdle, int autoHideSec, boolean lockBar) {
+            updateOverlayStyleV5(widthDp, heightDp, radiusDp, topDp, xDp, popupWidthPct, darkPill, glyph, hideIdle, autoHideSec, lockBar,
+                    Prefs.getBgHex(MainActivity.this), Prefs.getBorderStyle(MainActivity.this), Prefs.getNotifStyle(MainActivity.this),
+                    Prefs.isShowLandscape(MainActivity.this), Prefs.isSwipeDismiss(MainActivity.this), Prefs.isHideSensitive(MainActivity.this),
+                    Prefs.isMusicFf(MainActivity.this), Prefs.isSysRinger(MainActivity.this), Prefs.isBtPopup(MainActivity.this),
+                    Prefs.isChargeAnim(MainActivity.this), Prefs.getTitleSp(MainActivity.this), Prefs.getSubSp(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void updateOverlayStyleV5(
+                int widthDp, int heightDp, int radiusDp, int topDp, int xDp, int popupWidthPct,
+                boolean darkPill, boolean glyph, boolean hideIdle, int autoHideSec, boolean lockBar,
+                String bgHex, String borderStyle, String notifStyle,
+                boolean landscape, boolean swipeDismiss, boolean hideSensitive,
+                boolean musicFf, boolean sysRinger, boolean btPopup, boolean chargeAnim,
+                int titleSp, int subSp) {
             Prefs.get(MainActivity.this).edit()
                     .putInt(Prefs.KEY_WIDTH, Math.max(40, Math.min(340, widthDp)))
                     .putInt(Prefs.KEY_HEIGHT, Math.max(20, Math.min(68, heightDp)))
@@ -328,25 +358,45 @@ public class MainActivity extends Activity {
                     .putBoolean(Prefs.KEY_HIDE_IDLE, hideIdle)
                     .putInt(Prefs.KEY_AUTO_HIDE_SEC, Math.max(2, Math.min(10, autoHideSec)))
                     .putBoolean(Prefs.KEY_LOCK_BAR, lockBar)
+                    .putString(Prefs.KEY_BG_COLOR, bgHex == null || bgHex.isEmpty() ? "#06080D" : bgHex)
+                    .putString(Prefs.KEY_BORDER_STYLE, borderStyle == null ? "liquid" : borderStyle)
+                    .putString(Prefs.KEY_NOTIF_STYLE, notifStyle == null ? "expanded" : notifStyle)
+                    .putBoolean(Prefs.KEY_SHOW_LANDSCAPE, landscape)
+                    .putBoolean(Prefs.KEY_SWIPE_DISMISS, swipeDismiss)
+                    .putBoolean(Prefs.KEY_HIDE_SENSITIVE, hideSensitive)
+                    .putBoolean(Prefs.KEY_MUSIC_FF, musicFf)
+                    .putBoolean(Prefs.KEY_SYSTEM_RINGER, sysRinger)
+                    .putBoolean(Prefs.KEY_BT_POPUP, btPopup)
+                    .putBoolean(Prefs.KEY_CHARGE_ANIM, chargeAnim)
+                    .putInt(Prefs.KEY_TITLE_SP, Math.max(11, Math.min(22, titleSp)))
+                    .putInt(Prefs.KEY_SUB_SP, Math.max(9, Math.min(16, subSp)))
                     .apply();
-            // INSTANT zero-lag in-process update straight to floating overlay!
-            DynamicOverlayService svc = DynamicOverlayService.instance;
-            if (svc != null) {
-                svc.applyInstantStyle(true);
-            } else if (DynamicOverlayService.isRunning) {
-                Intent u = new Intent(MainActivity.this, DynamicOverlayService.class);
-                u.setAction(DynamicOverlayService.ACTION_UPDATE_STYLE);
-                try { startService(u); } catch (Throwable ignored) {}
-            }
+            DynamicNotchController ctrl = DynamicNotchController.active;
+            if (ctrl != null) ctrl.applyInstantStyle(true);
             DynamicWidgetProvider.refreshAll(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String getBlockedAppsCsv() { return Prefs.get(MainActivity.this).getString(Prefs.KEY_BLOCKED_APPS, ""); }
+
+        @JavascriptInterface
+        public void setBlockedAppsCsv(String csv) {
+            Prefs.get(MainActivity.this).edit().putString(Prefs.KEY_BLOCKED_APPS, csv == null ? "" : csv.trim()).apply();
         }
 
         @JavascriptInterface
         public void testPopup() {
             runOnUiThread(() -> {
+                if (DynamicNotchController.active != null) {
+                    DynamicNotchController.active.showNotifPopup(
+                            "DYNAMIC BAR", "Notification Pop-up",
+                            "Auto-hides behind camera after timer completes.",
+                            "", "#5FE2FF");
+                    return;
+                }
                 if (!Settings.canDrawOverlays(MainActivity.this)) {
                     requestOverlayPermission();
-                    Toast.makeText(MainActivity.this, "Pehle Overlay permission allow karo", Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this, "Enable Accessibility OR Overlay permission first", Toast.LENGTH_LONG).show();
                     return;
                 }
                 Intent svc = new Intent(MainActivity.this, DynamicOverlayService.class);

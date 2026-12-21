@@ -4,11 +4,11 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 public final class Prefs {
-    public static final String NAME = "nothing_dynamic_prefs_v3";
+    public static final String NAME = "nothing_dynamic_prefs_v4";
 
     public static final String KEY_WIDTH = "bar_width_dp";
     public static final String KEY_HEIGHT = "bar_height_dp";
-    public static final String KEY_POPUP_WIDTH = "bar_popup_width_pct"; // 75..100% of screen width
+    public static final String KEY_POPUP_WIDTH = "bar_popup_width_pct";
     public static final String KEY_RADIUS = "bar_radius_dp";
     public static final String KEY_TOP_OFFSET = "bar_top_dp";
     public static final String KEY_X_OFFSET = "bar_x_dp";
@@ -17,6 +17,22 @@ public final class Prefs {
     public static final String KEY_HIDE_IDLE = "bar_hide_idle";
     public static final String KEY_AUTO_HIDE_SEC = "bar_auto_hide_sec";
     public static final String KEY_LOCK_BAR = "bar_lock_screen";
+
+    // New v4.0 video features
+    public static final String KEY_BG_COLOR = "bar_bg_hex";
+    public static final String KEY_BORDER_STYLE = "bar_border_style"; // liquid | rainbow | crimson | emerald | off
+    public static final String KEY_NOTIF_STYLE = "bar_notif_style";   // expanded | small
+    public static final String KEY_SHOW_LANDSCAPE = "bar_landscape";
+    public static final String KEY_SWIPE_DISMISS = "bar_swipe_dismiss";
+    public static final String KEY_HIDE_SENSITIVE = "bar_hide_sensitive";
+    public static final String KEY_CALL_END_BTN = "bar_call_end_btn";
+    public static final String KEY_MUSIC_FF = "bar_music_ff";
+    public static final String KEY_SYSTEM_RINGER = "bar_sys_ringer";
+    public static final String KEY_BT_POPUP = "bar_bt_popup";
+    public static final String KEY_BLOCKED_APPS = "bar_blocked_apps_csv";
+    public static final String KEY_TITLE_SP = "bar_title_sp";
+    public static final String KEY_SUB_SP = "bar_sub_sp";
+    public static final String KEY_CHARGE_ANIM = "bar_charge_anim";
 
     public static final String KEY_NOTIF_LIST = "real_notif_list_json";
     public static final String KEY_LAST_CALL = "real_active_call_json";
@@ -49,6 +65,30 @@ public final class Prefs {
     public static boolean isDarkPill(Context ctx) { return get(ctx).getBoolean(KEY_DARK_PILL, true); }
     public static boolean isGlyphEnabled(Context ctx) { return get(ctx).getBoolean(KEY_GLYPH, true); }
     public static boolean isHideIdle(Context ctx) { return get(ctx).getBoolean(KEY_HIDE_IDLE, true); }
-    public static int getAutoHideSec(Context ctx) { return get(ctx).getInt(KEY_AUTO_HIDE_SEC, 4); }
+    public static int getAutoHideSec(Context ctx) { return get(ctx).getInt(KEY_AUTO_HIDE_SEC, 3); }
     public static boolean isLockBarEnabled(Context ctx) { return get(ctx).getBoolean(KEY_LOCK_BAR, true); }
+
+    public static String getBgHex(Context ctx) { return get(ctx).getString(KEY_BG_COLOR, "#06080D"); }
+    public static String getBorderStyle(Context ctx) { return get(ctx).getString(KEY_BORDER_STYLE, "liquid"); }
+    public static String getNotifStyle(Context ctx) { return get(ctx).getString(KEY_NOTIF_STYLE, "expanded"); }
+    public static boolean isShowLandscape(Context ctx) { return get(ctx).getBoolean(KEY_SHOW_LANDSCAPE, true); }
+    public static boolean isSwipeDismiss(Context ctx) { return get(ctx).getBoolean(KEY_SWIPE_DISMISS, true); }
+    public static boolean isHideSensitive(Context ctx) { return get(ctx).getBoolean(KEY_HIDE_SENSITIVE, false); }
+    public static boolean isCallEndBtn(Context ctx) { return get(ctx).getBoolean(KEY_CALL_END_BTN, true); }
+    public static boolean isMusicFf(Context ctx) { return get(ctx).getBoolean(KEY_MUSIC_FF, true); }
+    public static boolean isSysRinger(Context ctx) { return get(ctx).getBoolean(KEY_SYSTEM_RINGER, true); }
+    public static boolean isBtPopup(Context ctx) { return get(ctx).getBoolean(KEY_BT_POPUP, true); }
+    public static int getTitleSp(Context ctx) { return get(ctx).getInt(KEY_TITLE_SP, 15); }
+    public static int getSubSp(Context ctx) { return get(ctx).getInt(KEY_SUB_SP, 11); }
+    public static boolean isChargeAnim(Context ctx) { return get(ctx).getBoolean(KEY_CHARGE_ANIM, false); }
+
+    public static boolean isAppBlocked(Context ctx, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        String csv = get(ctx).getString(KEY_BLOCKED_APPS, "");
+        if (csv == null || csv.isEmpty()) return false;
+        for (String item : csv.split(",")) {
+            if (pkg.equalsIgnoreCase(item.trim())) return true;
+        }
+        return false;
+    }
 }

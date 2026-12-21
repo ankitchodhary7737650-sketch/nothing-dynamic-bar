@@ -332,8 +332,8 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">LIQUID GLASS BAR · <span id="appVerLabel">v3.2</span></div>
-        <div class="brand-sub">AUTO POP-UP · NO CLOCK · NO BATTERY %</div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.0</span></div>
+        <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
     <div class="top-actions">
@@ -359,10 +359,9 @@
         </div>
       </div>
     </div>
-    <div class="stage-hint" id="stageHint">Idle = camera ke peeche · Tap ya notification par Liquid Glow pop-up!</div>
   </div>
 
-  <!-- Settings Sheet (Instant Zero-Lag Camera Alignment + Sliders & +/- Buttons!) -->
+  <!-- Settings Sheet (Instant Zero-Lag Camera Alignment + Video Features!) -->
   <div class="glass-card settings-sheet" id="settingsSheet">
     <div class="section-label" style="padding:0"><span>QUICK CAMERA ALIGN &amp; SETTINGS</span><button class="mini-act" id="closeSettingsBtn">Done</button></div>
     <div class="sgroup">
@@ -386,8 +385,8 @@
     </div>
 
     <div class="sgroup">
-      <div class="shead"><span>Pop-up Timer (2s – 10s)</span><span class="sval" id="hideSecVal">4s</span></div>
-      <div class="ctrl-row"><button class="step-btn" data-step="hideSec" data-d="-1">−</button><input type="range" id="hideSecSlider" min="2" max="10" value="4"><button class="step-btn" data-step="hideSec" data-d="1">+</button></div>
+      <div class="shead"><span>Pop-up Timer (2s – 10s)</span><span class="sval" id="hideSecVal">3s</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-step="hideSec" data-d="-1">−</button><input type="range" id="hideSecSlider" min="2" max="10" value="3"><button class="step-btn" data-step="hideSec" data-d="1">+</button></div>
       <div class="sec-grid" id="secGrid">
         <button class="sec-btn" data-sec="2">2</button>
         <button class="sec-btn" data-sec="3">3</button>
@@ -399,6 +398,34 @@
         <button class="sec-btn" data-sec="9">9</button>
         <button class="sec-btn" data-sec="10">10</button>
       </div>
+    </div>
+
+    <div class="sgroup">
+      <div class="shead"><span>Flashy Border Style</span></div>
+      <div class="sec-grid" style="grid-template-columns:repeat(5,1fr)">
+        <button class="seg-btn" data-border-opt="liquid">Liquid</button>
+        <button class="seg-btn" data-border-opt="rainbow">RGB</button>
+        <button class="seg-btn" data-border-opt="crimson">Red</button>
+        <button class="seg-btn" data-border-opt="emerald">Green</button>
+        <button class="seg-btn" data-border-opt="off">Off</button>
+      </div>
+      <div class="shead" style="margin-top:4px"><span>Notification Popup Style</span></div>
+      <div class="seg-row two">
+        <button class="seg-btn" data-nstyle-opt="expanded">Expanded Popup</button>
+        <button class="seg-btn" data-nstyle-opt="small">Small Popup</button>
+      </div>
+      <div class="shead" style="margin-top:4px"><span>Bar Background Color</span><span class="sval" id="bgVal">#06080D</span></div>
+      <div class="ctrl-row" style="justify-content:flex-start;gap:8px">
+        <button class="mini-act" data-bg="#06080D" style="background:#06080D;color:#fff">Obsidian</button>
+        <button class="mini-act" data-bg="#0F172A" style="background:#0F172A;color:#fff">Navy</button>
+        <button class="mini-act" data-bg="#1B0A0D" style="background:#1B0A0D;color:#fff">Crimson</button>
+        <button class="mini-act" data-bg="#061914" style="background:#061914;color:#fff">Emerald</button>
+        <input type="color" id="bgColorPicker" value="#06080D" style="width:32px;height:28px;border:none;background:none;padding:0">
+      </div>
+      <div class="shead" style="margin-top:4px"><span>Title Font Size</span><span class="sval" id="titleSpVal">15sp</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-step="titleSp" data-d="-1">−</button><input type="range" id="titleSpSlider" min="11" max="22" value="15"><button class="step-btn" data-step="titleSp" data-d="1">+</button></div>
+      <div class="shead"><span>Subtext Font Size</span><span class="sval" id="subSpVal">11sp</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-step="subSp" data-d="-1">−</button><input type="range" id="subSpSlider" min="9" max="16" value="11"><button class="step-btn" data-step="subSp" data-d="1">+</button></div>
     </div>
 
     <div class="sgroup">
@@ -417,8 +444,22 @@
     <div class="sgroup">
       <div class="trow"><span>Liquid Glass Glow</span><div class="switch on" data-toggle="glow"></div></div>
       <div class="trow"><span>Hide Behind Camera (Idle)</span><div class="switch on" data-toggle="hideIdle"></div></div>
+      <div class="trow"><span>Show in Landscape</span><div class="switch on" data-toggle="landscape"></div></div>
+      <div class="trow"><span>Swipe Left/Right to Dismiss</span><div class="switch on" data-toggle="swipeDismiss"></div></div>
+      <div class="trow"><span>Hide Sensitive Content</span><div class="switch" data-toggle="hideSensitive"></div></div>
+      <div class="trow"><span>Music -10s / +10s Buttons</span><div class="switch on" data-toggle="musicFf"></div></div>
+      <div class="trow"><span>Ring / Vibrate / Silent Popup</span><div class="switch on" data-toggle="sysRinger"></div></div>
+      <div class="trow"><span>Bluetooth Connect Popup</span><div class="switch on" data-toggle="btPopup"></div></div>
+      <div class="trow"><span>Charging Glow Popup</span><div class="switch" data-toggle="chargeAnim"></div></div>
       <div class="trow"><span>Lock Screen Glow Bar</span><div class="switch on" data-toggle="lockBar"></div></div>
       <div class="trow"><span>Vibration Tick</span><div class="switch on" data-toggle="haptics"></div></div>
+    </div>
+    <div class="sgroup">
+      <div class="shead"><span>Blocked Apps (comma package names)</span></div>
+      <div class="city-form" style="margin-top:0">
+        <input class="city-input" id="blockedAppsInput" placeholder="e.g. com.instagram.android">
+        <button class="mini-act" id="saveBlockedBtn">Save</button>
+      </div>
     </div>
     <button class="mini-act" id="resetBtn" style="width:100%;padding:9px">Reset Defaults</button>
   </div>
@@ -443,21 +484,21 @@
 
   <!-- Phone Setup Controls -->
   <div class="glass-card">
-    <div class="native-head"><span>SCREEN OVERLAY &amp; LOCK SCREEN</span><span id="overlayStatusTxt" style="color:var(--muted)">OFF</span></div>
+    <div class="native-head"><span>SCREEN OVERLAY &amp; ACCESS</span><span id="overlayStatusTxt" style="color:var(--muted)">OFF</span></div>
     <div class="native-grid">
-      <button class="n-btn primary" id="overlayToggleBtn">Start Floating Bar</button>
-      <button class="n-btn" id="testPopupBtn">Test Liquid Pop-up</button>
+      <button class="n-btn primary" id="a11yBtn">Above Status Bar (Fix)</button>
+      <button class="n-btn" id="overlayToggleBtn">Start Floating Bar</button>
+      <button class="n-btn" id="testPopupBtn">Test Pop-up (3s)</button>
       <button class="n-btn" id="notifPermBtn">Notification Access</button>
-      <button class="n-btn" id="pinWidgetBtn">Add Home Widget</button>
     </div>
+    <button class="n-btn" id="pinWidgetBtn" style="width:100%">Add Home Screen Widget</button>
   </div>
 
   <div class="section-label"><span>ALL LIVE FUNCTIONS</span><span id="activeModeLabel">READY</span></div>
   <div class="mode-grid" id="modeGrid"></div>
 
-  <div class="footer-note">
-    Clock aur Battery % pill se hata diya hai.<br>
-    Notification &amp; Music aate hi Liquid Glass pop-up screen par khulega, phir camera ke peeche chala jaayega.
+  <div class="footer-note" style="font-size:11px;letter-spacing:0.12em;padding:10px 0 2px;opacity:0.78">
+    Designed by AB Studio
   </div>
 </div>
 
@@ -505,17 +546,30 @@
     { key: 'cricket', label: 'Cricket Notif' },
   ];
 
-  const DEF = { width:118, height:34, popWidth:96, radius:26, topDp:4, xDp:0, hideSec:4, theme:'dark', pillStyle:'obsidian', glow:true, hideIdle:true, lockBar:true, haptics:true };
-  let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v32_set')||'{}')) }; } catch { return { ...DEF }; } })();
-  const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], radius:[8,44], hideSec:[2,10] };
+  const DEF = {
+    width:118, height:34, popWidth:96, radius:26, topDp:4, xDp:0, hideSec:3,
+    theme:'dark', pillStyle:'obsidian', bgHex:'#06080D', borderStyle:'liquid', notifStyle:'expanded',
+    titleSp:15, subSp:11,
+    glow:true, hideIdle:true, lockBar:true, landscape:true, swipeDismiss:true, hideSensitive:false,
+    musicFf:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
+  };
+  let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v40_set')||'{}')) }; } catch { return { ...DEF }; } })();
+  const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], radius:[8,44], hideSec:[2,10], titleSp:[11,22], subSp:[9,16] };
   function saveSettings() {
-    try { localStorage.setItem('ndb_v32_set', JSON.stringify(settings)); } catch {}
+    try { localStorage.setItem('ndb_v40_set', JSON.stringify(settings)); } catch {}
     if (B) {
       const darkPill = settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark';
-      if (B.updateOverlayStyleV4) {
+      if (B.updateOverlayStyleV5) {
+        B.updateOverlayStyleV5(
+          settings.width, settings.height, settings.radius, settings.topDp, settings.xDp, settings.popWidth,
+          darkPill, settings.glow, settings.hideIdle, settings.hideSec, settings.lockBar,
+          settings.bgHex, settings.borderStyle, settings.notifStyle,
+          settings.landscape, settings.swipeDismiss, settings.hideSensitive,
+          settings.musicFf, settings.sysRinger, settings.btPopup, settings.chargeAnim,
+          settings.titleSp, settings.subSp
+        );
+      } else if (B.updateOverlayStyleV4) {
         B.updateOverlayStyleV4(settings.width, settings.height, settings.radius, settings.topDp, settings.xDp, settings.popWidth, darkPill, settings.glow, settings.hideIdle, settings.hideSec, settings.lockBar);
-      } else if (B.updateOverlayStyleV3) {
-        B.updateOverlayStyleV3(settings.width, settings.height, settings.radius, settings.topDp, darkPill, settings.glow, settings.hideIdle, settings.hideSec, settings.lockBar);
       }
     }
   }
@@ -575,7 +629,15 @@
     document.getElementById('popWVal').textContent = `${settings.popWidth}%`;
     document.getElementById('radiusVal').textContent = `${settings.radius}dp`;
     document.getElementById('hideSecVal').textContent = `${settings.hideSec}s`;
+    document.getElementById('bgVal').textContent = settings.bgHex.toUpperCase();
+    document.getElementById('bgColorPicker').value = settings.bgHex;
+    document.getElementById('titleSpSlider').value = settings.titleSp;
+    document.getElementById('subSpSlider').value = settings.subSp;
+    document.getElementById('titleSpVal').textContent = `${settings.titleSp}sp`;
+    document.getElementById('subSpVal').textContent = `${settings.subSp}sp`;
     document.querySelectorAll('[data-sec]').forEach(b => b.classList.toggle('active', +b.dataset.sec === settings.hideSec));
+    document.querySelectorAll('[data-border-opt]').forEach(b => b.classList.toggle('active', b.dataset.borderOpt === settings.borderStyle));
+    document.querySelectorAll('[data-nstyle-opt]').forEach(b => b.classList.toggle('active', b.dataset.nstyleOpt === settings.notifStyle));
     document.querySelectorAll('[data-theme-opt]').forEach(b => b.classList.toggle('active', b.dataset.themeOpt === settings.theme));
     document.querySelectorAll('[data-pill-opt]').forEach(b => b.classList.toggle('active', b.dataset.pillOpt === settings.pillStyle));
     document.querySelectorAll('[data-toggle]').forEach(s => s.classList.toggle('on', !!settings[s.dataset.toggle]));
@@ -616,16 +678,21 @@
 
   window.syncNativeStatus = () => {
     pullReal();
+    const a11yOk = B && B.isA11yConnected ? B.isA11yConnected() : false;
     const oTxt = document.getElementById('overlayStatusTxt');
     const oBtn = document.getElementById('overlayToggleBtn');
-    oTxt.textContent = st.overlayOn ? 'LIVE ON' : 'OFF';
-    oTxt.style.color = st.overlayOn ? 'var(--green)' : 'var(--muted)';
-    oBtn.textContent = st.overlayOn ? 'Stop Floating Bar' : 'Start Floating Bar';
-    oBtn.classList.toggle('on', st.overlayOn);
-    oBtn.classList.toggle('primary', !st.overlayOn);
+    const ab = document.getElementById('a11yBtn');
+    ab.textContent = a11yOk ? 'Above Status Bar ✓' : 'Above Status Bar (Fix)';
+    ab.classList.toggle('on', a11yOk);
+    ab.classList.toggle('primary', !a11yOk);
+    oTxt.textContent = a11yOk ? 'TOP LAYER ✓' : (st.overlayOn ? 'FALLBACK ON' : 'OFF');
+    oTxt.style.color = (a11yOk || st.overlayOn) ? 'var(--green)' : 'var(--muted)';
+    oBtn.textContent = st.overlayOn && !a11yOk ? 'Stop Fallback Bar' : 'Start Fallback Bar';
+    oBtn.classList.toggle('on', st.overlayOn && !a11yOk);
     const nb = document.getElementById('notifPermBtn');
     nb.textContent = st.notifOk ? 'Notif Access ✓' : 'Notification Access';
     nb.classList.toggle('on', st.notifOk);
+    if (B && B.getBlockedAppsCsv) document.getElementById('blockedAppsInput').value = B.getBlockedAppsCsv();
     renderAll();
   };
 
@@ -785,7 +852,7 @@
     const a = e.target.closest('[data-action]');
     if (a) { e.stopPropagation(); handleAct(a.dataset.action, a.dataset.val); return; }
     if (e.target.tagName === 'INPUT') return;
-    if (!st.expanded) { st.expanded = true; vib(8); clearTimeout(autoHideTimer); renderAll(); }
+    if (!st.expanded) { st.mode = 'toggles'; st.expanded = true; vib(8); clearTimeout(autoHideTimer); renderAll(); }
   });
 
   function triggerSports(k) { st.league = k; if (k==='cricket'||!B) { renderAll(); return; } st.sportsLoading = true; B.fetchSports(k); renderAll(); }
@@ -847,6 +914,9 @@
     vib(8); renderAll();
   });
 
+  document.getElementById('a11yBtn').addEventListener('click', () => {
+    if (B && B.openAccessibilitySettings) B.openAccessibilitySettings();
+  });
   document.getElementById('overlayToggleBtn').addEventListener('click', () => {
     if (!B) return;
     if (B.isOverlayRunning()) B.stopOverlay();
@@ -885,6 +955,16 @@
   document.getElementById('popWSlider').addEventListener('input', e => setVal('popWidth', +e.target.value));
   document.getElementById('radiusSlider').addEventListener('input', e => setVal('radius', +e.target.value));
   document.getElementById('hideSecSlider').addEventListener('input', e => setVal('hideSec', +e.target.value));
+  document.getElementById('titleSpSlider').addEventListener('input', e => setVal('titleSp', +e.target.value));
+  document.getElementById('subSpSlider').addEventListener('input', e => setVal('subSp', +e.target.value));
+  document.querySelectorAll('[data-border-opt]').forEach(b => b.addEventListener('click', () => { settings.borderStyle=b.dataset.borderOpt; applySettings(); saveSettings(); }));
+  document.querySelectorAll('[data-nstyle-opt]').forEach(b => b.addEventListener('click', () => { settings.notifStyle=b.dataset.nstyleOpt; applySettings(); saveSettings(); }));
+  document.querySelectorAll('[data-bg]').forEach(b => b.addEventListener('click', () => { settings.bgHex=b.dataset.bg; applySettings(); saveSettings(); }));
+  document.getElementById('bgColorPicker').addEventListener('input', e => { settings.bgHex=e.target.value; applySettings(); saveSettings(); });
+  document.getElementById('saveBlockedBtn').addEventListener('click', () => {
+    if (B && B.setBlockedAppsCsv) B.setBlockedAppsCsv(document.getElementById('blockedAppsInput').value);
+    vib(10);
+  });
   document.querySelectorAll('[data-step]').forEach(btn => btn.addEventListener('click', () => {
     const k = btn.dataset.step, d = +btn.dataset.d;
     vib(6);

@@ -3,4 +3,6 @@
     <string name="app_name">Nothing Dynamic</string>
     <string name="widget_label">Nothing Dynamic Bar</string>
     <string name="notif_service_label">Nothing Dynamic Bar Notifications</string>
+    <string name="a11y_service_label">Nothing Dynamic Bar Overlay</string>
+    <string name="a11y_service_desc">Lets the Dynamic Bar sit cleanly above the status bar, notification icons and network speed, and respond accurately to taps on the camera cutout.</string>
 </resources>

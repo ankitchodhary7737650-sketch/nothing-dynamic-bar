@@ -96,8 +96,9 @@ public class DynamicNotifService extends NotificationListenerService {
         // Ignore group summary wrapper notifications (causes double pop-ups!)
         if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
 
-        // Ignore Android system background noise
+        // Ignore Android system background noise & user-blocked apps
         if ("android".equals(pkg) || "com.android.systemui".equals(pkg)) return;
+        if (Prefs.isAppBlocked(this, pkg)) return;
 
         Bundle ex = n.extras;
         CharSequence tCs = ex.getCharSequence(Notification.EXTRA_TITLE);
@@ -213,9 +214,9 @@ public class DynamicNotifService extends NotificationListenerService {
                 b.putExtra("accent", accent);
                 sendBroadcast(b);
 
-                // Direct instant call if overlay service is already running
-                DynamicOverlayService svc = DynamicOverlayService.instance;
-                if (svc != null) svc.showPopupNow(appName, title, text, key, accent);
+                // Direct instant call to active controller (Accessibility OR Fallback overlay!)
+                DynamicNotchController ctrl = DynamicNotchController.active;
+                if (ctrl != null) ctrl.showNotifPopup(appName, title, text, key, accent);
 
                 if (Prefs.isLockBarEnabled(this)) {
                     KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
