@@ -317,11 +317,15 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">LIQUID GLASS BAR · v3.0</div>
+        <div class="brand-title">LIQUID GLASS BAR · <span id="appVerLabel">v3.1</span></div>
         <div class="brand-sub">AUTO POP-UP · NO CLOCK · NO BATTERY %</div>
       </div>
     </div>
     <div class="top-actions">
+      <button class="icon-btn" id="updateTopBtn" aria-label="Update" style="width:auto;padding:0 11px;border-radius:99px;font-family:var(--font-dot);font-size:10px;font-weight:700;gap:5px;display:flex;align-items:center">
+        <span id="updateDot" style="display:none;width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red)"></span>
+        <span>UPDATE</span>
+      </button>
       <button class="icon-btn" id="themeQuickBtn" aria-label="Theme">◐</button>
       <button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button>
     </div>
@@ -378,6 +382,24 @@
       <div class="trow"><span>Vibration Tick</span><div class="switch on" data-toggle="haptics"></div></div>
     </div>
     <button class="mini-act" id="resetBtn" style="width:100%;padding:9px">Reset Defaults</button>
+  </div>
+
+  <!-- In-App Direct Update Banner (shown automatically when clicked or when new release exists!) -->
+  <div class="glass-card" id="updateCard" style="display:none;border-color:rgba(95,226,255,0.55)">
+    <div class="native-head">
+      <span id="updateTitle">APP UPDATE</span>
+      <button class="mini-act" id="closeUpdateBtn">×</button>
+    </div>
+    <div id="updateStatusMsg" style="font-size:12px;color:var(--text);line-height:1.4">Checking GitHub for updates...</div>
+    <div id="updateNotesBox" style="display:none;font-size:10.5px;color:var(--muted);background:var(--surface-2);padding:8px 10px;border-radius:12px;white-space:pre-wrap;max-height:100px;overflow-y:auto"></div>
+    <div id="updateProgWrap" style="display:none">
+      <div class="ptrack" style="margin-top:2px"><div class="pfill" id="updateProgFill" style="width:0%"></div></div>
+      <div id="updateProgTxt" style="font-family:var(--font-dot);font-size:10px;color:var(--cyan);margin-top:4px">0%</div>
+    </div>
+    <div class="native-grid">
+      <button class="n-btn primary" id="installUpdateBtn" style="display:none">Download &amp; Update</button>
+      <button class="n-btn" id="recheckUpdateBtn">Check Now</button>
+    </div>
   </div>
 
   <!-- Phone Setup Controls -->
@@ -814,6 +836,82 @@
   document.querySelectorAll('[data-pill-opt]').forEach(b => b.addEventListener('click', () => { settings.pillStyle=b.dataset.pillOpt; applySettings(); saveSettings(); }));
   document.querySelectorAll('[data-toggle]').forEach(s => s.addEventListener('click', () => { settings[s.dataset.toggle]=!settings[s.dataset.toggle]; applySettings(); saveSettings(); renderAll(); }));
   document.getElementById('resetBtn').addEventListener('click', () => { settings={...DEF}; applySettings(); saveSettings(); renderAll(); });
+
+  // IN-APP DIRECT GITHUB AUTO-UPDATER
+  let latestUpdate = null;
+  const updateCard = document.getElementById('updateCard');
+  const updateDot = document.getElementById('updateDot');
+  const updateTopBtn = document.getElementById('updateTopBtn');
+  const updateTitle = document.getElementById('updateTitle');
+  const updateStatusMsg = document.getElementById('updateStatusMsg');
+  const updateNotesBox = document.getElementById('updateNotesBox');
+  const updateProgWrap = document.getElementById('updateProgWrap');
+  const updateProgFill = document.getElementById('updateProgFill');
+  const updateProgTxt = document.getElementById('updateProgTxt');
+  const installUpdateBtn = document.getElementById('installUpdateBtn');
+
+  function runUpdateCheck(showCard) {
+    if (showCard) updateCard.style.display = 'flex';
+    updateStatusMsg.textContent = 'GitHub se latest update check ho raha hai...';
+    if (B && B.checkForUpdate) B.checkForUpdate();
+    else updateStatusMsg.textContent = 'Update check APK ke andar kaam karega.';
+  }
+
+  window.onUpdateCheck = (res) => {
+    if (!res) return;
+    if (res.current) document.getElementById('appVerLabel').textContent = 'v' + res.current;
+    if (!res.ok) {
+      updateStatusMsg.textContent = 'Check fail: ' + (res.error || 'No internet');
+      installUpdateBtn.style.display = 'none';
+      return;
+    }
+    latestUpdate = res;
+    if (res.hasUpdate) {
+      updateDot.style.display = 'inline-block';
+      updateTopBtn.classList.add('active');
+      updateCard.style.display = 'flex';
+      updateTitle.textContent = 'NEW UPDATE: ' + res.latest;
+      updateTitle.style.color = 'var(--cyan)';
+      updateStatusMsg.textContent = `Current v${res.current} → Latest ${res.latest} (${res.apkSizeKb || 110} KB). Seedha yahan se download & install karein!`;
+      if (res.notes) { updateNotesBox.textContent = res.notes; updateNotesBox.style.display = 'block'; }
+      installUpdateBtn.style.display = 'block';
+    } else {
+      updateDot.style.display = 'none';
+      updateTopBtn.classList.remove('active');
+      updateTitle.textContent = 'UP TO DATE';
+      updateTitle.style.color = 'var(--green)';
+      updateStatusMsg.textContent = `Aapka app latest version (v${res.current}) par hai!`;
+      updateNotesBox.style.display = 'none';
+      installUpdateBtn.style.display = 'none';
+    }
+  };
+
+  window.onUpdateProgress = (pct, msg, isErr) => {
+    updateCard.style.display = 'flex';
+    updateProgWrap.style.display = 'block';
+    updateProgFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    updateProgTxt.textContent = msg;
+    updateProgTxt.style.color = isErr ? 'var(--red)' : 'var(--cyan)';
+    if (isErr) installUpdateBtn.disabled = false;
+  };
+
+  updateTopBtn.addEventListener('click', () => {
+    updateCard.style.display = 'flex';
+    runUpdateCheck(true);
+  });
+  document.getElementById('closeUpdateBtn').addEventListener('click', () => { updateCard.style.display = 'none'; });
+  document.getElementById('recheckUpdateBtn').addEventListener('click', () => runUpdateCheck(true));
+  installUpdateBtn.addEventListener('click', () => {
+    if (!latestUpdate || !latestUpdate.apkUrl || !B || !B.downloadAndInstallUpdate) return;
+    installUpdateBtn.disabled = true;
+    B.downloadAndInstallUpdate(latestUpdate.apkUrl);
+  });
+
+  if (B && B.getAppVersion) {
+    document.getElementById('appVerLabel').textContent = 'v' + B.getAppVersion();
+    // Auto-check silently 2 seconds after app opens
+    setTimeout(() => runUpdateCheck(false), 2000);
+  }
 
   setInterval(() => {
     if (st.timerRunning) {

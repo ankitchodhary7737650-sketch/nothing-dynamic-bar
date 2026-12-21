@@ -39,6 +39,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -53,6 +57,8 @@ public class MainActivity extends Activity {
     private long lastNetBytes = -1L;
     private long lastNetMs = 0L;
     private String lastNetText = "0 KB/s";
+    private boolean pendingInstallAfterPerm = false;
+    private boolean isDownloadingUpdate = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -84,8 +90,53 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (pendingInstallAfterPerm) {
+            if (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls()) {
+                pendingInstallAfterPerm = false;
+                launchApkInstaller();
+            }
+        }
         if (webView != null) {
             webView.evaluateJavascript("window.syncNativeStatus && window.syncNativeStatus();", null);
+        }
+    }
+
+    private String getInstalledVersionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Throwable ignored) {
+            return "3.1";
+        }
+    }
+
+    private void launchApkInstaller() {
+        File apk = ApkFileProvider.getUpdateApkFile(this);
+        if (!apk.exists()) {
+            evalJs("window.onUpdateProgress && window.onUpdateProgress(0, 'APK file nahi mili', true);");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            pendingInstallAfterPerm = true;
+            try {
+                Intent p = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(p);
+                Toast.makeText(this, "Update install karne ke liye 'Allow from this source' ON karo", Toast.LENGTH_LONG).show();
+                evalJs("window.onUpdateProgress && window.onUpdateProgress(100, 'Permission allow karke wapas aao', false);");
+            } catch (Throwable e) {
+                evalJs("window.onUpdateProgress && window.onUpdateProgress(0, 'Settings open nahi hui', true);");
+            }
+            return;
+        }
+        try {
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(ApkFileProvider.getUpdateApkUri(), "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(install);
+            evalJs("window.onUpdateProgress && window.onUpdateProgress(100, 'Installer open ho gaya!', false);");
+        } catch (Throwable e) {
+            String msg = String.valueOf(e.getMessage()).replace("\"", "'");
+            evalJs("window.onUpdateProgress && window.onUpdateProgress(0, 'Install error: " + msg + "', true);");
         }
     }
 
@@ -698,6 +749,94 @@ public class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
                 else v.vibrate(ms);
             } catch (Throwable ignored) {}
+        }
+
+        // REAL IN-APP GITHUB AUTO-UPDATER (NO BROWSER NEEDED!)
+        @JavascriptInterface
+        public String getAppVersion() {
+            return getInstalledVersionName();
+        }
+
+        @JavascriptInterface
+        public void checkForUpdate() {
+            new Thread(() -> {
+                try {
+                    JSONObject res = RealDataFetcher.checkGithubUpdate(getInstalledVersionName());
+                    evalJs("window.onUpdateCheck && window.onUpdateCheck(" + res.toString() + ");");
+                } catch (Throwable e) {
+                    String msg = String.valueOf(e.getMessage()).replace("\"", "'");
+                    evalJs("window.onUpdateCheck && window.onUpdateCheck({\"ok\":false,\"current\":\"" + getInstalledVersionName() + "\",\"error\":\"" + msg + "\"});");
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void downloadAndInstallUpdate(String urlStr) {
+            if (isDownloadingUpdate) return;
+            if (urlStr == null || !urlStr.startsWith("https://")) {
+                evalJs("window.onUpdateProgress && window.onUpdateProgress(0, 'Invalid update link', true);");
+                return;
+            }
+            isDownloadingUpdate = true;
+            evalJs("window.onUpdateProgress && window.onUpdateProgress(2, 'Connecting to GitHub...', false);");
+            new Thread(() -> {
+                HttpURLConnection conn = null;
+                try {
+                    String currentUrl = urlStr;
+                    int redirects = 0;
+                    while (redirects < 6) {
+                        URL u = new URL(currentUrl);
+                        conn = (HttpURLConnection) u.openConnection();
+                        conn.setInstanceFollowRedirects(false);
+                        conn.setConnectTimeout(15000);
+                        conn.setReadTimeout(20000);
+                        conn.setRequestProperty("User-Agent", "NothingDynamicBar/" + getInstalledVersionName());
+                        int code = conn.getResponseCode();
+                        if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                            String loc = conn.getHeaderField("Location");
+                            conn.disconnect();
+                            if (loc == null || loc.isEmpty()) throw new Exception("Redirect error");
+                            currentUrl = loc;
+                            redirects++;
+                            continue;
+                        }
+                        if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+                        break;
+                    }
+
+                    long total = conn.getContentLengthLong();
+                    File out = ApkFileProvider.getUpdateApkFile(MainActivity.this);
+                    if (out.exists()) out.delete();
+
+                    InputStream in = conn.getInputStream();
+                    FileOutputStream fos = new FileOutputStream(out);
+                    byte[] buf = new byte[8192];
+                    long readSum = 0L;
+                    int lastPct = -1;
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        fos.write(buf, 0, n);
+                        readSum += n;
+                        int pct = total > 0 ? (int) Math.min(99, (readSum * 100L) / total) : 50;
+                        if (pct != lastPct) {
+                            lastPct = pct;
+                            long kb = readSum / 1024L;
+                            evalJs("window.onUpdateProgress && window.onUpdateProgress(" + pct + ", 'Downloading " + kb + " KB (" + pct + "%)', false);");
+                        }
+                    }
+                    fos.flush();
+                    fos.close();
+                    in.close();
+                    isDownloadingUpdate = false;
+                    runOnUiThread(() -> launchApkInstaller());
+                } catch (Throwable e) {
+                    isDownloadingUpdate = false;
+                    String msg = String.valueOf(e.getMessage()).replace("\"", "'");
+                    evalJs("window.onUpdateProgress && window.onUpdateProgress(0, 'Download error: " + msg + "', true);");
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }).start();
         }
     }
 }

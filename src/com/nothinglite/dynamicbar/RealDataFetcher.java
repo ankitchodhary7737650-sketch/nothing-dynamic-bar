@@ -170,4 +170,60 @@ public final class RealDataFetcher {
         out.put("updatedAt", System.currentTimeMillis());
         return out;
     }
+
+    public static final String GITHUB_LATEST_URL =
+            "https://api.github.com/repos/ankitchodhary7737650-sketch/nothing-dynamic-bar/releases/latest";
+
+    public static boolean isNewerVersion(String latestRaw, String currentRaw) {
+        String latest = latestRaw == null ? "" : latestRaw.trim().replaceFirst("^[vV]", "");
+        String current = currentRaw == null ? "" : currentRaw.trim().replaceFirst("^[vV]", "");
+        if (latest.isEmpty()) return false;
+        String[] lp = latest.split("[^0-9]+");
+        String[] cp = current.split("[^0-9]+");
+        int n = Math.max(lp.length, cp.length);
+        for (int i = 0; i < n; i++) {
+            int lv = (i < lp.length && !lp[i].isEmpty()) ? safeParseInt(lp[i]) : 0;
+            int cv = (i < cp.length && !cp[i].isEmpty()) ? safeParseInt(cp[i]) : 0;
+            if (lv != cv) return lv > cv;
+        }
+        return false;
+    }
+
+    private static int safeParseInt(String s) {
+        try { return Integer.parseInt(s); } catch (Throwable ignored) { return 0; }
+    }
+
+    public static JSONObject checkGithubUpdate(String currentVersion) throws Exception {
+        String raw = httpGet(GITHUB_LATEST_URL);
+        JSONObject rel = new JSONObject(raw);
+        String tag = rel.optString("tag_name", "");
+        String name = rel.optString("name", tag);
+        String body = rel.optString("body", "");
+        String apkUrl = "";
+        long apkSize = 0L;
+
+        JSONArray assets = rel.optJSONArray("assets");
+        if (assets != null) {
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject a = assets.getJSONObject(i);
+                String aname = a.optString("name", "");
+                if (aname.toLowerCase(Locale.US).endsWith(".apk")) {
+                    apkUrl = a.optString("browser_download_url", "");
+                    apkSize = a.optLong("size", 0L);
+                    break;
+                }
+            }
+        }
+
+        JSONObject out = new JSONObject();
+        out.put("ok", true);
+        out.put("current", currentVersion);
+        out.put("latest", tag);
+        out.put("title", name);
+        out.put("notes", body.length() > 360 ? body.substring(0, 360) + "..." : body);
+        out.put("apkUrl", apkUrl);
+        out.put("apkSizeKb", Math.round(apkSize / 1024.0));
+        out.put("hasUpdate", !apkUrl.isEmpty() && isNewerVersion(tag, currentVersion));
+        return out;
+    }
 }
