@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nothing Dynamic</string>
+    <string name="widget_label">Nothing Dynamic Bar</string>
+    <string name="notif_service_label">Nothing Dynamic Bar Notifications</string>
+</resources>

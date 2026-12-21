@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Nothing Dynamic Bar — Real</title>
+<style>
+  :root {
+    --bg: #050505;
+    --bg-dot: rgba(255,255,255,0.08);
+    --surface: #111111;
+    --surface-2: #1b1b1b;
+    --border: rgba(255,255,255,0.12);
+    --text: #f5f5f5;
+    --muted: #969696;
+    --red: #d71921;
+    --green: #38d96c;
+    --blue: #52a8ff;
+    --pill-bg: #0a0a0a;
+    --pill-fg: #ffffff;
+    --pill-muted: #9d9d9d;
+    --pill-border: rgba(255,255,255,0.18);
+    --pill-surface: rgba(255,255,255,0.09);
+    --pill-shadow: 0 14px 36px rgba(0,0,0,0.65);
+    --glyph-color: rgba(255,255,255,0.9);
+    --bar-width: 264px;
+    --bar-scale: 1;
+    --bar-radius: 26px;
+    --expanded-width: 344px;
+    --font-dot: 'Roboto Mono', ui-monospace, monospace;
+    --font-ui: -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+    --spring: cubic-bezier(0.32, 0.72, 0, 1);
+    --bounce: cubic-bezier(0.34, 1.32, 0.5, 1);
+  }
+  [data-theme="light"] {
+    --bg: #f1f1ee;
+    --bg-dot: rgba(0,0,0,0.09);
+    --surface: #ffffff;
+    --surface-2: #e7e7e2;
+    --border: rgba(0,0,0,0.12);
+    --text: #111111;
+    --muted: #5c5c58;
+    --pill-bg: #ffffff;
+    --pill-fg: #111111;
+    --pill-muted: #5c5c58;
+    --pill-border: rgba(0,0,0,0.14);
+    --pill-surface: rgba(0,0,0,0.06);
+    --pill-shadow: 0 14px 32px rgba(0,0,0,0.14);
+    --glyph-color: rgba(17,17,17,0.85);
+  }
+  [data-pill-style="obsidian"] {
+    --pill-bg: #080808;
+    --pill-fg: #ffffff;
+    --pill-muted: #9d9d9d;
+    --pill-border: rgba(255,255,255,0.16);
+    --pill-surface: rgba(255,255,255,0.1);
+    --glyph-color: rgba(255,255,255,0.9);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; font-family: var(--font-ui); background: var(--bg); color: var(--text); overflow-x: hidden; }
+  .app {
+    min-height: 100vh; width: 100%; max-width: 440px; margin: 0 auto;
+    padding: 12px 12px 28px; display: flex; flex-direction: column; gap: 11px;
+    background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px var(--red); animation: pulseDot 2s infinite ease-in-out; }
+  .brand-title { font-family: var(--font-dot); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; }
+  .brand-sub { font-size: 9.5px; color: var(--muted); letter-spacing: 0.08em; margin-top: 1px; }
+  .top-actions { display: flex; gap: 6px; }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); display: grid; place-items: center; cursor: pointer;
+  }
+  .icon-btn.active { border-color: var(--red); color: var(--red); }
+
+  /* Stage */
+  .stage {
+    position: sticky; top: 8px; z-index: 40; display: flex; flex-direction: column;
+    align-items: center; padding: 12px 6px 10px; border-radius: 26px;
+    background: var(--surface); border: 1px solid var(--border);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+  }
+  .status-strip { width: 100%; display: flex; justify-content: space-between; font-family: var(--font-dot); font-size: 10px; color: var(--muted); padding: 0 10px 8px; }
+  .island-row {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    min-height: 44px; transform-origin: center top; transform: scale(var(--bar-scale));
+    transition: transform 0.25s var(--spring);
+  }
+  .pill {
+    position: relative; width: min(var(--bar-width), 100%); min-height: 44px;
+    border-radius: var(--bar-radius); background: var(--pill-bg); color: var(--pill-fg);
+    border: 1px solid var(--pill-border); box-shadow: var(--pill-shadow);
+    cursor: pointer; user-select: none; touch-action: pan-y; overflow: hidden;
+    transition: width 0.4s var(--bounce), border-radius 0.35s var(--spring);
+  }
+  .pill.expanded { width: min(var(--expanded-width), 100%); border-radius: calc(var(--bar-radius) + 4px); cursor: default; }
+  .glyph-strip { position: absolute; inset: 0; pointer-events: none; opacity: 0; border-radius: inherit; transition: opacity 0.25s; }
+  .glyph-on .glyph-strip.active { opacity: 1; }
+  .glyph-strip::before, .glyph-strip::after {
+    content: ''; position: absolute; background: var(--glyph-color); border-radius: 99px;
+  }
+  .glyph-strip::before { top: 2px; left: 20%; right: 20%; height: 2px; opacity: 0.7; }
+  .glyph-strip::after { bottom: 2px; left: 30%; right: 30%; height: 2px; opacity: 0.5; }
+  .glyph-on .pill.pulse-red .glyph-strip::before, .glyph-on .pill.pulse-red .glyph-strip::after { background: var(--red); animation: glyphBeat 1s infinite ease-in-out; }
+  .glyph-on .pill.pulse-green .glyph-strip::before, .glyph-on .pill.pulse-green .glyph-strip::after { background: var(--green); animation: glyphWave 1.3s infinite ease-in-out; }
+  .glyph-on .pill.pulse-blue .glyph-strip::before, .glyph-on .pill.pulse-blue .glyph-strip::after { background: var(--blue); animation: glyphWave 1.3s infinite ease-in-out; }
+  .cam-hole {
+    position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; border-radius: 50%;
+    transform: translate(-50%,-50%); background: #000; border: 1px solid rgba(255,255,255,0.16);
+    pointer-events: none; z-index: 2;
+  }
+  .cam-off .cam-hole, .pill.expanded .cam-hole { opacity: 0; }
+  .satellite {
+    width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%;
+    background: var(--pill-bg); color: var(--pill-fg); border: 1px solid var(--pill-border);
+    box-shadow: var(--pill-shadow); display: grid; place-items: center; cursor: pointer;
+    transition: all 0.3s var(--bounce);
+  }
+  .sat-hidden { width: 0; opacity: 0; border-width: 0; margin-left: -8px; pointer-events: none; transform: scale(0.3); }
+  .pill-toast {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: var(--pill-bg); color: var(--pill-fg); font-family: var(--font-dot); font-size: 12px;
+    font-weight: 700; opacity: 0; pointer-events: none; transform: translateY(-100%);
+    transition: all 0.28s var(--spring); z-index: 10; border-radius: inherit; padding: 0 12px;
+  }
+  .pill-toast.show { opacity: 1; transform: translateY(0); }
+
+  .compact-view {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    height: 44px; padding: 0 12px; position: relative; z-index: 3;
+  }
+  .pill.expanded .compact-view { opacity: 0; height: 0; overflow: hidden; pointer-events: none; }
+  .c-left, .c-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .c-txt { font-family: var(--font-dot); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .c-sub { font-family: var(--font-dot); font-size: 11px; color: var(--pill-muted); white-space: nowrap; }
+  .dot-r { width: 7px; height: 7px; border-radius: 50%; background: var(--red); flex-shrink: 0; animation: pulseDot 1.3s infinite; }
+  .dot-g { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .dot-b { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); flex-shrink: 0; }
+  .eq { display: flex; align-items: center; gap: 2px; height: 14px; }
+  .eq span { width: 2.5px; border-radius: 2px; background: var(--pill-fg); height: 5px; animation: eqBounce 0.8s infinite alternate; }
+  .eq span:nth-child(2) { background: var(--red); animation-delay: 0.15s; }
+  .eq span:nth-child(3) { animation-delay: 0.3s; }
+  .eq.paused span { animation: none; height: 4px; opacity: 0.45; }
+
+  .expanded-view {
+    max-height: 0; opacity: 0; overflow: hidden; padding: 0 14px;
+    transition: max-height 0.4s var(--spring), opacity 0.25s, padding 0.3s;
+    position: relative; z-index: 3;
+  }
+  .pill.expanded .expanded-view { max-height: 520px; opacity: 1; padding: 14px 14px 12px; overflow-y: auto; }
+  .exp-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .exp-kicker { display: flex; align-items: center; gap: 6px; font-family: var(--font-dot); font-size: 10px; letter-spacing: 0.08em; color: var(--pill-muted); }
+  .tag-live { font-size: 9px; padding: 2px 6px; border-radius: 99px; background: rgba(56,217,108,0.18); color: var(--green); font-family: var(--font-dot); }
+  .tag-idle { font-size: 9px; padding: 2px 6px; border-radius: 99px; background: var(--pill-surface); color: var(--pill-muted); font-family: var(--font-dot); }
+  .exp-close { width: 26px; height: 26px; border-radius: 50%; border: none; background: var(--pill-surface); color: var(--pill-fg); font-size: 15px; cursor: pointer; }
+  .exp-title { font-family: var(--font-dot); font-size: 17px; font-weight: 700; line-height: 1.2; word-break: break-word; }
+  .exp-big { font-family: var(--font-dot); font-size: 28px; font-weight: 700; line-height: 1.05; }
+  .exp-muted { font-size: 11px; color: var(--pill-muted); line-height: 1.35; }
+  .exp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .exp-btns { display: flex; gap: 7px; margin-top: 10px; }
+  .pbtn {
+    flex: 1; height: 35px; border-radius: 99px; border: 1px solid var(--pill-border);
+    background: var(--pill-surface); color: var(--pill-fg); font-size: 11.5px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .pbtn.primary { background: var(--pill-fg); color: var(--pill-bg); border-color: transparent; }
+  .pbtn.danger { background: var(--red); color: #fff; border-color: transparent; }
+  .pbtn.success { background: var(--green); color: #051409; border-color: transparent; }
+  .pbtn.round { flex: 0 0 36px; width: 36px; padding: 0; }
+  .ptrack { width: 100%; height: 6px; border-radius: 99px; background: var(--pill-surface); overflow: hidden; margin-top: 8px; }
+  .pfill { height: 100%; border-radius: 99px; background: var(--pill-fg); }
+  .pfill.g { background: var(--green); }
+  .pfill.r { background: var(--red); }
+  .dots-bar { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; margin-top: 8px; }
+  .dots-bar span { height: 6px; border-radius: 2px; background: var(--pill-surface); }
+  .dots-bar span.on { background: var(--pill-fg); }
+  .dots-bar span.g { background: var(--green); }
+  .dots-bar span.r { background: var(--red); }
+  .city-form { display: flex; gap: 6px; margin-top: 8px; }
+  .city-input {
+    flex: 1; height: 34px; border-radius: 12px; border: 1px solid var(--pill-border);
+    background: var(--pill-surface); color: var(--pill-fg); padding: 0 10px; font-size: 12px; outline: none;
+  }
+  .wgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .wcell { background: var(--pill-surface); border-radius: 11px; padding: 6px 3px; text-align: center; font-family: var(--font-dot); font-size: 9.5px; }
+  .wcell b { display: block; font-size: 13px; margin-top: 2px; }
+  .tile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+  .tile {
+    border: 1px solid var(--pill-border); background: var(--pill-surface); color: var(--pill-fg);
+    border-radius: 13px; padding: 9px 4px; display: flex; flex-direction: column; align-items: center;
+    gap: 4px; font-size: 10.5px; font-weight: 600; cursor: pointer;
+  }
+  .tile.on { background: var(--red); color: #fff; border-color: transparent; }
+  .item-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 190px; overflow-y: auto; }
+  .item-card {
+    background: var(--pill-surface); border-radius: 12px; padding: 8px 10px;
+    display: flex; align-items: flex-start; gap: 8px; cursor: pointer;
+  }
+  .item-badge {
+    width: 26px; height: 26px; border-radius: 8px; background: var(--pill-bg);
+    border: 1px solid var(--pill-border); display: grid; place-items: center;
+    flex-shrink: 0; font-family: var(--font-dot); font-size: 11px; font-weight: 700;
+  }
+  .chips { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; }
+  .chip { flex-shrink: 0; padding: 4px 9px; border-radius: 99px; border: 1px solid var(--pill-border); background: transparent; color: var(--pill-muted); font-family: var(--font-dot); font-size: 10px; cursor: pointer; }
+  .chip.active { background: var(--pill-fg); color: var(--pill-bg); border-color: transparent; }
+  .stage-hint { margin-top: 7px; font-size: 10px; color: var(--muted); font-family: var(--font-dot); }
+  .empty-box { padding: 10px; border-radius: 14px; background: var(--pill-surface); text-align: center; font-size: 11.5px; color: var(--pill-muted); line-height: 1.45; }
+  .score-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; gap: 6px; padding: 7px 8px; border-radius: 12px; background: var(--pill-surface); }
+  .score-line .tm { font-family: var(--font-dot); font-size: 10px; color: var(--pill-muted); }
+  .score-line .sc { font-family: var(--font-dot); font-size: 15px; font-weight: 700; }
+  .amp-bars { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 28px; margin-top: 8px; }
+  .amp-bars span { width: 4px; border-radius: 2px; background: var(--red); transition: height 0.12s; min-height: 3px; }
+
+  /* Cards below stage */
+  .native-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 22px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .native-head { display: flex; justify-content: space-between; font-family: var(--font-dot); font-size: 10px; letter-spacing: 0.08em; color: var(--muted); }
+  .native-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .n-btn {
+    height: 39px; border-radius: 13px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-size: 11.5px; font-weight: 600; cursor: pointer;
+  }
+  .n-btn.primary { background: var(--red); color: #fff; border-color: transparent; }
+  .n-btn.on { background: var(--green); color: #051409; border-color: transparent; }
+
+  .section-label { display: flex; justify-content: space-between; padding: 2px 4px; font-family: var(--font-dot); font-size: 10px; letter-spacing: 0.1em; color: var(--muted); }
+  .mode-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .mode-card {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 17px; padding: 10px 4px; display: flex; flex-direction: column;
+    align-items: center; gap: 5px; cursor: pointer; position: relative;
+  }
+  .mode-card.active { background: var(--text); color: var(--bg); border-color: transparent; }
+  .mode-card .ldot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .mode-name { font-size: 10.5px; font-weight: 600; }
+
+  .settings-sheet {
+    display: none; flex-direction: column; gap: 11px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 22px; padding: 14px;
+  }
+  .settings-sheet.open { display: flex; }
+  .sgroup { display: flex; flex-direction: column; gap: 7px; padding-bottom: 9px; border-bottom: 1px dashed var(--border); }
+  .sgroup:last-child { border-bottom: none; padding-bottom: 0; }
+  .shead { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; }
+  .sval { font-family: var(--font-dot); font-size: 11px; color: var(--red); }
+  .seg-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .seg-row.three { grid-template-columns: repeat(3, 1fr); }
+  .seg-row.two { grid-template-columns: repeat(2, 1fr); }
+  .seg-btn { padding: 7px 4px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 11px; font-weight: 600; cursor: pointer; }
+  .seg-btn.active { background: var(--red); color: #fff; border-color: transparent; }
+  input[type="range"] { width: 100%; accent-color: var(--red); }
+  .trow { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+  .switch { width: 42px; height: 24px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); position: relative; cursor: pointer; }
+  .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transition: transform 0.2s; }
+  .switch.on { background: var(--red); border-color: var(--red); }
+  .switch.on::after { transform: translateX(18px); background: #fff; }
+  .mini-act { padding: 5px 10px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 11px; font-weight: 600; cursor: pointer; }
+  .footer-note { text-align: center; font-size: 10px; color: var(--muted); font-family: var(--font-dot); line-height: 1.5; }
+
+  @keyframes pulseDot { 0%,100% { opacity:1; transform:scale(1);} 50% { opacity:0.45; transform:scale(0.8);} }
+  @keyframes glyphBeat { 0%,100% { opacity:0.25;} 50% { opacity:1;} }
+  @keyframes glyphWave { 0%,100% { opacity:0.25;} 50% { opacity:0.95;} }
+  @keyframes eqBounce { 0% { height:4px;} 100% { height:13px;} }
+</style>
+</head>
+<body>
+<div class="app glyph-on" id="appRoot">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <div class="brand-title">NOTHING DYNAMIC · v2.0</div>
+        <div class="brand-sub">100% REAL PHONE DATA · NO DEMO</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeQuickBtn" aria-label="Theme">◐</button>
+      <button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button>
+    </div>
+  </div>
+
+  <!-- Live Stage -->
+  <div class="stage">
+    <div class="status-strip">
+      <span id="statusClock">--:--</span>
+      <span id="statusBat">--%</span>
+    </div>
+    <div class="island-row">
+      <div class="pill" id="dynamicPill">
+        <div class="glyph-strip active"></div>
+        <div class="cam-hole"></div>
+        <div class="pill-toast" id="pillToast"></div>
+        <div class="compact-view" id="compactView"></div>
+        <div class="expanded-view" id="expandedView"></div>
+      </div>
+      <button class="satellite" id="satBubble" aria-label="Secondary"></button>
+    </div>
+    <div class="stage-hint">Tap to expand · Swipe ←/→ to switch</div>
+  </div>
+
+  <!-- Settings Panel -->
+  <div class="settings-sheet" id="settingsSheet">
+    <div class="section-label" style="padding:0"><span>BAR SIZE &amp; OVERLAY</span><button class="mini-act" id="closeSettingsBtn">Done</button></div>
+    <div class="sgroup">
+      <div class="shead"><span>Size Preset</span><span class="sval" id="presetVal">STD</span></div>
+      <div class="seg-row">
+        <button class="seg-btn" data-preset="compact">Small</button>
+        <button class="seg-btn active" data-preset="standard">Std</button>
+        <button class="seg-btn" data-preset="large">Large</button>
+        <button class="seg-btn" data-preset="wide">Wide</button>
+      </div>
+    </div>
+    <div class="sgroup">
+      <div class="shead"><span>Pill Width</span><span class="sval" id="widthVal">264px</span></div>
+      <input type="range" id="widthSlider" min="180" max="340" value="264">
+      <div class="shead"><span>Size Scale</span><span class="sval" id="scaleVal">100%</span></div>
+      <input type="range" id="scaleSlider" min="80" max="118" value="100">
+      <div class="shead"><span>Corner Radius</span><span class="sval" id="radiusVal">26px</span></div>
+      <input type="range" id="radiusSlider" min="10" max="40" value="26">
+      <div class="shead"><span>Camera Offset (Overlay)</span><span class="sval" id="topVal">8dp</span></div>
+      <input type="range" id="topSlider" min="0" max="54" value="8">
+    </div>
+    <div class="sgroup">
+      <div class="shead"><span>Theme</span></div>
+      <div class="seg-row three">
+        <button class="seg-btn" data-theme-opt="auto">Auto</button>
+        <button class="seg-btn" data-theme-opt="light">Light</button>
+        <button class="seg-btn" data-theme-opt="dark">Dark</button>
+      </div>
+      <div class="shead" style="margin-top:4px"><span>Pill Surface</span></div>
+      <div class="seg-row two">
+        <button class="seg-btn" data-pill-opt="match">Match Theme</button>
+        <button class="seg-btn" data-pill-opt="obsidian">Always Black</button>
+      </div>
+    </div>
+    <div class="sgroup">
+      <div class="trow"><span>Glyph LED Glow</span><div class="switch on" data-toggle="glyph"></div></div>
+      <div class="trow"><span>Dual Bubble</span><div class="switch on" data-toggle="satellite"></div></div>
+      <div class="trow"><span>Punch-Hole Dot</span><div class="switch on" data-toggle="camera"></div></div>
+      <div class="trow"><span>Vibration Tick</span><div class="switch on" data-toggle="haptics"></div></div>
+    </div>
+    <button class="mini-act" id="resetSettingsBtn" style="width:100%;padding:9px">Reset Defaults</button>
+  </div>
+
+  <!-- Real Phone Permissions & Overlay Setup -->
+  <div class="native-card">
+    <div class="native-head"><span>REAL PHONE CONTROLS</span><span id="overlayStatusTxt" style="color:var(--muted)">OFF</span></div>
+    <div class="native-grid">
+      <button class="n-btn primary" id="overlayToggleBtn">Start Floating Bar</button>
+      <button class="n-btn" id="pinWidgetBtn">Add Home Widget</button>
+      <button class="n-btn" id="notifPermBtn">Notification Access</button>
+      <button class="n-btn" id="locBtn">Location (Weather)</button>
+    </div>
+  </div>
+
+  <div class="section-label"><span>REAL LIVE MODES</span><span id="activeModeLabel">CLOCK</span></div>
+  <div class="mode-grid" id="modeGrid"></div>
+
+  <div class="footer-note">
+    Zero demo data. Music, Calls, Delivery, Maps &amp; Alerts read your real phone notifications &amp; media sessions.<br>
+    Weather: Open-Meteo Live · Sports: ESPN Live Scoreboard.
+  </div>
+</div>
+
+<script>
+(() => {
+  const B = window.AndroidBridge || null;
+
+  const MODES = [
+    { id: 'clock',    label: 'Weather',  icon: 'sun' },
+    { id: 'music',    label: 'Music',    icon: 'music' },
+    { id: 'timer',    label: 'Timer',    icon: 'timer' },
+    { id: 'call',     label: 'Call',     icon: 'phone' },
+    { id: 'delivery', label: 'Delivery', icon: 'bag' },
+    { id: 'map',      label: 'Maps',     icon: 'nav' },
+    { id: 'sports',   label: 'Scores',   icon: 'trophy' },
+    { id: 'battery',  label: 'Battery',  icon: 'zap' },
+    { id: 'toggles',  label: 'Controls', icon: 'sliders' },
+    { id: 'notifs',   label: 'Alerts',   icon: 'bell' },
+    { id: 'recorder', label: 'Recorder', icon: 'mic' },
+    { id: 'audio',    label: 'Audio',    icon: 'head' },
+  ];
+
+  const ICONS = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
+    phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+    bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+    nav: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
+    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+    bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+    mic: '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>',
+    head: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
+  };
+  const svg = (n, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
+  const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+  const LEAGUES = [
+    { key: 'epl', label: 'EPL' },
+    { key: 'laliga', label: 'LaLiga' },
+    { key: 'ucl', label: 'UCL' },
+    { key: 'nba', label: 'NBA' },
+    { key: 'f1', label: 'F1' },
+    { key: 'nfl', label: 'NFL' },
+    { key: 'nhl', label: 'NHL' },
+    { key: 'cricket', label: 'Cricket Notif' },
+  ];
+
+  const DEF = { preset:'standard', width:264, scale:100, radius:26, topDp:8, theme:'auto', pillStyle:'obsidian', glyph:true, satellite:true, camera:true, haptics:true };
+  let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v2_set')||'{}')) }; } catch { return { ...DEF }; } })();
+  function saveSettings() {
+    try { localStorage.setItem('ndb_v2_set', JSON.stringify(settings)); } catch {}
+    if (B) {
+      const darkPill = settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark';
+      B.updateOverlayStyle(Math.round(settings.width * 0.85), Math.round(36 * (settings.scale/100)), settings.radius, settings.topDp, darkPill, settings.glyph);
+    }
+  }
+
+  const st = {
+    mode: 'clock', expanded: false,
+    bat: { pct: 0, charging: false, plugged: 'Battery', tempC: 0, voltageMv: 0, health: '—' },
+    media: { active: false },
+    weather: null, weatherErr: '', weatherLoading: false,
+    league: 'epl', sports: null, sportsErr: '', sportsLoading: false,
+    call: null, delivery: null, nav: null, sportNotif: null, notifs: [],
+    audioDevs: [],
+    timerTab: 'timer', timerSec: 300, timerTotal: 300, timerEndMs: 0, timerRunning: false,
+    swSec: 0, swRunning: false, laps: [],
+    torchOn: false, ringer: 'Ring', vol: 50,
+    recOn: false, recSec: 0, amps: [4,4,4,4,4,4,4,4,4,4,4,4], recs: [],
+    notifOk: false, overlayOn: false, locOk: false, micOk: false,
+  };
+
+  const root = document.documentElement;
+  const appRoot = document.getElementById('appRoot');
+  const pill = document.getElementById('dynamicPill');
+  const compactView = document.getElementById('compactView');
+  const expandedView = document.getElementById('expandedView');
+  const satBubble = document.getElementById('satBubble');
+  const pillToast = document.getElementById('pillToast');
+  const settingsSheet = document.getElementById('settingsSheet');
+  const modeGrid = document.getElementById('modeGrid');
+
+  let tTimer = null;
+  function toast(msg) {
+    pillToast.textContent = msg;
+    pillToast.classList.add('show');
+    clearTimeout(tTimer);
+    tTimer = setTimeout(() => pillToast.classList.remove('show'), 1800);
+  }
+  function vib(ms=8) { if (settings.haptics && B) { try { B.vibrate(ms); } catch {} } }
+  const fmt = (s) => { s = Math.max(0, Math.floor(s)); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; };
+  function nowStr() {
+    const d = new Date();
+    const days = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+    const mons = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    return {
+      hm: `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,
+      hms: `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`,
+      date: `${days[d.getDay()]} · ${d.getDate()} ${mons[d.getMonth()]}`,
+    };
+  }
+  function timeAgo(ms) {
+    if (!ms) return '';
+    const d = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (d < 60) return 'now';
+    if (d < 3600) return `${Math.floor(d/60)}m`;
+    return `${Math.floor(d/3600)}h`;
+  }
+  function safeJson(raw, fallback=null) { try { return raw ? JSON.parse(raw) : fallback; } catch { return fallback; } }
+
+  function applySettings() {
+    const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const eff = settings.theme === 'auto' ? (sysDark ? 'dark' : 'light') : settings.theme;
+    root.setAttribute('data-theme', eff);
+    root.setAttribute('data-pill-style', settings.pillStyle);
+    root.style.setProperty('--bar-width', `${settings.width}px`);
+    root.style.setProperty('--bar-scale', `${settings.scale/100}`);
+    root.style.setProperty('--bar-radius', `${settings.radius}px`);
+    appRoot.classList.toggle('glyph-on', settings.glyph);
+    appRoot.classList.toggle('cam-off', !settings.camera);
+    document.getElementById('widthSlider').value = settings.width;
+    document.getElementById('scaleSlider').value = settings.scale;
+    document.getElementById('radiusSlider').value = settings.radius;
+    document.getElementById('topSlider').value = settings.topDp;
+    document.getElementById('widthVal').textContent = `${settings.width}px`;
+    document.getElementById('scaleVal').textContent = `${settings.scale}%`;
+    document.getElementById('radiusVal').textContent = `${settings.radius}px`;
+    document.getElementById('topVal').textContent = `${settings.topDp}dp`;
+    document.getElementById('presetVal').textContent = settings.preset.toUpperCase();
+    document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b.dataset.preset === settings.preset));
+    document.querySelectorAll('[data-theme-opt]').forEach(b => b.classList.toggle('active', b.dataset.themeOpt === settings.theme));
+    document.querySelectorAll('[data-pill-opt]').forEach(b => b.classList.toggle('active', b.dataset.pillOpt === settings.pillStyle));
+    document.querySelectorAll('[data-toggle]').forEach(s => s.classList.toggle('on', !!settings[s.dataset.toggle]));
+    renderSat();
+  }
+
+  window.onWeatherData = function(data) {
+    st.weatherLoading = false;
+    if (data && data.ok) { st.weather = data; st.weatherErr = ''; }
+    else { st.weatherErr = (data && data.error) || 'Weather load nahi hua.'; }
+    renderAll();
+  };
+  window.onSportsData = function(data) {
+    st.sportsLoading = false;
+    if (data && data.ok) { st.sports = data; st.sportsErr = ''; }
+    else { st.sportsErr = (data && data.error) || 'Scores load nahi hue.'; }
+    renderAll();
+  };
+
+  function pullRealData() {
+    if (!B) return;
+    try {
+      st.bat = safeJson(B.getBatteryJson(), st.bat);
+      st.media = safeJson(B.getActiveMediaJson(), { active: false });
+      st.call = safeJson(B.getActiveCallJson(), null);
+      st.delivery = safeJson(B.getActiveDeliveryJson(), null);
+      st.nav = safeJson(B.getActiveNavJson(), null);
+      st.sportNotif = safeJson(B.getSportNotifJson(), null);
+      st.notifs = safeJson(B.getNotificationsJson(), []);
+      st.audioDevs = safeJson(B.getAudioOutputsJson(), []);
+      st.recs = safeJson(B.getRecordingsJson(), []);
+      st.ringer = B.getRingerMode();
+      st.vol = B.getVolumePct();
+      st.notifOk = B.hasNotifAccess();
+      st.overlayOn = B.isOverlayRunning();
+      st.locOk = B.hasLocationPerm();
+      st.micOk = B.hasMicPerm();
+      if (!st.weather) {
+        const cw = safeJson(B.getCachedWeatherJson(), null);
+        if (cw && cw.ok) st.weather = cw;
+      }
+    } catch {}
+  }
+
+  window.syncNativeStatus = function() {
+    pullRealData();
+    const oTxt = document.getElementById('overlayStatusTxt');
+    const oBtn = document.getElementById('overlayToggleBtn');
+    oTxt.textContent = st.overlayOn ? 'LIVE ON' : 'OFF';
+    oTxt.style.color = st.overlayOn ? 'var(--green)' : 'var(--muted)';
+    oBtn.textContent = st.overlayOn ? 'Stop Floating Bar' : 'Start Floating Bar';
+    oBtn.classList.toggle('on', st.overlayOn);
+    oBtn.classList.toggle('primary', !st.overlayOn);
+    const nb = document.getElementById('notifPermBtn');
+    nb.textContent = st.notifOk ? 'Notif Access ✓' : 'Notification Access';
+    nb.classList.toggle('on', st.notifOk);
+    const lb = document.getElementById('locBtn');
+    lb.textContent = st.locOk ? 'Refresh Weather' : 'Location (Weather)';
+    lb.classList.toggle('on', st.locOk);
+    renderAll();
+  };
+
+  function eqHtml(paused) { return `<div class="eq ${paused?'paused':''}"><span></span><span></span><span></span></div>`; }
+  function renderSat() {
+    const show = settings.satellite && !st.expanded;
+    satBubble.classList.toggle('sat-hidden', !show);
+    if (!show) return;
+    if (st.media.active && st.media.playing && st.mode !== 'music') { satBubble.innerHTML = eqHtml(false); satBubble.dataset.target = 'music'; }
+    else if (st.delivery && st.mode !== 'delivery') { satBubble.innerHTML = svg('bag',15); satBubble.dataset.target = 'delivery'; }
+    else if (st.timerRunning && st.mode !== 'timer') { satBubble.innerHTML = `<span style="font-family:var(--font-dot);font-size:10px;color:var(--red)">${Math.ceil(st.timerSec/60)}m</span>`; satBubble.dataset.target = 'timer'; }
+    else { satBubble.innerHTML = svg('bell',15); satBubble.dataset.target = 'notifs'; }
+  }
+  function updateGlyph() {
+    pill.classList.remove('pulse-red','pulse-green','pulse-blue');
+    if (st.mode === 'call' && st.call) pill.classList.add('pulse-red');
+    else if (st.mode === 'recorder' && st.recOn) pill.classList.add('pulse-red');
+    else if ((st.mode === 'battery' && st.bat.charging) || (st.mode === 'delivery' && st.delivery)) pill.classList.add('pulse-green');
+    else if (st.mode === 'map' && st.nav) pill.classList.add('pulse-blue');
+  }
+
+  function renderCompact() {
+    const t = nowStr();
+    let l = '', r = '';
+    switch (st.mode) {
+      case 'clock':
+        l = `<span class="dot-r"></span><span class="c-txt">${t.hm}</span>`;
+        r = `<span class="c-sub">${st.weather ? `${st.weather.temp}°C` : `${st.bat.pct}%`}</span>`;
+        break;
+      case 'music':
+        l = `${eqHtml(!st.media.playing)}<span class="c-txt">${st.media.active ? esc(st.media.title) : 'No Music'}</span>`;
+        r = `<span class="c-sub">${st.media.active ? (st.media.playing ? 'PLAY' : 'PAUSE') : 'IDLE'}</span>`;
+        break;
+      case 'timer':
+        l = `${svg('timer',14)}<span class="c-txt">${st.timerTab==='timer'?'TIMER':'STOPW'}</span>`;
+        r = `<span class="c-txt" style="color:${st.timerRunning?'var(--red)':'inherit'}">${st.timerTab==='timer'?fmt(st.timerSec):fmt(st.swSec)}</span>`;
+        break;
+      case 'call':
+        l = `<span class="${st.call?'dot-g':'dot-r'}"></span><span class="c-txt">${st.call ? esc(st.call.title||'Call') : 'No Call'}</span>`;
+        r = `<span class="c-sub">${st.call?'LIVE':'IDLE'}</span>`;
+        break;
+      case 'delivery':
+        l = `<span class="${st.delivery?'dot-g':'dot-r'}"></span><span class="c-txt">${st.delivery ? esc(st.delivery.app) : 'Delivery'}</span>`;
+        r = `<span class="c-sub">${st.delivery ? (st.delivery.progress>=0?st.delivery.progress+'%':'LIVE') : 'NONE'}</span>`;
+        break;
+      case 'map':
+        l = `<span class="${st.nav?'dot-b':'dot-r'}"></span><span class="c-txt">${st.nav ? esc(st.nav.title) : 'Maps'}</span>`;
+        r = `<span class="c-sub">${st.nav?'NAV':'OFF'}</span>`;
+        break;
+      case 'sports': {
+        const m = st.sports && st.sports.matches && st.sports.matches[0];
+        l = `<span class="dot-r"></span><span class="c-txt">${m ? esc(m.t1 + (m.s1?' '+m.s1:'')) : st.league.toUpperCase()}</span>`;
+        r = `<span class="c-sub">${m ? esc(m.t2 + (m.s2?' '+m.s2:'')) : 'TAP'}</span>`;
+        break;
+      }
+      case 'battery':
+        l = `${svg('zap',14)}<span class="c-txt">${st.bat.charging ? 'CHARGING' : 'BATTERY'}</span>`;
+        r = `<span class="c-txt" style="color:${st.bat.charging?'var(--green)':'inherit'}">${st.bat.pct}%</span>`;
+        break;
+      case 'toggles':
+        l = `${svg('sliders',14)}<span class="c-txt">CONTROLS</span>`;
+        r = `<span class="c-sub">${esc(st.ringer.toUpperCase())}</span>`;
+        break;
+      case 'notifs':
+        l = `<span class="dot-r"></span><span class="c-txt">ALERTS</span>`;
+        r = `<span class="c-sub">${st.notifs.length}</span>`;
+        break;
+      case 'recorder':
+        l = `<span class="dot-r" style="${st.recOn?'':'opacity:.35;animation:none'}"></span><span class="c-txt">${st.recOn?'REC':'VOICE'}</span>`;
+        r = `<span class="c-txt">${fmt(st.recSec)}</span>`;
+        break;
+      case 'audio':
+        l = `${svg('head',14)}<span class="c-txt">${st.audioDevs.length ? esc(st.audioDevs[0].name) : 'Speaker'}</span>`;
+        r = `<span class="c-sub">${st.audioDevs.length ? 'BT/W' : 'INT'}</span>`;
+        break;
+    }
+    compactView.innerHTML = `<div class="c-left">${l}</div><div class="c-right">${r}</div>`;
+  }
+
+  const hdr = (k, live=false, tagTxt=null) => `
+    <div class="exp-hdr">
+      <div class="exp-kicker"><span class="${live?'dot-g':'dot-r'}" style="width:6px;height:6px;animation:none"></span><span>${k}</span><span class="${live?'tag-live':'tag-idle'}">${tagTxt || (live?'LIVE':'REAL')}</span></div>
+      <button class="exp-close" data-action="collapse">×</button>
+    </div>`;
+
+  function renderExpanded() {
+    const t = nowStr();
+    let body = '';
+    switch (st.mode) {
+      case 'clock': {
+        const w = st.weather;
+        body = `${hdr('CLOCK & REAL WEATHER', !!w, w?'LIVE':'OPEN-METEO')}
+          <div class="exp-row">
+            <div><div class="exp-big">${t.hms}</div><div class="exp-muted" style="font-family:var(--font-dot);margin-top:3px">${t.date}</div></div>
+            ${w ? `<div style="text-align:right"><div class="exp-big">${w.temp}°</div><div class="exp-muted">${esc(w.cond)}</div></div>` : ''}
+          </div>
+          ${w ? `
+            <div class="exp-muted" style="margin-top:6px;font-family:var(--font-dot)">${esc(w.city)} · Feels ${w.feels}° · Humidity ${w.humidity}% · Wind ${w.wind}km/h</div>
+            <div class="wgrid">${(w.forecast||[]).map(f=>`<div class="wcell">${esc(f.time)}<b>${f.temp}°</b></div>`).join('')}</div>
+          ` : `<div class="empty-box" style="margin-top:8px">${st.weatherLoading ? 'Real weather load ho raha hai...' : esc(st.weatherErr || 'Location allow karein ya neeche apna shehar search karein.')}</div>`}
+          <div class="city-form">
+            <input class="city-input" id="cityInput" placeholder="City name (e.g. Delhi, Mumbai, Jaipur)">
+            <button class="pbtn primary" style="flex:0 0 74px;height:34px" data-action="search-city">Search</button>
+          </div>
+          <div class="exp-btns"><button class="pbtn" data-action="gps-weather">Use Phone GPS</button></div>`;
+        break;
+      }
+      case 'music': {
+        const m = st.media;
+        const pct = (m.active && m.durationSec > 0) ? Math.min(100, (m.positionSec / m.durationSec) * 100) : 0;
+        body = `${hdr('REAL MEDIA SESSION', !!(m.active && m.playing), st.notifOk?'LIVE':'PERM NEEDED')}
+          ${!st.notifOk ? `<div class="empty-box">Spotify / YouTube Music ka asli song dikhane ke liye <b>Notification Access</b> allow karein.</div><div class="exp-btns"><button class="pbtn primary" data-action="open-notif-perm">Allow Access</button></div>`
+          : m.active ? `
+            <div class="exp-row">
+              <div style="min-width:0;flex:1"><div class="exp-title">${esc(m.title)}</div><div class="exp-muted">${esc(m.artist || m.pkg)}</div></div>
+              ${eqHtml(!m.playing)}
+            </div>
+            ${m.durationSec>0 ? `<div class="ptrack"><div class="pfill r" style="width:${pct}%"></div></div><div class="exp-row exp-muted" style="margin-top:4px;font-family:var(--font-dot)"><span>${fmt(m.positionSec)}</span><span>${fmt(m.durationSec)}</span></div>` : ''}
+            <div class="exp-btns">
+              <button class="pbtn round" data-action="m-prev">‹</button>
+              <button class="pbtn primary" data-action="m-pp">${m.playing?'Pause':'Play'}</button>
+              <button class="pbtn round" data-action="m-next">›</button>
+              <button class="pbtn" data-action="m-open">Open</button>
+            </div>
+          ` : `<div class="empty-box">Abhi phone mein koi song ya video play nahi ho raha. Koi bhi music app chalayein — yahan apne aap dikh jaayega.</div>
+            <div class="exp-btns"><button class="pbtn primary" data-action="m-pp">Resume Last Media</button></div>`}`;
+        break;
+      }
+      case 'timer': {
+        const isT = st.timerTab === 'timer';
+        const pct = isT ? (st.timerSec / Math.max(1, st.timerTotal)) * 100 : ((st.swSec%60)/60)*100;
+        const bars = Array.from({length:16},(_,i)=>`<span class="${i<Math.round(pct/100*16)?(isT&&st.timerSec<=10?'r':'on'):''}"></span>`).join('');
+        body = `${hdr('REAL TIMER & STOPWATCH', isT?st.timerRunning:st.swRunning)}
+          <div class="chips">
+            <button class="chip ${isT?'active':''}" data-action="t-tab" data-val="timer">Timer</button>
+            <button class="chip ${!isT?'active':''}" data-action="t-tab" data-val="sw">Stopwatch</button>
+            ${isT?`<button class="chip" data-action="t-set" data-val="60">1m</button><button class="chip" data-action="t-set" data-val="300">5m</button><button class="chip" data-action="t-set" data-val="600">10m</button><button class="chip" data-action="t-add">+30s</button>`:''}
+          </div>
+          <div class="exp-big" style="text-align:center;margin-top:8px">${isT?fmt(st.timerSec):fmt(st.swSec)}</div>
+          <div class="dots-bar">${bars}</div>
+          <div class="exp-btns">
+            <button class="pbtn ${(isT?st.timerRunning:st.swRunning)?'danger':'primary'}" data-action="t-toggle">${(isT?st.timerRunning:st.swRunning)?'Pause':'Start'}</button>
+            ${!isT && st.swRunning ? `<button class="pbtn" data-action="t-lap">Lap</button>` : ''}
+            <button class="pbtn" data-action="t-reset">Reset</button>
+          </div>
+          ${!isT && st.laps.length ? `<div class="exp-muted" style="margin-top:6px;font-family:var(--font-dot)">Laps: ${st.laps.slice(0,4).join(' · ')}</div>` : ''}`;
+        break;
+      }
+      case 'call':
+        body = `${hdr('REAL PHONE CALL', !!st.call)}
+          ${!st.notifOk ? `<div class="empty-box">Asli incoming/active call dikhane ke liye Notification Access allow karein.</div><div class="exp-btns"><button class="pbtn primary" data-action="open-notif-perm">Allow Access</button></div>`
+          : st.call ? `
+            <div class="exp-title">${esc(st.call.title || 'Call')}</div>
+            <div class="exp-muted" style="margin-top:3px">${esc(st.call.app)} · ${esc(st.call.text)}</div>
+            <div class="exp-btns">
+              <button class="pbtn danger" data-action="call-decline">Decline/End</button>
+              <button class="pbtn success" data-action="call-answer">Answer</button>
+              <button class="pbtn" data-action="call-open">Open</button>
+            </div>
+          ` : `<div class="empty-box">Abhi koi active ya incoming call nahi hai. Call aane par asli naam yahan aur floating bar mein dikhega.</div>`}`;
+        break;
+      case 'delivery':
+        body = `${hdr('REAL DELIVERY & RIDE', !!st.delivery)}
+          ${!st.notifOk ? `<div class="empty-box">Zomato, Swiggy, Blinkit, Zepto, Amazon, Uber/Rapido live orders dikhane ke liye Notification Access ON karein.</div><div class="exp-btns"><button class="pbtn primary" data-action="open-notif-perm">Allow Access</button></div>`
+          : st.delivery ? `
+            <div class="exp-title">${esc(st.delivery.app)}</div>
+            <div class="exp-muted" style="margin-top:3px">${esc(st.delivery.title)}<br>${esc(st.delivery.text)}</div>
+            ${st.delivery.progress>=0 ? `<div class="ptrack"><div class="pfill g" style="width:${st.delivery.progress}%"></div></div>` : ''}
+            <div class="exp-btns"><button class="pbtn primary" data-action="open-del">Open Order App</button></div>
+          ` : `<div class="empty-box">Abhi koi active delivery ya ride notification nahi hai. Order karte hi live ETA yahan automatically show hoga.</div>`}`;
+        break;
+      case 'map':
+        body = `${hdr('REAL MAPS NAVIGATION', !!st.nav)}
+          ${!st.notifOk ? `<div class="empty-box">Google Maps / Waze live turn-by-turn dikhane ke liye Notification Access allow karein.</div><div class="exp-btns"><button class="pbtn primary" data-action="open-notif-perm">Allow Access</button></div>`
+          : st.nav ? `
+            <div class="exp-title">${esc(st.nav.title)}</div>
+            <div class="exp-muted" style="margin-top:3px">${esc(st.nav.text)}</div>
+            <div class="exp-btns"><button class="pbtn primary" data-action="open-nav">Open Maps</button></div>
+          ` : `<div class="empty-box">Navigation abhi band hai. Google Maps mein route start karte hi live directions yahan dikhengi.</div>
+            <div class="exp-btns"><button class="pbtn primary" data-action="launch-maps">Open Google Maps</button></div>`}`;
+        break;
+      case 'sports': {
+        const list = (st.sports && st.sports.matches) || [];
+        body = `${hdr('REAL LIVE SCORES', !!list.length, st.league==='cricket'?'NOTIF':'ESPN LIVE')}
+          <div class="chips">${LEAGUES.map(l=>`<button class="chip ${st.league===l.key?'active':''}" data-action="sp-league" data-val="${l.key}">${l.label}</button>`).join('')}</div>
+          ${st.league === 'cricket'
+            ? (st.sportNotif ? `<div class="item-card" data-action="open-sport"><div class="item-badge">C</div><div><b style="font-size:12px">${esc(st.sportNotif.title)}</b><div class="exp-muted">${esc(st.sportNotif.text)}</div></div></div>`
+               : `<div class="empty-box" style="margin-top:6px">Free live cricket API public key ke bina available nahi hai. Cricbuzz / ESPNcricinfo / Hotstar ki notification ON rakhein — real live score yahan aur bar mein dikhega!</div>`)
+            : st.sportsLoading ? `<div class="empty-box" style="margin-top:6px">ESPN se live scores load ho rahe hain...</div>`
+            : st.sportsErr ? `<div class="empty-box" style="margin-top:6px">${esc(st.sportsErr)}</div>`
+            : list.length ? `<div class="item-list">${list.slice(0,5).map(m=>`<div class="score-line"><div><div class="tm">${esc(m.t1)}</div><div class="sc">${esc(m.s1)}</div></div><div style="font-family:var(--font-dot);font-size:9px;color:${m.state==='in'?'var(--red)':'var(--pill-muted)'}">${esc(m.detail || m.state.toUpperCase())}</div><div><div class="tm">${esc(m.t2)}</div><div class="sc">${esc(m.s2)}</div></div></div>`).join('')}</div>`
+            : `<div class="empty-box" style="margin-top:6px">Abhi is league mein koi match nahi mila.</div>`}
+          ${st.league!=='cricket'?`<div class="exp-btns"><button class="pbtn primary" data-action="sp-refresh">Refresh Live Scores</button></div>`:''}`;
+        break;
+      }
+      case 'battery': {
+        const b = st.bat;
+        const bars = Array.from({length:16},(_,i)=>`<span class="${i<Math.round(b.pct/100*16)?(b.charging?'g':(b.pct<20?'r':'on')):''}"></span>`).join('');
+        body = `${hdr('REAL BATTERY HARDWARE', b.charging, 'LIVE')}
+          <div class="exp-row">
+            <div><div class="exp-big" style="color:${b.charging?'var(--green)':'inherit'}">${b.pct}%</div><div class="exp-muted">${esc(b.plugged)} · ${b.charging?'Charging':'Discharging'}</div></div>
+            <div style="text-align:right;font-family:var(--font-dot);font-size:11px;color:var(--pill-muted)">${b.tempC}°C<br>${b.voltageMv} mV<br>${esc(b.health)}</div>
+          </div>
+          <div class="dots-bar">${bars}</div>`;
+        break;
+      }
+      case 'toggles':
+        body = `${hdr('REAL PHONE CONTROLS', true, 'SYSTEM')}
+          <div class="tile-grid">
+            <button class="tile ${st.torchOn?'on':''}" data-action="tg-torch">${svg('zap',16)}<span>${st.torchOn?'Torch ON':'Torch'}</span></button>
+            <button class="tile" data-action="tg-ring">${svg('bell',16)}<span>${esc(st.ringer)}</span></button>
+            <button class="tile" data-action="tg-panel" data-val="wifi">${svg('sun',16)}<span>Internet</span></button>
+            <button class="tile" data-action="tg-panel" data-val="bt">${svg('head',16)}<span>Bluetooth</span></button>
+            <button class="tile" data-action="tg-panel" data-val="hotspot">${svg('nav',16)}<span>Hotspot</span></button>
+            <button class="tile" data-action="tg-panel" data-val="display">${svg('sliders',16)}<span>Display</span></button>
+          </div>
+          <div class="shead" style="margin-top:10px;font-size:11px"><span>Media Volume</span><span class="sval">${st.vol}%</span></div>
+          <input type="range" min="0" max="100" value="${st.vol}" id="volSlider">`;
+        break;
+      case 'notifs':
+        body = `${hdr('REAL NOTIFICATIONS', st.notifOk, `${st.notifs.length} ITEMS`)}
+          ${!st.notifOk ? `<div class="empty-box">Phone ki real notifications yahan dekhne ke liye Notification Access allow karein.</div><div class="exp-btns"><button class="pbtn primary" data-action="open-notif-perm">Allow Access</button></div>`
+          : st.notifs.length ? `<div class="item-list">${st.notifs.slice(0,12).map((n,i)=>`<div class="item-card" data-action="open-n" data-val="${i}"><div class="item-badge">${esc((n.app||'A')[0])}</div><div style="min-width:0;flex:1"><div class="exp-row"><b style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(n.title||n.app)}</b><span style="font-size:9px;color:var(--pill-muted);font-family:var(--font-dot)">${timeAgo(n.time)}</span></div><div class="exp-muted">${esc(n.text)}</div></div></div>`).join('')}</div><div class="exp-btns"><button class="pbtn" data-action="clear-n">Clear List</button></div>`
+          : `<div class="empty-box">Abhi koi notification save nahi hui. Nayi notification aate hi yahan dikhegi.</div>`}`;
+        break;
+      case 'recorder':
+        body = `${hdr('REAL VOICE RECORDER', st.recOn, 'MIC .M4A')}
+          <div class="exp-big" style="text-align:center;color:${st.recOn?'var(--red)':'inherit'}">${fmt(st.recSec)}</div>
+          <div class="amp-bars">${st.amps.map(a=>`<span style="height:${Math.max(3,Math.round(a*0.26))}px"></span>`).join('')}</div>
+          <div class="exp-btns">
+            <button class="pbtn ${st.recOn?'danger':'primary'}" data-action="rec-toggle">${st.recOn?'Stop & Save':'Start Recording'}</button>
+          </div>
+          ${st.recs.length ? `<div class="item-list">${st.recs.slice(0,4).map(f=>`<div class="item-card" style="align-items:center;justify-content:space-between"><div style="min-width:0;flex:1;font-size:11px;font-family:var(--font-dot);overflow:hidden;text-overflow:ellipsis">${esc(f.name)}<div class="exp-muted">${f.kb} KB</div></div><button class="mini-act" data-action="rec-play" data-val="${esc(f.name)}">▶</button><button class="mini-act" data-action="rec-del" data-val="${esc(f.name)}">×</button></div>`).join('')}</div>` : `<div class="exp-muted" style="text-align:center;margin-top:8px">Recordings phone mein save hongi.</div>`}`;
+        break;
+      case 'audio':
+        body = `${hdr('CONNECTED AUDIO DEVICES', st.audioDevs.length>0, 'REAL')}
+          ${st.audioDevs.length ? `<div class="item-list">${st.audioDevs.map(d=>`<div class="item-card"><div class="item-badge">${d.type==='Bluetooth'?'B':'W'}</div><div><b style="font-size:12px">${esc(d.name)}</b><div class="exp-muted">${esc(d.type)} Connected</div></div></div>`).join('')}</div>`
+          : `<div class="empty-box">Abhi koi Bluetooth earbuds ya wired headphone connected nahi hai. Phone speaker active hai.</div>`}
+          <div class="exp-btns"><button class="pbtn primary" data-action="tg-panel" data-val="bt">Bluetooth Settings</button></div>`;
+        break;
+    }
+    expandedView.innerHTML = body;
+    const vs = document.getElementById('volSlider');
+    if (vs) vs.addEventListener('input', e => { st.vol = +e.target.value; if (B) B.setVolumePct(st.vol); });
+  }
+
+  function renderModeGrid() {
+    modeGrid.innerHTML = MODES.map(m => {
+      const live = (m.id==='music' && st.media.active && st.media.playing)
+        || (m.id==='call' && !!st.call)
+        || (m.id==='delivery' && !!st.delivery)
+        || (m.id==='map' && !!st.nav)
+        || (m.id==='timer' && st.timerRunning)
+        || (m.id==='recorder' && st.recOn)
+        || (m.id==='battery' && st.bat.charging);
+      return `<button class="mode-card ${m.id===st.mode?'active':''}" data-mode="${m.id}">${live?'<span class="ldot"></span>':''}${svg(m.icon,17)}<span class="mode-name">${m.label}</span></button>`;
+    }).join('');
+  }
+
+  function renderAll() {
+    document.getElementById('statusClock').textContent = nowStr().hm;
+    document.getElementById('statusBat').textContent = `${st.bat.pct}%${st.bat.charging?'⚡':''}`;
+    document.getElementById('activeModeLabel').textContent = st.mode.toUpperCase();
+    pill.classList.toggle('expanded', st.expanded);
+    updateGlyph(); renderCompact(); renderExpanded(); renderSat(); renderModeGrid();
+  }
+
+  pill.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-action]');
+    if (a) { e.stopPropagation(); handleAct(a.dataset.action, a.dataset.val); return; }
+    if (e.target.tagName === 'INPUT') return;
+    if (!st.expanded) { st.expanded = true; vib(8); renderAll(); }
+  });
+
+  function triggerSports(key) {
+    st.league = key;
+    if (key === 'cricket' || !B) { renderAll(); return; }
+    st.sportsLoading = true; st.sportsErr = '';
+    B.fetchSports(key);
+    renderAll();
+  }
+
+  function handleAct(act, val) {
+    vib(8);
+    switch (act) {
+      case 'collapse': st.expanded = false; break;
+      case 'open-notif-perm': if (B) B.openNotifSettings(); break;
+      case 'gps-weather': if (B) { st.weatherLoading = true; B.requestLocationWeather(); } break;
+      case 'search-city': {
+        const inp = document.getElementById('cityInput');
+        if (inp && inp.value.trim() && B) { st.weatherLoading = true; st.weatherErr = ''; B.searchCityWeather(inp.value.trim()); }
+        break;
+      }
+      case 'm-pp': if (B) B.mediaAction('playpause'); setTimeout(pullRealData, 250); break;
+      case 'm-next': if (B) B.mediaAction('next'); setTimeout(pullRealData, 300); break;
+      case 'm-prev': if (B) B.mediaAction('prev'); setTimeout(pullRealData, 300); break;
+      case 'm-open': if (B && st.media.pkg) B.openAppByPackage(st.media.pkg); break;
+      case 't-tab': st.timerTab = val; break;
+      case 't-set': st.timerTotal = +val; st.timerSec = +val; st.timerRunning = false; if (B) B.setTimerEndMs(0, st.timerTotal); break;
+      case 't-add': st.timerSec += 30; if (st.timerSec > st.timerTotal) st.timerTotal = st.timerSec; break;
+      case 't-toggle':
+        if (st.timerTab === 'timer') {
+          st.timerRunning = !st.timerRunning;
+          if (st.timerRunning) { st.timerEndMs = Date.now() + st.timerSec * 1000; if (B) B.setTimerEndMs(st.timerEndMs, st.timerTotal); }
+          else { if (B) B.setTimerEndMs(0, st.timerTotal); }
+        } else st.swRunning = !st.swRunning;
+        break;
+      case 't-lap': st.laps.unshift(fmt(st.swSec)); break;
+      case 't-reset':
+        if (st.timerTab === 'timer') { st.timerRunning = false; st.timerSec = st.timerTotal; if (B) B.setTimerEndMs(0, st.timerTotal); }
+        else { st.swRunning = false; st.swSec = 0; st.laps = []; }
+        break;
+      case 'call-answer': if (B && st.call) B.answerCall(st.call.key); break;
+      case 'call-decline': if (B && st.call) B.declineCall(st.call.key); break;
+      case 'call-open': if (B && st.call) B.openNotif(st.call.key); break;
+      case 'open-del': if (B && st.delivery) B.openNotif(st.delivery.key); break;
+      case 'open-nav': if (B && st.nav) B.openNotif(st.nav.key); break;
+      case 'launch-maps': if (B) B.openAppByPackage('com.google.android.apps.maps'); break;
+      case 'open-sport': if (B && st.sportNotif) B.openNotif(st.sportNotif.key); break;
+      case 'sp-league': triggerSports(val); return;
+      case 'sp-refresh': triggerSports(st.league); return;
+      case 'tg-torch': if (B) { st.torchOn = B.toggleTorch(); toast(st.torchOn?'Torch ON':'Torch OFF'); } break;
+      case 'tg-ring': if (B) { st.ringer = B.cycleRingerMode(); toast(st.ringer); } break;
+      case 'tg-panel': if (B) B.openSystemPanel(val); break;
+      case 'open-n': { const n = st.notifs[+val]; if (B && n) B.openNotif(n.key); break; }
+      case 'clear-n': if (B) B.clearNotifs(); st.notifs = []; break;
+      case 'rec-toggle':
+        if (!B) break;
+        if (st.recOn) { B.stopRecording(); st.recOn = false; toast('Saved!'); pullRealData(); }
+        else { if (B.startRecording()) { st.recOn = true; st.recSec = 0; toast('Recording...'); } else toast('Allow Mic permission'); }
+        break;
+      case 'rec-play': if (B) B.playRecording(val); toast('Playing...'); break;
+      case 'rec-del': if (B) { B.deleteRecording(val); pullRealData(); } break;
+    }
+    renderAll();
+  }
+
+  let sx = 0;
+  pill.addEventListener('pointerdown', e => sx = e.clientX);
+  pill.addEventListener('pointerup', e => {
+    if (st.expanded) return;
+    const dx = e.clientX - sx;
+    if (Math.abs(dx) > 40) {
+      const i = MODES.findIndex(m => m.id === st.mode);
+      st.mode = MODES[(i + (dx < 0 ? 1 : MODES.length - 1)) % MODES.length].id;
+      if (st.mode === 'sports' && !st.sports) triggerSports(st.league);
+      vib(8); renderAll();
+    }
+  });
+  satBubble.addEventListener('click', () => { st.mode = satBubble.dataset.target || 'notifs'; vib(8); renderAll(); });
+  modeGrid.addEventListener('click', e => {
+    const c = e.target.closest('[data-mode]');
+    if (!c) return;
+    const m = c.dataset.mode;
+    st.expanded = (st.mode === m) ? !st.expanded : true;
+    st.mode = m;
+    if (m === 'sports' && !st.sports) { triggerSports(st.league); return; }
+    vib(8); renderAll();
+  });
+
+  // Top setup buttons
+  document.getElementById('overlayToggleBtn').addEventListener('click', () => {
+    if (!B) return;
+    if (B.isOverlayRunning()) B.stopOverlay();
+    else { saveSettings(); B.startOverlay(); }
+    setTimeout(window.syncNativeStatus, 450);
+  });
+  document.getElementById('pinWidgetBtn').addEventListener('click', () => { if (B) B.pinWidget(); });
+  document.getElementById('notifPermBtn').addEventListener('click', () => { if (B) B.openNotifSettings(); });
+  document.getElementById('locBtn').addEventListener('click', () => {
+    if (B) { st.mode = 'clock'; st.expanded = true; st.weatherLoading = true; B.requestLocationWeather(); renderAll(); }
+  });
+
+  // Theme & Settings
+  document.getElementById('themeQuickBtn').addEventListener('click', () => {
+    settings.theme = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applySettings(); saveSettings();
+  });
+  const sBtn = document.getElementById('settingsBtn');
+  sBtn.addEventListener('click', () => {
+    const open = settingsSheet.classList.toggle('open');
+    sBtn.classList.toggle('active', open);
+    if (open) st.expanded = false;
+    renderAll();
+  });
+  document.getElementById('closeSettingsBtn').addEventListener('click', () => { settingsSheet.classList.remove('open'); sBtn.classList.remove('active'); });
+  const PRESETS = { compact:{width:210,scale:88,radius:24}, standard:{width:264,scale:100,radius:26}, large:{width:308,scale:108,radius:28}, wide:{width:336,scale:112,radius:18} };
+  document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+    const p = PRESETS[b.dataset.preset]; settings.preset = b.dataset.preset; settings.width = p.width; settings.scale = p.scale; settings.radius = p.radius; applySettings(); saveSettings();
+  }));
+  document.getElementById('widthSlider').addEventListener('input', e => { settings.width = +e.target.value; settings.preset='custom'; applySettings(); saveSettings(); });
+  document.getElementById('scaleSlider').addEventListener('input', e => { settings.scale = +e.target.value; settings.preset='custom'; applySettings(); saveSettings(); });
+  document.getElementById('radiusSlider').addEventListener('input', e => { settings.radius = +e.target.value; applySettings(); saveSettings(); });
+  document.getElementById('topSlider').addEventListener('input', e => { settings.topDp = +e.target.value; applySettings(); saveSettings(); });
+  document.querySelectorAll('[data-theme-opt]').forEach(b => b.addEventListener('click', () => { settings.theme = b.dataset.themeOpt; applySettings(); saveSettings(); }));
+  document.querySelectorAll('[data-pill-opt]').forEach(b => b.addEventListener('click', () => { settings.pillStyle = b.dataset.pillOpt; applySettings(); saveSettings(); }));
+  document.querySelectorAll('[data-toggle]').forEach(s => s.addEventListener('click', () => { settings[s.dataset.toggle] = !settings[s.dataset.toggle]; applySettings(); saveSettings(); }));
+  document.getElementById('resetSettingsBtn').addEventListener('click', () => { settings = { ...DEF }; applySettings(); saveSettings(); toast('Reset Done'); });
+
+  // Live 1s ticker — real data polling!
+  setInterval(() => {
+    if (st.timerRunning) {
+      if (st.timerSec > 0) st.timerSec--;
+      else { st.timerRunning = false; if (B) { B.setTimerEndMs(0, st.timerTotal); B.fireTimerDone(); } toast('Timer Done!'); }
+    }
+    if (st.swRunning) st.swSec++;
+    if (st.recOn) {
+      st.recSec++;
+      if (B) { const a = B.getRecAmplitude(); st.amps.shift(); st.amps.push(a); }
+    }
+    pullRealData();
+    document.getElementById('statusClock').textContent = nowStr().hm;
+    document.getElementById('statusBat').textContent = `${st.bat.pct}%${st.bat.charging?'⚡':''}`;
+    renderCompact();
+    if (st.expanded && ['clock','music','timer','call','delivery','map','battery','notifs','recorder'].includes(st.mode)) {
+      if (document.activeElement && document.activeElement.id === 'cityInput') return;
+      renderExpanded();
+    }
+    renderSat();
+  }, 1000);
+
+  applySettings();
+  window.syncNativeStatus();
+  if (B && st.locOk) B.requestLocationWeather();
+})();
+</script>
+</body>
+</html>

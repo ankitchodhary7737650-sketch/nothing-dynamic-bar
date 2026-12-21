@@ -1,0 +1,658 @@
+package com.nothinglite.dynamicbar;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
+import android.location.Location;
+import android.location.LocationManager;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.media.MediaRecorder;
+import android.media.session.MediaController;
+import android.media.session.PlaybackState;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.provider.Settings;
+import android.view.KeyEvent;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+
+    private WebView webView;
+    private boolean torchOn = false;
+    private MediaRecorder recorder;
+    private MediaPlayer player;
+    private boolean isRecording = false;
+    private long recStartMs = 0L;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        webView = new WebView(this);
+        WebSettings ws = webView.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setAllowFileAccess(true);
+        ws.setUseWideViewPort(true);
+        ws.setLoadWithOverviewMode(true);
+        ws.setTextZoom(100);
+
+        webView.setBackgroundColor(0xFF050505);
+        webView.setWebViewClient(new WebViewClient());
+        webView.addJavascriptInterface(new NativeBridge(), "AndroidBridge");
+        webView.loadUrl("file:///android_asset/index.html");
+        setContentView(webView);
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 101);
+            }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.evaluateJavascript("window.syncNativeStatus && window.syncNativeStatus();", null);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopRecInternal();
+        if (player != null) { try { player.release(); } catch (Throwable ignored) {} player = null; }
+        super.onDestroy();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) webView.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(requestCode, perms, results);
+        if (requestCode == 201 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            fetchWeatherByLocationAsync();
+        }
+        if (webView != null) {
+            webView.evaluateJavascript("window.syncNativeStatus && window.syncNativeStatus();", null);
+        }
+    }
+
+    private File getRecDir() {
+        File dir = new File(getExternalFilesDir(null), "Recordings");
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
+    }
+
+    private void stopRecInternal() {
+        if (recorder != null) {
+            try { recorder.stop(); } catch (Throwable ignored) {}
+            try { recorder.release(); } catch (Throwable ignored) {}
+            recorder = null;
+        }
+        isRecording = false;
+    }
+
+    private void evalJs(String js) {
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(js, null);
+        });
+    }
+
+    private void fetchWeatherByLocationAsync() {
+        new Thread(() -> {
+            try {
+                LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+                Location best = null;
+                if (lm != null && (checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") == PackageManager.PERMISSION_GRANTED
+                        || checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == PackageManager.PERMISSION_GRANTED)) {
+                    for (String prov : lm.getProviders(true)) {
+                        Location l = lm.getLastKnownLocation(prov);
+                        if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+                    }
+                }
+                if (best != null) {
+                    String city = Prefs.get(this).getString(Prefs.KEY_CITY, "Current Location");
+                    JSONObject w = RealDataFetcher.fetchWeather(best.getLatitude(), best.getLongitude(), city);
+                    Prefs.get(this).edit()
+                            .putString(Prefs.KEY_LAT, String.valueOf(best.getLatitude()))
+                            .putString(Prefs.KEY_LON, String.valueOf(best.getLongitude()))
+                            .putString(Prefs.KEY_WEATHER_JSON, w.toString())
+                            .apply();
+                    DynamicWidgetProvider.refreshAll(this);
+                    evalJs("window.onWeatherData && window.onWeatherData(" + w.toString() + ");");
+                } else {
+                    String latS = Prefs.get(this).getString(Prefs.KEY_LAT, "");
+                    String lonS = Prefs.get(this).getString(Prefs.KEY_LON, "");
+                    if (!latS.isEmpty() && !lonS.isEmpty()) {
+                        JSONObject w = RealDataFetcher.fetchWeather(
+                                Double.parseDouble(latS), Double.parseDouble(lonS),
+                                Prefs.get(this).getString(Prefs.KEY_CITY, "Saved City"));
+                        Prefs.get(this).edit().putString(Prefs.KEY_WEATHER_JSON, w.toString()).apply();
+                        evalJs("window.onWeatherData && window.onWeatherData(" + w.toString() + ");");
+                    } else {
+                        evalJs("window.onWeatherData && window.onWeatherData({\"ok\":false,\"error\":\"Location abhi available nahi hai. Shehar ka naam search karo.\"});");
+                    }
+                }
+            } catch (Throwable e) {
+                String msg = String.valueOf(e.getMessage()).replace("\"", "'");
+                evalJs("window.onWeatherData && window.onWeatherData({\"ok\":false,\"error\":\"" + msg + "\"});");
+            }
+        }).start();
+    }
+
+    private boolean isNotifAccessEnabled() {
+        String flat = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        return flat != null && flat.contains(getPackageName());
+    }
+
+    public class NativeBridge {
+
+        @JavascriptInterface
+        public String getBatteryJson() { return DynamicWidgetProvider.getBatteryDetails(MainActivity.this).toString(); }
+
+        @JavascriptInterface
+        public boolean canDrawOverlay() { return Settings.canDrawOverlays(MainActivity.this); }
+
+        @JavascriptInterface
+        public boolean isOverlayRunning() { return DynamicOverlayService.isRunning; }
+
+        @JavascriptInterface
+        public boolean hasNotifAccess() { return isNotifAccessEnabled(); }
+
+        @JavascriptInterface
+        public boolean hasLocationPerm() {
+            return checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") == PackageManager.PERMISSION_GRANTED
+                    || checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public boolean hasMicPerm() {
+            return checkSelfPermission("android.permission.RECORD_AUDIO") == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void requestOverlayPermission() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                } catch (Throwable e) {
+                    Toast.makeText(MainActivity.this, "Settings → Display over other apps allow karo", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openNotifSettings() {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+                catch (Throwable e) { Toast.makeText(MainActivity.this, "Settings → Notification Access kholo", Toast.LENGTH_LONG).show(); }
+            });
+        }
+
+        @JavascriptInterface
+        public void startOverlay() {
+            runOnUiThread(() -> {
+                if (!Settings.canDrawOverlays(MainActivity.this)) {
+                    requestOverlayPermission();
+                    Toast.makeText(MainActivity.this, "Pehle 'Display over other apps' allow karo", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Intent svc = new Intent(MainActivity.this, DynamicOverlayService.class);
+                try {
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
+                    else startService(svc);
+                    Toast.makeText(MainActivity.this, "Floating Dynamic Bar ON", Toast.LENGTH_SHORT).show();
+                } catch (Throwable e) {
+                    Toast.makeText(MainActivity.this, "Error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopOverlay() {
+            runOnUiThread(() -> {
+                Intent svc = new Intent(MainActivity.this, DynamicOverlayService.class);
+                svc.setAction(DynamicOverlayService.ACTION_STOP);
+                startService(svc);
+            });
+        }
+
+        @JavascriptInterface
+        public void updateOverlayStyle(int widthDp, int heightDp, int radiusDp, int topDp, boolean darkPill, boolean glyph) {
+            Prefs.get(MainActivity.this).edit()
+                    .putInt(Prefs.KEY_WIDTH, Math.max(150, Math.min(340, widthDp)))
+                    .putInt(Prefs.KEY_HEIGHT, Math.max(28, Math.min(64, heightDp)))
+                    .putInt(Prefs.KEY_RADIUS, Math.max(8, Math.min(40, radiusDp)))
+                    .putInt(Prefs.KEY_TOP_OFFSET, Math.max(0, Math.min(64, topDp)))
+                    .putBoolean(Prefs.KEY_DARK_PILL, darkPill)
+                    .putBoolean(Prefs.KEY_GLYPH, glyph)
+                    .apply();
+            if (DynamicOverlayService.isRunning) {
+                Intent u = new Intent(MainActivity.this, DynamicOverlayService.class);
+                u.setAction(DynamicOverlayService.ACTION_UPDATE_STYLE);
+                try { startService(u); } catch (Throwable ignored) {}
+            }
+            DynamicWidgetProvider.refreshAll(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void pinWidget() {
+            runOnUiThread(() -> {
+                try {
+                    AppWidgetManager mgr = AppWidgetManager.getInstance(MainActivity.this);
+                    ComponentName provider = new ComponentName(MainActivity.this, DynamicWidgetProvider.class);
+                    if (Build.VERSION.SDK_INT >= 26 && mgr.isRequestPinAppWidgetSupported()) {
+                        mgr.requestPinAppWidget(provider, null, null);
+                    } else {
+                        Toast.makeText(MainActivity.this, "Home screen long-press → Widgets → Nothing Dynamic", Toast.LENGTH_LONG).show();
+                    }
+                } catch (Throwable e) {
+                    Toast.makeText(MainActivity.this, "Home screen se Widget add karo", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        // REAL Media
+        @JavascriptInterface
+        public String getActiveMediaJson() { return DynamicNotifService.getActiveMediaJson(MainActivity.this).toString(); }
+
+        @JavascriptInterface
+        public void mediaAction(String act) {
+            MediaController mc = DynamicNotifService.getActiveMediaController(MainActivity.this);
+            if (mc != null) {
+                try {
+                    MediaController.TransportControls tc = mc.getTransportControls();
+                    PlaybackState ps = mc.getPlaybackState();
+                    boolean playing = ps != null && ps.getState() == PlaybackState.STATE_PLAYING;
+                    if ("playpause".equals(act)) { if (playing) tc.pause(); else tc.play(); }
+                    else if ("next".equals(act)) tc.skipToNext();
+                    else if ("prev".equals(act)) tc.skipToPrevious();
+                    return;
+                } catch (Throwable ignored) {}
+            }
+            int code = "next".equals(act) ? KeyEvent.KEYCODE_MEDIA_NEXT
+                    : "prev".equals(act) ? KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                    : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+            try {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am != null) {
+                    long t = SystemClock.uptimeMillis();
+                    am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
+                    am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0));
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void openAppByPackage(String pkg) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+                    if (i != null) startActivity(i);
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        // REAL Notifications / Delivery / Maps / Calls / Sports Notif
+        @JavascriptInterface
+        public String getNotificationsJson() { return Prefs.get(MainActivity.this).getString(Prefs.KEY_NOTIF_LIST, "[]"); }
+
+        @JavascriptInterface
+        public String getActiveCallJson() { return Prefs.get(MainActivity.this).getString(Prefs.KEY_LAST_CALL, ""); }
+
+        @JavascriptInterface
+        public String getActiveDeliveryJson() { return Prefs.get(MainActivity.this).getString(Prefs.KEY_LAST_DELIVERY, ""); }
+
+        @JavascriptInterface
+        public String getActiveNavJson() { return Prefs.get(MainActivity.this).getString(Prefs.KEY_LAST_NAV, ""); }
+
+        @JavascriptInterface
+        public String getSportNotifJson() { return Prefs.get(MainActivity.this).getString(Prefs.KEY_LAST_SPORT_NOTIF, ""); }
+
+        @JavascriptInterface
+        public void clearNotifs() {
+            Prefs.get(MainActivity.this).edit().putString(Prefs.KEY_NOTIF_LIST, "[]").apply();
+        }
+
+        @JavascriptInterface
+        public boolean openNotif(String key) { return DynamicNotifService.openPendingIntent(key); }
+
+        @JavascriptInterface
+        public boolean answerCall(String key) { return DynamicNotifService.triggerAction(DynamicNotifService.actionAnswer, key); }
+
+        @JavascriptInterface
+        public boolean declineCall(String key) { return DynamicNotifService.triggerAction(DynamicNotifService.actionDecline, key); }
+
+        // REAL Timer sync to overlay + real alarm notification
+        @JavascriptInterface
+        public void setTimerEndMs(long endMs, int totalSec) {
+            Prefs.get(MainActivity.this).edit()
+                    .putLong(Prefs.KEY_TIMER_END_MS, endMs)
+                    .putInt(Prefs.KEY_TIMER_TOTAL_SEC, totalSec)
+                    .apply();
+        }
+
+        @JavascriptInterface
+        public void fireTimerDone() {
+            runOnUiThread(() -> {
+                vibrate(400);
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        nm.createNotificationChannel(new NotificationChannel("timer_ch", "Timer Alerts", NotificationManager.IMPORTANCE_HIGH));
+                    }
+                    Notification n = new Notification.Builder(MainActivity.this, "timer_ch")
+                            .setContentTitle("Timer Finished!")
+                            .setContentText("Nothing Dynamic Bar countdown complete")
+                            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                            .setAutoCancel(true)
+                            .build();
+                    nm.notify(405, n);
+                }
+            });
+        }
+
+        // REAL Weather
+        @JavascriptInterface
+        public String getCachedWeatherJson() { return Prefs.get(MainActivity.this).getString(Prefs.KEY_WEATHER_JSON, ""); }
+
+        @JavascriptInterface
+        public void requestLocationWeather() {
+            runOnUiThread(() -> {
+                if (!hasLocationPerm()) {
+                    requestPermissions(new String[]{"android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"}, 201);
+                } else {
+                    fetchWeatherByLocationAsync();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void searchCityWeather(String city) {
+            if (city == null || city.trim().isEmpty()) return;
+            new Thread(() -> {
+                try {
+                    JSONObject c = RealDataFetcher.searchCity(city);
+                    if (c == null) {
+                        evalJs("window.onWeatherData && window.onWeatherData({\"ok\":false,\"error\":\"City nahi mila.\"});");
+                        return;
+                    }
+                    String label = c.optString("name") + (c.optString("country").isEmpty() ? "" : ", " + c.optString("country"));
+                    JSONObject w = RealDataFetcher.fetchWeather(c.getDouble("lat"), c.getDouble("lon"), label);
+                    Prefs.get(MainActivity.this).edit()
+                            .putString(Prefs.KEY_CITY, label)
+                            .putString(Prefs.KEY_LAT, String.valueOf(c.getDouble("lat")))
+                            .putString(Prefs.KEY_LON, String.valueOf(c.getDouble("lon")))
+                            .putString(Prefs.KEY_WEATHER_JSON, w.toString())
+                            .apply();
+                    DynamicWidgetProvider.refreshAll(MainActivity.this);
+                    evalJs("window.onWeatherData && window.onWeatherData(" + w.toString() + ");");
+                } catch (Throwable e) {
+                    String msg = String.valueOf(e.getMessage()).replace("\"", "'");
+                    evalJs("window.onWeatherData && window.onWeatherData({\"ok\":false,\"error\":\"" + msg + "\"});");
+                }
+            }).start();
+        }
+
+        // REAL Sports
+        @JavascriptInterface
+        public void fetchSports(String leagueKey) {
+            new Thread(() -> {
+                try {
+                    JSONObject out = RealDataFetcher.fetchSports(leagueKey);
+                    evalJs("window.onSportsData && window.onSportsData(" + out.toString() + ");");
+                } catch (Throwable e) {
+                    String msg = String.valueOf(e.getMessage()).replace("\"", "'");
+                    evalJs("window.onSportsData && window.onSportsData({\"ok\":false,\"error\":\"" + msg + "\"});");
+                }
+            }).start();
+        }
+
+        // REAL Quick Toggles & Volume
+        @JavascriptInterface
+        public boolean toggleTorch() {
+            try {
+                CameraManager cm = (CameraManager) getSystemService(CAMERA_SERVICE);
+                if (cm == null) return false;
+                for (String id : cm.getCameraIdList()) {
+                    Boolean has = cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                    if (Boolean.TRUE.equals(has)) {
+                        torchOn = !torchOn;
+                        cm.setTorchMode(id, torchOn);
+                        return torchOn;
+                    }
+                }
+            } catch (Throwable ignored) {}
+            return false;
+        }
+
+        @JavascriptInterface
+        public int getVolumePct() {
+            try {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am == null) return 0;
+                int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                return max > 0 ? Math.round((cur * 100f) / max) : 0;
+            } catch (Throwable ignored) { return 0; }
+        }
+
+        @JavascriptInterface
+        public void setVolumePct(int pct) {
+            try {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am == null) return;
+                int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                int val = Math.round((Math.max(0, Math.min(100, pct)) / 100f) * max);
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, val, 0);
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public String getRingerMode() {
+            try {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am == null) return "Ring";
+                int m = am.getRingerMode();
+                if (m == AudioManager.RINGER_MODE_SILENT) return "Silent";
+                if (m == AudioManager.RINGER_MODE_VIBRATE) return "Vibrate";
+                return "Ring";
+            } catch (Throwable ignored) { return "Ring"; }
+        }
+
+        @JavascriptInterface
+        public String cycleRingerMode() {
+            try {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am == null) return "Ring";
+                int cur = am.getRingerMode();
+                int next = (cur == AudioManager.RINGER_MODE_NORMAL) ? AudioManager.RINGER_MODE_VIBRATE
+                        : (cur == AudioManager.RINGER_MODE_VIBRATE) ? AudioManager.RINGER_MODE_SILENT
+                        : AudioManager.RINGER_MODE_NORMAL;
+                if (next == AudioManager.RINGER_MODE_SILENT) {
+                    NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    if (nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                        runOnUiThread(() -> {
+                            startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
+                            Toast.makeText(MainActivity.this, "Silent toggle ke liye DND access allow karo", Toast.LENGTH_LONG).show();
+                        });
+                        return getRingerMode();
+                    }
+                }
+                am.setRingerMode(next);
+            } catch (Throwable ignored) {}
+            return getRingerMode();
+        }
+
+        @JavascriptInterface
+        public void openSystemPanel(String which) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i;
+                    if ("wifi".equals(which) && Build.VERSION.SDK_INT >= 29) {
+                        i = new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY);
+                    } else if ("bt".equals(which)) {
+                        i = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+                    } else if ("hotspot".equals(which)) {
+                        i = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
+                    } else if ("dnd".equals(which)) {
+                        i = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+                    } else if ("display".equals(which)) {
+                        i = new Intent(Settings.ACTION_DISPLAY_SETTINGS);
+                    } else {
+                        i = new Intent(Settings.ACTION_SETTINGS);
+                    }
+                    startActivity(i);
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        // REAL Connected Audio / Bluetooth Output Devices
+        @JavascriptInterface
+        public String getAudioOutputsJson() {
+            JSONArray arr = new JSONArray();
+            try {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am != null) {
+                    AudioDeviceInfo[] devs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+                    for (AudioDeviceInfo d : devs) {
+                        int t = d.getType();
+                        if (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                                || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                                || t == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                                || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                                || t == AudioDeviceInfo.TYPE_USB_HEADSET
+                                || t == AudioDeviceInfo.TYPE_BLE_HEADSET) {
+                            JSONObject o = new JSONObject();
+                            o.put("name", d.getProductName() != null ? d.getProductName().toString() : "Audio Device");
+                            o.put("type", (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == AudioDeviceInfo.TYPE_BLE_HEADSET) ? "Bluetooth" : "Wired");
+                            arr.put(o);
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+            return arr.toString();
+        }
+
+        // REAL Voice Recorder
+        @JavascriptInterface
+        public boolean startRecording() {
+            if (!hasMicPerm()) {
+                runOnUiThread(() -> requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, 202));
+                return false;
+            }
+            try {
+                stopRecInternal();
+                String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+                File out = new File(getRecDir(), "Voice_" + stamp + ".m4a");
+                recorder = Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(MainActivity.this) : new MediaRecorder();
+                recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+                recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+                recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+                recorder.setAudioSamplingRate(44100);
+                recorder.setAudioEncodingBitRate(128000);
+                recorder.setOutputFile(out.getAbsolutePath());
+                recorder.prepare();
+                recorder.start();
+                isRecording = true;
+                recStartMs = System.currentTimeMillis();
+                return true;
+            } catch (Throwable e) {
+                stopRecInternal();
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void stopRecording() { stopRecInternal(); }
+
+        @JavascriptInterface
+        public int getRecAmplitude() {
+            if (!isRecording || recorder == null) return 0;
+            try { return Math.min(100, Math.round(recorder.getMaxAmplitude() / 327.67f)); }
+            catch (Throwable ignored) { return 0; }
+        }
+
+        @JavascriptInterface
+        public String getRecordingsJson() {
+            JSONArray arr = new JSONArray();
+            try {
+                File[] files = getRecDir().listFiles();
+                if (files != null) {
+                    java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+                    for (File f : files) {
+                        JSONObject o = new JSONObject();
+                        o.put("name", f.getName());
+                        o.put("kb", Math.max(1, f.length() / 1024));
+                        arr.put(o);
+                    }
+                }
+            } catch (Throwable ignored) {}
+            return arr.toString();
+        }
+
+        @JavascriptInterface
+        public void playRecording(String name) {
+            try {
+                File f = new File(getRecDir(), name);
+                if (!f.exists()) return;
+                if (player != null) { try { player.release(); } catch (Throwable ignored) {} }
+                player = new MediaPlayer();
+                player.setDataSource(f.getAbsolutePath());
+                player.prepare();
+                player.start();
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void deleteRecording(String name) {
+            try {
+                File f = new File(getRecDir(), name);
+                if (f.exists()) f.delete();
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void vibrate(int ms) {
+            try {
+                Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+                if (v == null) return;
+                if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+                else v.vibrate(ms);
+            } catch (Throwable ignored) {}
+        }
+    }
+}

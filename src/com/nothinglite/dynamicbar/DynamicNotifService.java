@@ -1,0 +1,286 @@
+package com.nothinglite.dynamicbar;
+
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.media.MediaMetadata;
+import android.os.Bundle;
+import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class DynamicNotifService extends NotificationListenerService {
+
+    public static final String ACTION_NEW_EVENT = "com.nothinglite.dynamicbar.ACTION_REAL_EVENT";
+
+    public static final Map<String, PendingIntent> pendingIntents = new ConcurrentHashMap<>();
+    public static final Map<String, PendingIntent> actionAnswer = new ConcurrentHashMap<>();
+    public static final Map<String, PendingIntent> actionDecline = new ConcurrentHashMap<>();
+
+    private static final String[] DELIVERY_PKGS = {
+        "zomato", "swiggy", "blinkit", "zepto", "bigbasket", "instamart",
+        "amazon", "flipkart", "myntra", "meesho", "dominos", "uber", "ola",
+        "rapido", "porter", "dunzo", "eatclub", "magicpin", "nykaa", "ajio",
+        "fedex", "bluedart", "delhivery", "ekart"
+    };
+    private static final String[] NAV_PKGS = {
+        "com.google.android.apps.maps", "com.waze", "com.mmi.maps", "com.mapmyindia"
+    };
+    private static final String[] SPORT_PKGS = {
+        "cricbuzz", "espncricinfo", "hotstar", "jiocinema", "sofascore",
+        "fotmob", "flashscore", "espn", "fancode", "sonyliv"
+    };
+
+    private String getAppLabel(String pkg) {
+        try {
+            PackageManager pm = getPackageManager();
+            CharSequence cs = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0));
+            if (cs != null && cs.length() > 0) return cs.toString();
+        } catch (Throwable ignored) {}
+        int dot = pkg.lastIndexOf('.');
+        return (dot >= 0 && dot + 1 < pkg.length()) ? pkg.substring(dot + 1).toUpperCase(Locale.US) : pkg;
+    }
+
+    private boolean matchesAny(String text, String[] words) {
+        if (text == null) return false;
+        String low = text.toLowerCase(Locale.US);
+        for (String w : words) if (low.contains(w)) return true;
+        return false;
+    }
+
+    @Override
+    public void onListenerConnected() {
+        super.onListenerConnected();
+        try {
+            StatusBarNotification[] active = getActiveNotifications();
+            if (active != null) {
+                for (StatusBarNotification sbn : active) onNotificationPosted(sbn);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onNotificationPosted(StatusBarNotification sbn) {
+        if (sbn == null) return;
+        String pkg = sbn.getPackageName();
+        if (pkg == null || pkg.equals(getPackageName())) return;
+        Notification n = sbn.getNotification();
+        if (n == null || n.extras == null) return;
+
+        Bundle ex = n.extras;
+        CharSequence tCs = ex.getCharSequence(Notification.EXTRA_TITLE);
+        CharSequence xCs = ex.getCharSequence(Notification.EXTRA_TEXT);
+        CharSequence bigCs = ex.getCharSequence(Notification.EXTRA_BIG_TEXT);
+        String title = tCs != null ? tCs.toString().trim() : "";
+        String text = xCs != null ? xCs.toString().trim() : "";
+        if (text.isEmpty() && bigCs != null) text = bigCs.toString().trim();
+        if (title.isEmpty() && text.isEmpty()) return;
+
+        String key = sbn.getKey();
+        String appName = getAppLabel(pkg);
+        int prog = ex.getInt(Notification.EXTRA_PROGRESS, -1);
+        int progMax = ex.getInt(Notification.EXTRA_PROGRESS_MAX, -1);
+
+        if (n.contentIntent != null) pendingIntents.put(key, n.contentIntent);
+
+        // Extract Answer/Decline actions if it's a call
+        if (n.actions != null) {
+            for (Notification.Action a : n.actions) {
+                if (a == null || a.title == null || a.actionIntent == null) continue;
+                String lbl = a.title.toString().toLowerCase(Locale.US);
+                if (lbl.contains("answer") || lbl.contains("accept") || lbl.contains("pick")) {
+                    actionAnswer.put(key, a.actionIntent);
+                } else if (lbl.contains("decline") || lbl.contains("reject") || lbl.contains("hang") || lbl.contains("end")) {
+                    actionDecline.put(key, a.actionIntent);
+                }
+            }
+        }
+
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("key", key);
+            obj.put("pkg", pkg);
+            obj.put("app", appName);
+            obj.put("title", title);
+            obj.put("text", text);
+            obj.put("time", System.currentTimeMillis());
+            if (prog >= 0 && progMax > 0) {
+                obj.put("progress", Math.min(100, Math.round((prog * 100f) / progMax)));
+            } else {
+                obj.put("progress", -1);
+            }
+
+            SharedPreferences prefs = Prefs.get(this);
+            String combined = (pkg + " " + title + " " + text).toLowerCase(Locale.US);
+
+            boolean isCall = Notification.CATEGORY_CALL.equals(n.category)
+                    || (n.fullScreenIntent != null && (combined.contains("call") || combined.contains("dialer")));
+            boolean isNav = Notification.CATEGORY_NAVIGATION.equals(n.category)
+                    || (matchesAny(pkg, NAV_PKGS) && (n.flags & Notification.FLAG_ONGOING_EVENT) != 0);
+            boolean isDelivery = matchesAny(pkg, DELIVERY_PKGS)
+                    || combined.contains("out for delivery")
+                    || combined.contains("arriving in")
+                    || combined.contains("rider is")
+                    || combined.contains("your order")
+                    || combined.contains("delivery partner");
+            boolean isSport = matchesAny(pkg, SPORT_PKGS);
+
+            SharedPreferences.Editor ed = prefs.edit();
+            String kind = "notif";
+
+            if (isCall) {
+                kind = "call";
+                ed.putString(Prefs.KEY_LAST_CALL, obj.toString());
+                ed.putString(Prefs.KEY_LAST_SHORT_STATUS, "CALL");
+                ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
+            } else if (isNav) {
+                kind = "nav";
+                ed.putString(Prefs.KEY_LAST_NAV, obj.toString());
+                ed.putString(Prefs.KEY_LAST_SHORT_STATUS, "MAPS");
+                ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
+            } else if (isDelivery) {
+                kind = "delivery";
+                ed.putString(Prefs.KEY_LAST_DELIVERY, obj.toString());
+                ed.putString(Prefs.KEY_LAST_SHORT_STATUS, appName);
+                ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
+            } else if (isSport) {
+                kind = "sport";
+                ed.putString(Prefs.KEY_LAST_SPORT_NOTIF, obj.toString());
+            }
+
+            // Skip noisy media/foreground ongoing services from general inbox
+            boolean ongoing = (n.flags & Notification.FLAG_ONGOING_EVENT) != 0
+                    || (n.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0;
+            if (!ongoing || isCall || isDelivery || isNav) {
+                JSONArray list = new JSONArray(prefs.getString(Prefs.KEY_NOTIF_LIST, "[]"));
+                JSONArray updated = new JSONArray();
+                updated.put(obj);
+                for (int i = 0; i < list.length() && updated.length() < 20; i++) {
+                    JSONObject prev = list.optJSONObject(i);
+                    if (prev != null && !key.equals(prev.optString("key"))) updated.put(prev);
+                }
+                ed.putString(Prefs.KEY_NOTIF_LIST, updated.toString());
+                if ("notif".equals(kind)) {
+                    ed.putString(Prefs.KEY_LAST_SHORT_STATUS, appName);
+                    ed.putLong(Prefs.KEY_LAST_SHORT_TIME, System.currentTimeMillis());
+                }
+            }
+            ed.apply();
+
+            Intent b = new Intent(ACTION_NEW_EVENT);
+            b.setPackage(getPackageName());
+            b.putExtra("kind", kind);
+            b.putExtra("app", appName);
+            b.putExtra("title", title);
+            b.putExtra("text", text);
+            b.putExtra("key", key);
+            sendBroadcast(b);
+
+            DynamicWidgetProvider.refreshAll(this);
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onNotificationRemoved(StatusBarNotification sbn) {
+        if (sbn == null) return;
+        String key = sbn.getKey();
+        pendingIntents.remove(key);
+        actionAnswer.remove(key);
+        actionDecline.remove(key);
+
+        SharedPreferences p = Prefs.get(this);
+        SharedPreferences.Editor ed = p.edit();
+        clearIfKeyMatches(p, ed, Prefs.KEY_LAST_CALL, key);
+        clearIfKeyMatches(p, ed, Prefs.KEY_LAST_DELIVERY, key);
+        clearIfKeyMatches(p, ed, Prefs.KEY_LAST_NAV, key);
+        ed.apply();
+
+        Intent b = new Intent(ACTION_NEW_EVENT);
+        b.setPackage(getPackageName());
+        b.putExtra("kind", "removed");
+        sendBroadcast(b);
+        DynamicWidgetProvider.refreshAll(this);
+    }
+
+    private void clearIfKeyMatches(SharedPreferences p, SharedPreferences.Editor ed, String prefKey, String notifKey) {
+        String raw = p.getString(prefKey, "");
+        if (raw == null || raw.isEmpty()) return;
+        try {
+            if (notifKey.equals(new JSONObject(raw).optString("key"))) ed.remove(prefKey);
+        } catch (Throwable ignored) {}
+    }
+
+    public static MediaController getActiveMediaController(Context ctx) {
+        try {
+            MediaSessionManager msm = (MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
+            if (msm == null) return null;
+            ComponentName cn = new ComponentName(ctx, DynamicNotifService.class);
+            List<MediaController> list = msm.getActiveSessions(cn);
+            if (list == null || list.isEmpty()) return null;
+            for (MediaController mc : list) {
+                PlaybackState ps = mc.getPlaybackState();
+                if (ps != null && ps.getState() == PlaybackState.STATE_PLAYING) return mc;
+            }
+            return list.get(0);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public static JSONObject getActiveMediaJson(Context ctx) {
+        JSONObject out = new JSONObject();
+        try {
+            MediaController mc = getActiveMediaController(ctx);
+            if (mc == null) {
+                out.put("active", false);
+                return out;
+            }
+            MediaMetadata mm = mc.getMetadata();
+            PlaybackState ps = mc.getPlaybackState();
+            String title = mm != null ? mm.getString(MediaMetadata.METADATA_KEY_TITLE) : null;
+            String artist = mm != null ? mm.getString(MediaMetadata.METADATA_KEY_ARTIST) : null;
+            long dur = mm != null ? mm.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0L;
+            long pos = ps != null ? ps.getPosition() : 0L;
+            boolean playing = ps != null && ps.getState() == PlaybackState.STATE_PLAYING;
+
+            if (title == null || title.trim().isEmpty()) {
+                out.put("active", false);
+                return out;
+            }
+            out.put("active", true);
+            out.put("pkg", mc.getPackageName());
+            out.put("title", title);
+            out.put("artist", artist == null ? "" : artist);
+            out.put("durationSec", Math.max(0, dur / 1000L));
+            out.put("positionSec", Math.max(0, pos / 1000L));
+            out.put("playing", playing);
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    public static boolean openPendingIntent(String key) {
+        PendingIntent pi = pendingIntents.get(key);
+        if (pi == null) return false;
+        try { pi.send(); return true; } catch (Throwable ignored) { return false; }
+    }
+
+    public static boolean triggerAction(Map<String, PendingIntent> map, String key) {
+        PendingIntent pi = map.get(key);
+        if (pi == null) return false;
+        try { pi.send(); return true; } catch (Throwable ignored) { return false; }
+    }
+}

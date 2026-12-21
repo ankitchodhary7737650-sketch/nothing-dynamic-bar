@@ -1,0 +1,44 @@
+package com.nothinglite.dynamicbar;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+public final class Prefs {
+    public static final String NAME = "nothing_dynamic_prefs_v2";
+
+    public static final String KEY_WIDTH = "bar_width_dp";
+    public static final String KEY_HEIGHT = "bar_height_dp";
+    public static final String KEY_RADIUS = "bar_radius_dp";
+    public static final String KEY_TOP_OFFSET = "bar_top_dp";
+    public static final String KEY_DARK_PILL = "bar_dark_pill";
+    public static final String KEY_GLYPH = "bar_glyph";
+
+    public static final String KEY_NOTIF_LIST = "real_notif_list_json";
+    public static final String KEY_LAST_CALL = "real_active_call_json";
+    public static final String KEY_LAST_DELIVERY = "real_active_delivery_json";
+    public static final String KEY_LAST_NAV = "real_active_nav_json";
+    public static final String KEY_LAST_SPORT_NOTIF = "real_sport_notif_json";
+    public static final String KEY_LAST_SHORT_STATUS = "last_short_status";
+    public static final String KEY_LAST_SHORT_TIME = "last_short_time";
+
+    public static final String KEY_CITY = "weather_city";
+    public static final String KEY_LAT = "weather_lat";
+    public static final String KEY_LON = "weather_lon";
+    public static final String KEY_WEATHER_JSON = "weather_last_json";
+
+    public static final String KEY_TIMER_END_MS = "timer_end_ms";
+    public static final String KEY_TIMER_TOTAL_SEC = "timer_total_sec";
+
+    private Prefs() {}
+
+    public static SharedPreferences get(Context ctx) {
+        return ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE);
+    }
+
+    public static int getWidthDp(Context ctx) { return get(ctx).getInt(KEY_WIDTH, 224); }
+    public static int getHeightDp(Context ctx) { return get(ctx).getInt(KEY_HEIGHT, 36); }
+    public static int getRadiusDp(Context ctx) { return get(ctx).getInt(KEY_RADIUS, 24); }
+    public static int getTopOffsetDp(Context ctx) { return get(ctx).getInt(KEY_TOP_OFFSET, 8); }
+    public static boolean isDarkPill(Context ctx) { return get(ctx).getBoolean(KEY_DARK_PILL, true); }
+    public static boolean isGlyphEnabled(Context ctx) { return get(ctx).getBoolean(KEY_GLYPH, true); }
+}
