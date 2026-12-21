@@ -145,8 +145,9 @@ public class LockBarActivity extends Activity {
         row.addView(textCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         pill.addView(row);
 
+        final String finalPkg = pkg;
         pill.setOnClickListener(v -> {
-            if (!openKey.isEmpty()) DynamicNotifService.openPendingIntent(openKey);
+            DynamicNotifService.openNotificationOrApp(this, openKey, finalPkg);
             finish();
         });
 

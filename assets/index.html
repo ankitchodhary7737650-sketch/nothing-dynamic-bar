@@ -352,7 +352,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.1</span></div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.2</span></div>
         <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
@@ -464,7 +464,7 @@
     <div class="sgroup">
       <div class="trow"><span>Liquid Glass Glow</span><div class="switch on" data-toggle="glow"></div></div>
       <div class="trow"><span>Hide Behind Camera (Idle)</span><div class="switch on" data-toggle="hideIdle"></div></div>
-      <div class="trow"><span>Show in Landscape</span><div class="switch on" data-toggle="landscape"></div></div>
+      <div class="trow"><span>Show in Landscape (OFF = Portrait Only)</span><div class="switch" data-toggle="landscape"></div></div>
       <div class="trow"><span>Swipe Left/Right to Dismiss</span><div class="switch on" data-toggle="swipeDismiss"></div></div>
       <div class="trow"><span>Hide Sensitive Content</span><div class="switch" data-toggle="hideSensitive"></div></div>
       <div class="trow"><span>Music -10s / +10s Buttons</span><div class="switch on" data-toggle="musicFf"></div></div>
@@ -592,13 +592,13 @@
     width:118, height:34, popWidth:96, radius:26, topDp:4, xDp:0, hideSec:3,
     theme:'dark', pillStyle:'obsidian', bgHex:'#06080D', borderStyle:'liquid', notifStyle:'expanded',
     titleSp:15, subSp:11,
-    glow:true, hideIdle:true, lockBar:true, landscape:true, swipeDismiss:true, hideSensitive:false,
+    glow:true, hideIdle:true, lockBar:true, landscape:false, swipeDismiss:true, hideSensitive:false,
     musicFf:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
   };
-  let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v40_set')||'{}')) }; } catch { return { ...DEF }; } })();
+  let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v42_set')||'{}')) }; } catch { return { ...DEF }; } })();
   const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], radius:[8,44], hideSec:[2,10], titleSp:[11,22], subSp:[9,16] };
   function saveSettings() {
-    try { localStorage.setItem('ndb_v40_set', JSON.stringify(settings)); } catch {}
+    try { localStorage.setItem('ndb_v42_set', JSON.stringify(settings)); } catch {}
     if (B) {
       const darkPill = settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark';
       if (B.updateOverlayStyleV5) {
@@ -909,7 +909,7 @@
     switch (act) {
       case 'collapse': clearTimeout(autoHideTimer); st.expanded = false; break;
       case 'open-notif-perm': if (B) B.openNotifSettings(); break;
-      case 'open-n': { const n = st.notifs[+val]; if (B && n) B.openNotif(n.key); break; }
+      case 'open-n': { const n = st.notifs[+val]; if (B && n) { if (B.openNotifWithPkg) B.openNotifWithPkg(n.key||'', n.pkg||''); else B.openNotif(n.key||''); } break; }
       case 'clear-n': if (B) B.clearNotifs(); st.notifs = []; break;
       case 'm-pp': if (B) B.mediaAction('playpause'); setTimeout(pullReal, 250); break;
       case 'm-next': if (B) B.mediaAction('next'); setTimeout(pullReal, 300); break;

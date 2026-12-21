@@ -22,7 +22,7 @@ public final class Prefs {
     public static final String KEY_BG_COLOR = "bar_bg_hex";
     public static final String KEY_BORDER_STYLE = "bar_border_style"; // liquid | rainbow | crimson | emerald | off
     public static final String KEY_NOTIF_STYLE = "bar_notif_style";   // expanded | small
-    public static final String KEY_SHOW_LANDSCAPE = "bar_landscape";
+    public static final String KEY_SHOW_LANDSCAPE = "bar_landscape_v42";
     public static final String KEY_SWIPE_DISMISS = "bar_swipe_dismiss";
     public static final String KEY_HIDE_SENSITIVE = "bar_hide_sensitive";
     public static final String KEY_CALL_END_BTN = "bar_call_end_btn";
@@ -71,7 +71,7 @@ public final class Prefs {
     public static String getBgHex(Context ctx) { return get(ctx).getString(KEY_BG_COLOR, "#06080D"); }
     public static String getBorderStyle(Context ctx) { return get(ctx).getString(KEY_BORDER_STYLE, "liquid"); }
     public static String getNotifStyle(Context ctx) { return get(ctx).getString(KEY_NOTIF_STYLE, "expanded"); }
-    public static boolean isShowLandscape(Context ctx) { return get(ctx).getBoolean(KEY_SHOW_LANDSCAPE, true); }
+    public static boolean isShowLandscape(Context ctx) { return get(ctx).getBoolean(KEY_SHOW_LANDSCAPE, false); }
     public static boolean isSwipeDismiss(Context ctx) { return get(ctx).getBoolean(KEY_SWIPE_DISMISS, true); }
     public static boolean isHideSensitive(Context ctx) { return get(ctx).getBoolean(KEY_HIDE_SENSITIVE, false); }
     public static boolean isCallEndBtn(Context ctx) { return get(ctx).getBoolean(KEY_CALL_END_BTN, true); }

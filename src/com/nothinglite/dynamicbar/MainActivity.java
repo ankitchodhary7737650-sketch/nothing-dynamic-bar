@@ -515,6 +515,11 @@ public class MainActivity extends Activity {
         public boolean openNotif(String key) { return DynamicNotifService.openPendingIntent(key); }
 
         @JavascriptInterface
+        public boolean openNotifWithPkg(String key, String pkg) {
+            return DynamicNotifService.openNotificationOrApp(MainActivity.this, key, pkg);
+        }
+
+        @JavascriptInterface
         public boolean answerCall(String key) { return DynamicNotifService.triggerAction(DynamicNotifService.actionAnswer, key); }
 
         @JavascriptInterface

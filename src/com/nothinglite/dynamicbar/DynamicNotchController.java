@@ -128,6 +128,7 @@ public class DynamicNotchController {
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
+            syncOrientationVisibility();
             long now = System.currentTimeMillis();
             if (curMode == Mode.ALIGN && now >= hideAtMs) {
                 hideToBlankCamera();
@@ -140,6 +141,16 @@ public class DynamicNotchController {
             handler.postDelayed(this, 250);
         }
     };
+
+    private boolean lastHiddenForLandscape = false;
+    private void syncOrientationVisibility() {
+        if (touchWrapper == null) return;
+        boolean hideNow = isLandscape() && !Prefs.isShowLandscape(ctx);
+        if (hideNow != lastHiddenForLandscape) {
+            lastHiddenForLandscape = hideNow;
+            touchWrapper.setVisibility(hideNow ? View.GONE : View.VISIBLE);
+        }
+    }
 
     public DynamicNotchController(Context ctx, int windowType) {
         this.ctx = ctx;
@@ -254,6 +265,7 @@ public class DynamicNotchController {
                         + "  Y:" + Prefs.getTopOffsetDp(ctx) + "  X:" + Prefs.getXOffsetDp(ctx));
             }
             refreshColors(showAlignGuide);
+            syncOrientationVisibility();
             updateWindowBounds();
         });
     }
@@ -400,7 +412,7 @@ public class DynamicNotchController {
         actWrapLp.topMargin = dp(8);
         nBtnOpen = makeChip("OPEN");
         nBtnOpen.setOnClickListener(v -> {
-            if (!activeKey.isEmpty()) DynamicNotifService.openPendingIntent(activeKey);
+            DynamicNotifService.openNotificationOrApp(ctx, activeKey, activePkg);
             hideToBlankCamera();
         });
         nBtnClear = makeChip("DISMISS");
@@ -623,7 +635,7 @@ public class DynamicNotchController {
                 switchMode(Mode.CONTROLS, true);
             }
         } else if (curMode == Mode.POPUP_NOTIF) {
-            if (!activeKey.isEmpty()) DynamicNotifService.openPendingIntent(activeKey);
+            DynamicNotifService.openNotificationOrApp(ctx, activeKey, activePkg);
             hideToBlankCamera();
         } else {
             hideToBlankCamera();

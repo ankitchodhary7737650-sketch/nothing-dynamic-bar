@@ -1,8 +1,10 @@
 package com.nothinglite.dynamicbar;
 
+import android.app.ActivityOptions;
 import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.PendingIntent;
+import android.os.Build;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -309,7 +311,34 @@ public class DynamicNotifService extends NotificationListenerService {
     public static boolean openPendingIntent(String key) {
         PendingIntent pi = pendingIntents.get(key);
         if (pi == null) return false;
-        try { pi.send(); return true; } catch (Throwable ignored) { return false; }
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                ActivityOptions ao = ActivityOptions.makeBasic();
+                ao.setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                pi.send(null, 0, null, null, null, null, ao.toBundle());
+            } else {
+                pi.send();
+            }
+            return true;
+        } catch (Throwable ignored) {
+            try { pi.send(); return true; } catch (Throwable ignored2) { return false; }
+        }
+    }
+
+    public static boolean openNotificationOrApp(Context ctx, String key, String pkg) {
+        if (key != null && !key.isEmpty() && openPendingIntent(key)) return true;
+        if (pkg != null && !pkg.isEmpty()) {
+            try {
+                Intent li = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
+                if (li != null) {
+                    li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    ctx.startActivity(li);
+                    return true;
+                }
+            } catch (Throwable ignored) {}
+        }
+        return false;
     }
 
     public static boolean triggerAction(Map<String, PendingIntent> map, String key) {
