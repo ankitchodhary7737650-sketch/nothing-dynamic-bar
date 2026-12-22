@@ -589,6 +589,15 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean isPopupScroll() { return Prefs.isPopupScroll(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setPopupScroll(boolean enabled) {
+            Prefs.get(MainActivity.this).edit().putBoolean(Prefs.KEY_POPUP_SCROLL, enabled).apply();
+            if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);
+        }
+
+        @JavascriptInterface
         public void fetchLyricsAsync(String title, String artist, long durationSec) {
             new Thread(() -> {
                 JSONObject res = RealDataFetcher.fetchLyrics(title, artist, durationSec);

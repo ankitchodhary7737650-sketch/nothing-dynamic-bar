@@ -482,7 +482,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.9</span></div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v5.0</span></div>
         <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
@@ -606,6 +606,7 @@
       <div class="trow"><span>Hide Sensitive Content</span><div class="switch" data-toggle="hideSensitive"></div></div>
       <div class="trow"><span>Music -10s / +10s Buttons</span><div class="switch on" data-toggle="musicFf"></div></div>
       <div class="trow"><span>Music Live Synced Lyrics</span><div class="switch on" data-toggle="showLyrics"></div></div>
+      <div class="trow"><span>Scroll Buttons Inside Small Bar</span><div class="switch on" data-toggle="popupScroll"></div></div>
       <div class="trow"><span>Ring / Vibrate / Silent Popup</span><div class="switch on" data-toggle="sysRinger"></div></div>
       <div class="trow"><span>Bluetooth Connect Popup</span><div class="switch on" data-toggle="btPopup"></div></div>
       <div class="trow"><span>Charging Glow Popup</span><div class="switch" data-toggle="chargeAnim"></div></div>
@@ -717,6 +718,8 @@
       <div class="shead"><span>Pop-up Height / Thickness (मोटाई)</span><span class="sval" id="psHVal">Auto</span></div>
       <div class="ctrl-row"><button class="step-btn" data-ps-step="heightDp" data-d="-6">−</button><input type="range" id="psHSlider" min="0" max="220" value="0"><button class="step-btn" data-ps-step="heightDp" data-d="6">+</button></div>
 
+      <div class="trow" style="margin-top:2px"><span>Scroll Hidden Buttons (Smooth)</span><div class="switch on" id="psScrollSwitch"></div></div>
+
       <div class="shead"><span>Glass See-Through (Opacity)</span><span class="sval" id="psOpVal">68%</span></div>
       <div class="ctrl-row"><button class="step-btn" data-ps-step="glassOpacityPct" data-d="-3">−</button><input type="range" id="psOpSlider" min="35" max="95" value="68"><button class="step-btn" data-ps-step="glassOpacityPct" data-d="3">+</button></div>
 
@@ -820,7 +823,7 @@
     theme:'dark', pillStyle:'obsidian', bgHex:'#06080D', borderStyle:'neon_liquid', notifStyle:'expanded',
     titleSp:15, subSp:11,
     glow:true, faceUnlock:true, hideIdle:true, lockBar:true, landscape:false, swipeDismiss:true, hideSensitive:false,
-    musicFf:true, showLyrics:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
+    musicFf:true, showLyrics:true, popupScroll:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
   };
   let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v43_set')||'{}')) }; } catch { return { ...DEF }; } })();
   const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], popupDrop:[8,90], radius:[8,44], hideSec:[2,10], titleSp:[11,22], subSp:[9,16] };
@@ -828,6 +831,7 @@
     try { localStorage.setItem('ndb_v43_set', JSON.stringify(settings)); } catch {}
     if (B) {
       if (B.setShowLyrics) B.setShowLyrics(!!settings.showLyrics);
+      if (B.setPopupScroll) B.setPopupScroll(!!settings.popupScroll);
       const darkPill = settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark';
       if (B.updateOverlayStyleV6) {
         B.updateOverlayStyleV6(
@@ -1408,6 +1412,8 @@
     document.getElementById('psIdleVal').textContent = ps.idleGlowPct === 0 ? 'HIDE (0%)' : `${ps.idleGlowPct}%`;
     document.getElementById('psRadVal').textContent = `${ps.radiusDp}dp`;
     document.getElementById('psSecVal').textContent = `${ps.sec}s`;
+    const psSw = document.getElementById('psScrollSwitch');
+    if (psSw) psSw.classList.toggle('on', !!settings.popupScroll);
     document.querySelectorAll('[data-ps-pos]').forEach(b => b.classList.toggle('active', b.dataset.psPos === ps.pos));
     document.querySelectorAll('[data-ps-sec]').forEach(b => b.classList.toggle('active', +b.dataset.psSec === ps.sec));
     document.getElementById('popupAnimGrid').innerHTML = POPUP_STYLES.map(s => `
@@ -1450,6 +1456,13 @@
   document.getElementById('psOpSlider').addEventListener('input', e => { ps.glassOpacityPct = +e.target.value; pushPopupStudio(true); });
   document.getElementById('psIdleSlider').addEventListener('input', e => { ps.idleGlowPct = +e.target.value; pushPopupStudio(false); });
   document.getElementById('psRadSlider').addEventListener('input', e => { ps.radiusDp = +e.target.value; pushPopupStudio(true); });
+  document.getElementById('psScrollSwitch').addEventListener('click', () => {
+    settings.popupScroll = !settings.popupScroll;
+    vib(8);
+    applySettings();
+    saveSettings();
+    renderPopupStudio();
+  });
   popupPage.addEventListener('click', (e) => {
     const pv = e.target.closest('[data-ps-prev]');
     if (pv) { e.stopPropagation(); ps.anim = pv.dataset.psPrev; vib(10); pushPopupStudio(true); return; }
@@ -1621,6 +1634,7 @@
   // Load real saved values from Android SharedPreferences on boot so nothing resets!
   loadPopupStudio();
   if (B && B.isShowLyrics) { try { settings.showLyrics = !!B.isShowLyrics(); } catch {} }
+  if (B && B.isPopupScroll) { try { settings.popupScroll = !!B.isPopupScroll(); } catch {} }
   applySettings();
   window.syncNativeStatus();
 })();

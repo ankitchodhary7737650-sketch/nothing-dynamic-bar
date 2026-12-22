@@ -44,6 +44,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
@@ -71,7 +72,9 @@ public class DynamicNotchController {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout touchWrapper;
-    private LinearLayout pillRoot, notifBox, controlsBox, mediaBox, alignBox, faceBox;
+    private LinearLayout pillRoot, scrollInner, notifBox, controlsBox, mediaBox, alignBox, faceBox;
+    private ScrollView contentScroll;
+    private TextView scrollHint;
     private FaceUnlockView faceRing;
     private TextView faceTitle, faceSub;
     private ImageView nAppIcon, mArtThumb, mArtBg;
@@ -590,6 +593,84 @@ public class DynamicNotchController {
         faceBox.addView(fCol);
         pillRoot.addView(faceBox);
 
+        // Scrollable container for POPUP_NOTIF, CONTROLS & MEDIA (lets user smoothly scroll to buttons when bar height is small!)
+        contentScroll = new ScrollView(ctx) {
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent ev) {
+                if (!Prefs.isPopupScroll(ctx) || !canScrollVerticallyAny()) return false;
+                return super.onInterceptTouchEvent(ev);
+            }
+            @Override
+            public boolean onTouchEvent(MotionEvent ev) {
+                if (!Prefs.isPopupScroll(ctx) || !canScrollVerticallyAny()) return false;
+                return super.onTouchEvent(ev);
+            }
+            @Override
+            protected void onScrollChanged(int l, int t, int oldl, int oldt) {
+                super.onScrollChanged(l, t, oldl, oldt);
+                updateScrollHint();
+            }
+        };
+        contentScroll.setFillViewport(true);
+        contentScroll.setVerticalScrollBarEnabled(true);
+        contentScroll.setScrollbarFadingEnabled(false);
+        contentScroll.setScrollBarSize(dp(3));
+        contentScroll.setVerticalFadingEdgeEnabled(true);
+        contentScroll.setFadingEdgeLength(dp(12));
+        contentScroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        contentScroll.setVisibility(View.GONE);
+        // Keep horizontal swipe-dismiss & tap-to-open working even when contentScroll is visible!
+        contentScroll.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = ev.getRawX();
+                    downY = ev.getRawY();
+                    downTime = SystemClock.uptimeMillis();
+                    longPressed = false;
+                    handler.postDelayed(longPressRunnable, 550);
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.abs(ev.getRawX() - downX) > dp(10) || Math.abs(ev.getRawY() - downY) > dp(10)) {
+                        handler.removeCallbacks(longPressRunnable);
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                    handler.removeCallbacks(longPressRunnable);
+                    if (!longPressed) {
+                        float dx = ev.getRawX() - downX;
+                        float dy = ev.getRawY() - downY;
+                        long dt = SystemClock.uptimeMillis() - downTime;
+                        if (Math.abs(dx) > dp(48) && Math.abs(dx) > Math.abs(dy) * 1.4f
+                                && curMode == Mode.POPUP_NOTIF && Prefs.isSwipeDismiss(ctx)) {
+                            popupApp = ""; popupTitle = ""; popupText = ""; activeKey = "";
+                            hideToBlankCamera();
+                            return true;
+                        }
+                        if (dt < 380 && Math.abs(dx) < dp(16) && Math.abs(dy) < dp(16)) {
+                            onNotchTapped();
+                            return true;
+                        }
+                        if (dy < -dp(36) && !canScrollVerticallyAny() && curMode != Mode.HIDDEN) {
+                            hideToBlankCamera();
+                            return true;
+                        }
+                    }
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                    handler.removeCallbacks(longPressRunnable);
+                    break;
+            }
+            return false; // Let ScrollView handle smooth vertical scrolling!
+        });
+
+        scrollInner = new LinearLayout(ctx);
+        scrollInner.setOrientation(LinearLayout.VERTICAL);
+        scrollInner.setGravity(Gravity.CENTER_VERTICAL);
+        contentScroll.addView(scrollInner, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        pillRoot.addView(contentScroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
         // 2) NOTIFICATION POPUP BOX (WITH REAL APP ICON!)
         notifBox = new LinearLayout(ctx);
         notifBox.setOrientation(LinearLayout.VERTICAL);
@@ -668,7 +749,7 @@ public class DynamicNotchController {
         nActsRow.addView(nBtnOpen, nlp1);
         nActsRow.addView(nBtnClear, nlp2);
         notifBox.addView(nActsRow, actWrapLp);
-        pillRoot.addView(notifBox);
+        scrollInner.addView(notifBox);
 
         // 3) QUICK CONTROLS PANEL — EXACT NOTHING OS × LIQUID GLASS SQUIRCLE ICON TILES!
         controlsBox = new LinearLayout(ctx);
@@ -747,7 +828,7 @@ public class DynamicNotchController {
         cRow3.addView(cMusicBtn, weighted(0));
         cRow3.addView(cOpenApp, weighted(6));
         controlsBox.addView(cRow3, r3lp);
-        pillRoot.addView(controlsBox);
+        scrollInner.addView(controlsBox);
 
         // 4) NEON LIQUID GLASS MUSIC PLAYER BOX (Dancing Spectrum + Album Art + Center Controls + Right Live Synced Lyrics!)
         mediaBox = new LinearLayout(ctx);
@@ -963,7 +1044,29 @@ public class DynamicNotchController {
 
         mMainSplit.addView(mLyricsCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.92f));
         mediaBox.addView(mMainSplit, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        pillRoot.addView(mediaBox);
+        scrollInner.addView(mediaBox);
+
+        // Subtle glowing "▾" scroll indicator pill shown ONLY when buttons overflow below!
+        scrollHint = new TextView(ctx);
+        scrollHint.setText("▾ SCROLL");
+        scrollHint.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        scrollHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7.5f);
+        scrollHint.setTextColor(Color.WHITE);
+        scrollHint.setGravity(Gravity.CENTER);
+        GradientDrawable shBg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { 0xCC9C4DFF, 0xCC5FE2FF });
+        shBg.setCornerRadius(dp(10));
+        scrollHint.setBackground(shBg);
+        scrollHint.setPadding(dp(8), dp(2), dp(8), dp(2));
+        scrollHint.setVisibility(View.GONE);
+        scrollHint.setOnClickListener(v -> {
+            if (contentScroll != null) contentScroll.post(() -> contentScroll.fullScroll(View.FOCUS_DOWN));
+        });
+        LinearLayout.LayoutParams shLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        shLp.gravity = Gravity.CENTER_HORIZONTAL;
+        shLp.topMargin = dp(2);
+        pillRoot.addView(scrollHint, shLp);
 
         // Background translucent album art layer inside touchWrapper (clipped cleanly to pill corner radius!)
         mArtBg = new ImageView(ctx);
@@ -1009,7 +1112,7 @@ public class DynamicNotchController {
                         hideToBlankCamera();
                         return true;
                     }
-                    if (dy < -dp(30) && curMode != Mode.HIDDEN) {
+                    if (dy < -dp(30) && curMode != Mode.HIDDEN && !canScrollVerticallyAny()) {
                         hideToBlankCamera();
                         return true;
                     }
@@ -1216,6 +1319,22 @@ public class DynamicNotchController {
         }
     }
 
+    private boolean canScrollVerticallyAny() {
+        if (contentScroll == null || contentScroll.getVisibility() != View.VISIBLE || !Prefs.isPopupScroll(ctx)) {
+            return false;
+        }
+        return contentScroll.canScrollVertically(1) || contentScroll.canScrollVertically(-1);
+    }
+
+    private void updateScrollHint() {
+        if (scrollHint == null || contentScroll == null) return;
+        boolean show = Prefs.isPopupScroll(ctx)
+                && (curMode == Mode.POPUP_NOTIF || curMode == Mode.CONTROLS || curMode == Mode.MEDIA)
+                && contentScroll.getVisibility() == View.VISIBLE
+                && contentScroll.canScrollVertically(1);
+        scrollHint.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
     private void hideToBlankCamera() {
         hideAtMs = 0L;
         switchMode(Mode.HIDDEN, true);
@@ -1224,6 +1343,12 @@ public class DynamicNotchController {
     private void switchMode(Mode next, boolean animate) {
         if (touchWrapper == null || lp == null) return;
         curMode = next;
+        boolean showScroll = (next == Mode.POPUP_NOTIF || next == Mode.CONTROLS || next == Mode.MEDIA);
+        if (contentScroll != null) {
+            contentScroll.setVisibility(showScroll ? View.VISIBLE : View.GONE);
+            contentScroll.scrollTo(0, 0);
+        }
+        if (scrollHint != null) scrollHint.setVisibility(View.GONE);
         notifBox.setVisibility(next == Mode.POPUP_NOTIF ? View.VISIBLE : View.GONE);
         controlsBox.setVisibility(next == Mode.CONTROLS ? View.VISIBLE : View.GONE);
         mediaBox.setVisibility(next == Mode.MEDIA ? View.VISIBLE : View.GONE);
@@ -1388,6 +1513,19 @@ public class DynamicNotchController {
             fp.width = FrameLayout.LayoutParams.MATCH_PARENT;
             fp.height = hDp > 0 ? dp(hDp) : FrameLayout.LayoutParams.WRAP_CONTENT;
             pillRoot.setLayoutParams(fp);
+            if (contentScroll != null && contentScroll.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams cslp = (LinearLayout.LayoutParams) contentScroll.getLayoutParams();
+                if (hDp > 0) {
+                    cslp.height = 0;
+                    cslp.weight = 1f;
+                } else {
+                    cslp.height = LinearLayout.LayoutParams.WRAP_CONTENT;
+                    cslp.weight = 0f;
+                }
+                contentScroll.setLayoutParams(cslp);
+                contentScroll.setVerticalScrollBarEnabled(Prefs.isPopupScroll(ctx));
+                contentScroll.post(this::updateScrollHint);
+            }
         }
         try { wm.updateViewLayout(touchWrapper, lp); } catch (Throwable ignored) {}
     }
@@ -1614,6 +1752,7 @@ public class DynamicNotchController {
             mPlay.setTextColor(Color.WHITE);
         }
         if (isCallPopup) applyCallButtonColors();
+        if (contentScroll != null) contentScroll.post(this::updateScrollHint);
     }
 
     private void setGlowHex(String hex) {
