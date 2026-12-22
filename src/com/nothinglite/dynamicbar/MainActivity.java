@@ -344,6 +344,36 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void updateOverlayStyleV6(
+                int widthDp, int heightDp, int radiusDp, int topDp, int xDp, int popupWidthPct, int popupDropDp,
+                boolean darkPill, boolean glyph, boolean hideIdle, int autoHideSec, boolean lockBar, boolean faceUnlockAnim,
+                String bgHex, String borderStyle, String notifStyle,
+                boolean landscape, boolean swipeDismiss, boolean hideSensitive,
+                boolean musicFf, boolean sysRinger, boolean btPopup, boolean chargeAnim,
+                int titleSp, int subSp) {
+            Prefs.get(MainActivity.this).edit()
+                    .putInt(Prefs.KEY_POPUP_DROP_DP, Math.max(8, Math.min(90, popupDropDp)))
+                    .putBoolean(Prefs.KEY_FACE_UNLOCK_ANIM, faceUnlockAnim)
+                    .apply();
+            updateOverlayStyleV5(widthDp, heightDp, radiusDp, topDp, xDp, popupWidthPct,
+                    darkPill, glyph, hideIdle, autoHideSec, lockBar, bgHex, borderStyle, notifStyle,
+                    landscape, swipeDismiss, hideSensitive, musicFf, sysRinger, btPopup, chargeAnim, titleSp, subSp);
+        }
+
+        @JavascriptInterface
+        public void testFaceUnlock() {
+            runOnUiThread(() -> {
+                if (DynamicNotchController.active != null) {
+                    DynamicNotchController.active.showFaceUnlockAnim();
+                } else {
+                    Intent i = new Intent(MainActivity.this, LockBarActivity.class);
+                    i.putExtra("mode", "face_scan");
+                    startActivity(i);
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void updateOverlayStyleV5(
                 int widthDp, int heightDp, int radiusDp, int topDp, int xDp, int popupWidthPct,
                 boolean darkPill, boolean glyph, boolean hideIdle, int autoHideSec, boolean lockBar,

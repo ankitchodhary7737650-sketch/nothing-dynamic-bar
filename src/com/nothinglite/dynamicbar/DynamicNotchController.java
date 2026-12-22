@@ -1,6 +1,7 @@
 package com.nothinglite.dynamicbar;
 
 import android.animation.ValueAnimator;
+import android.app.KeyguardManager;
 import android.bluetooth.BluetoothDevice;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -57,7 +58,7 @@ public class DynamicNotchController {
 
     public static volatile DynamicNotchController active = null;
 
-    public enum Mode { HIDDEN, POPUP_NOTIF, CONTROLS, MEDIA, ALIGN }
+    public enum Mode { HIDDEN, POPUP_NOTIF, CONTROLS, MEDIA, ALIGN, FACE_UNLOCK }
 
     private final Context ctx;
     private final int windowType;
@@ -65,7 +66,9 @@ public class DynamicNotchController {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout touchWrapper;
-    private LinearLayout pillRoot, notifBox, controlsBox, mediaBox, alignBox;
+    private LinearLayout pillRoot, notifBox, controlsBox, mediaBox, alignBox, faceBox;
+    private FaceUnlockView faceRing;
+    private TextView faceTitle, faceSub;
     private ImageView nAppIcon;
     private TextView nKicker, nTitle, nText, nBtnOpen, nBtnClear, nBtnClose;
 
@@ -121,9 +124,49 @@ public class DynamicNotchController {
                 showNotifPopup("com.android.bluetooth", "BLUETOOTH", name, "Connected", "", "#52A8FF");
             } else if (Intent.ACTION_POWER_CONNECTED.equals(act) && Prefs.isChargeAnim(ctx)) {
                 showNotifPopup(ctx.getPackageName(), "CHARGING", "Power Connected", "Fast charging active", "", "#38D96C");
+            } else if (Intent.ACTION_USER_PRESENT.equals(act) && Prefs.isFaceUnlockAnim(ctx)) {
+                // Real unlock event (Face Unlock / Fingerprint / PIN)!
+                showFaceUnlockAnim();
+            } else if (Intent.ACTION_SCREEN_ON.equals(act) && Prefs.isFaceUnlockAnim(ctx)) {
+                KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
+                if (km != null && km.isKeyguardLocked()) {
+                    try {
+                        Intent li = new Intent(ctx, LockBarActivity.class);
+                        li.putExtra("mode", "face_scan");
+                        li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        ctx.startActivity(li);
+                    } catch (Throwable ignored) {}
+                }
             }
         }
     };
+
+    /** Shows spinning RGB Face Scan ring right below camera cutout → morphs to Emerald Unlocked ✓! */
+    public void showFaceUnlockAnim() {
+        handler.post(() -> {
+            if (touchWrapper == null || faceRing == null) return;
+            if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            faceRing.setUnlocked(false);
+            faceRing.startSpin();
+            faceTitle.setText("FACE ID");
+            faceSub.setText("Scanning...");
+            faceSub.setTextColor(Color.parseColor("#7CE8FF"));
+            setGlowHex("#5FE2FF");
+            hideAtMs = System.currentTimeMillis() + 2200L;
+            switchMode(Mode.FACE_UNLOCK, true);
+            // Smoothly morph to Emerald Green UNLOCKED checkmark after 850ms!
+            handler.postDelayed(() -> {
+                if (curMode == Mode.FACE_UNLOCK && faceRing != null) {
+                    faceRing.setUnlocked(true);
+                    faceTitle.setText("UNLOCKED");
+                    faceSub.setText("Verified ✓");
+                    faceSub.setTextColor(Color.parseColor("#38D96C"));
+                    setGlowHex("#38D96C");
+                    vib(12);
+                }
+            }, 850L);
+        });
+    }
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -132,7 +175,7 @@ public class DynamicNotchController {
             long now = System.currentTimeMillis();
             if (curMode == Mode.ALIGN && now >= hideAtMs) {
                 hideToBlankCamera();
-            } else if (curMode == Mode.POPUP_NOTIF && hideAtMs > 0 && now >= hideAtMs) {
+            } else if ((curMode == Mode.POPUP_NOTIF || curMode == Mode.FACE_UNLOCK) && hideAtMs > 0 && now >= hideAtMs) {
                 popupApp = ""; popupTitle = ""; popupText = ""; activeKey = "";
                 hideToBlankCamera();
             } else if (curMode == Mode.MEDIA) {
@@ -190,6 +233,8 @@ public class DynamicNotchController {
         f.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
         f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
         f.addAction(Intent.ACTION_POWER_CONNECTED);
+        f.addAction(Intent.ACTION_USER_PRESENT);
+        f.addAction(Intent.ACTION_SCREEN_ON);
         try {
             if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(sysRx, f, Context.RECEIVER_EXPORTED);
             else ctx.registerReceiver(sysRx, f);
@@ -357,6 +402,30 @@ public class DynamicNotchController {
         alignBox.addView(alignText);
         alignBox.setVisibility(View.GONE);
         pillRoot.addView(alignBox);
+
+        // 1b) FACE UNLOCK RGB SPINNING RING BOX (slides cleanly right below the camera cutout!)
+        faceBox = new LinearLayout(ctx);
+        faceBox.setOrientation(LinearLayout.HORIZONTAL);
+        faceBox.setGravity(Gravity.CENTER_VERTICAL);
+        faceBox.setVisibility(View.GONE);
+        faceRing = new FaceUnlockView(ctx);
+        LinearLayout.LayoutParams frlp = new LinearLayout.LayoutParams(dp(44), dp(44));
+        frlp.setMarginEnd(dp(12));
+        faceBox.addView(faceRing, frlp);
+        LinearLayout fCol = new LinearLayout(ctx);
+        fCol.setOrientation(LinearLayout.VERTICAL);
+        faceTitle = new TextView(ctx);
+        faceTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        faceTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        faceTitle.setTextColor(Color.WHITE);
+        faceSub = new TextView(ctx);
+        faceSub.setTypeface(Typeface.MONOSPACE);
+        faceSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        faceSub.setTextColor(Color.parseColor("#7CE8FF"));
+        fCol.addView(faceTitle);
+        fCol.addView(faceSub);
+        faceBox.addView(fCol);
+        pillRoot.addView(faceBox);
 
         // 2) NOTIFICATION POPUP BOX (WITH REAL APP ICON!)
         notifBox = new LinearLayout(ctx);
@@ -693,6 +762,7 @@ public class DynamicNotchController {
         controlsBox.setVisibility(next == Mode.CONTROLS ? View.VISIBLE : View.GONE);
         mediaBox.setVisibility(next == Mode.MEDIA ? View.VISIBLE : View.GONE);
         alignBox.setVisibility(next == Mode.ALIGN ? View.VISIBLE : View.GONE);
+        faceBox.setVisibility(next == Mode.FACE_UNLOCK ? View.VISIBLE : View.GONE);
         refreshColors(next == Mode.ALIGN);
 
         if (widthAnim != null) widthAnim.cancel();
@@ -700,6 +770,16 @@ public class DynamicNotchController {
         int fromW = lp.width <= 0 ? dp(74) : lp.width;
         updateWindowBounds();
         int toW = lp.width;
+
+        // Silky drop-down slide animation emerging from JUST BELOW the camera cutout!
+        if (next == Mode.POPUP_NOTIF || next == Mode.FACE_UNLOCK || next == Mode.CONTROLS || next == Mode.MEDIA) {
+            pillRoot.setTranslationY(-dp(24));
+            pillRoot.setAlpha(0.15f);
+            pillRoot.animate().translationY(0f).alpha(1f).setDuration(260)
+                    .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+        } else {
+            pillRoot.setTranslationY(0f);
+        }
         widthAnim = ValueAnimator.ofInt(fromW, toW);
         widthAnim.setDuration(next == Mode.HIDDEN ? 240 : 280);
         widthAnim.setInterpolator(new DecelerateInterpolator(1.5f));
@@ -736,13 +816,25 @@ public class DynamicNotchController {
             fp.width = FrameLayout.LayoutParams.MATCH_PARENT;
             fp.height = FrameLayout.LayoutParams.MATCH_PARENT;
             pillRoot.setLayoutParams(fp);
+        } else if (curMode == Mode.FACE_UNLOCK) {
+            // Compact sleek pill dropping cleanly JUST BELOW the camera cutout!
+            pillRoot.setPadding(dp(16), dp(9), dp(20), dp(9));
+            pillRoot.setAlpha(1f);
+            lp.width = dp(196);
+            lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            lp.y = dp(Prefs.getPopupDropDp(ctx));
+            FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) pillRoot.getLayoutParams();
+            fp.width = FrameLayout.LayoutParams.MATCH_PARENT;
+            fp.height = FrameLayout.LayoutParams.WRAP_CONTENT;
+            pillRoot.setLayoutParams(fp);
         } else {
+            // POPUP_NOTIF / CONTROLS / MEDIA: drops cleanly JUST BELOW the camera cutout!
             pillRoot.setPadding(dp(14), dp(12), dp(14), dp(12));
             pillRoot.setAlpha(1f);
             int pct = Math.max(75, Math.min(100, Prefs.getPopupWidthPct(ctx)));
             lp.width = Math.round(screenWidthPx() * (pct / 100f));
             lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            lp.y = Math.max(0, dp(Math.min(Prefs.getTopOffsetDp(ctx), 4)));
+            lp.y = dp(Prefs.getPopupDropDp(ctx));
             FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) pillRoot.getLayoutParams();
             fp.width = FrameLayout.LayoutParams.MATCH_PARENT;
             fp.height = FrameLayout.LayoutParams.WRAP_CONTENT;

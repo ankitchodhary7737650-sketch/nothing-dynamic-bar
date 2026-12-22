@@ -1,12 +1,11 @@
 package com.nothinglite.dynamicbar;
 
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
-import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -46,9 +45,78 @@ public class LockBarActivity extends Activity {
         }
         getWindow().addFlags(
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                        | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
 
+        String mode = getIntent().getStringExtra("mode");
+        boolean faceScan = "face_scan".equals(mode);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.TRANSPARENT);
+        root.setOnClickListener(v -> finish());
+
+        pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.VERTICAL);
+        pill.setElevation(dp(20));
+
+        if (faceScan) {
+            // Sleek RGB spinning Face Scan ring dropping cleanly JUST BELOW the camera cutout!
+            pill.setPadding(dp(16), dp(10), dp(18), dp(10));
+            GradientDrawable outerGlow = new GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[] { 0x995FE2FF, 0x887C4DFF, 0x99D71921 });
+            outerGlow.setCornerRadius(dp(36));
+            GradientDrawable glassBody = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] { Color.parseColor("#F5111622"), Color.parseColor("#FA050609") });
+            glassBody.setCornerRadius(dp(34));
+            glassBody.setStroke(dp(1), Color.parseColor("#75FFFFFF"));
+            LayerDrawable layer = new LayerDrawable(new Drawable[] { outerGlow, glassBody });
+            layer.setLayerInset(1, dp(2), dp(2), dp(2), dp(2));
+            pill.setBackground(layer);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+
+            FaceUnlockView fuv = new FaceUnlockView(this);
+            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(dp(44), dp(44));
+            flp.setMarginEnd(dp(12));
+            row.addView(fuv, flp);
+
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            TextView t1 = new TextView(this);
+            t1.setText("FACE UNLOCK");
+            t1.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            t1.setTextColor(Color.WHITE);
+            TextView t2 = new TextView(this);
+            t2.setText("Scanning...");
+            t2.setTypeface(Typeface.MONOSPACE);
+            t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            t2.setTextColor(Color.parseColor("#7CE8FF"));
+            col.addView(t1);
+            col.addView(t2);
+            row.addView(col);
+            pill.addView(row);
+
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = dp(Prefs.getPopupDropDp(this));
+            root.addView(pill, lp);
+            setContentView(root);
+
+            pill.setTranslationY(-dp(28));
+            pill.setAlpha(0f);
+            pill.animate().translationY(0f).alpha(1f).setDuration(260)
+                    .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+
+            handler.postDelayed(this::collapseAndFinish, 3200);
+            return;
+        }
+
+        // Notification pop-up on Lock Screen (slides cleanly BELOW camera cutout!)
         String pkg = getIntent().getStringExtra("pkg");
         String app = getIntent().getStringExtra("app");
         String title = getIntent().getStringExtra("title");
@@ -62,15 +130,7 @@ public class LockBarActivity extends Activity {
         if (accent == null || accent.isEmpty()) accent = "#5FE2FF";
         if (openKey == null) openKey = "";
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.TRANSPARENT);
-        root.setOnClickListener(v -> finish());
-
-        pill = new LinearLayout(this);
-        pill.setOrientation(LinearLayout.VERTICAL);
         pill.setPadding(dp(16), dp(12), dp(16), dp(12));
-        pill.setElevation(dp(18));
-
         GradientDrawable outerGlow = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[] {
@@ -82,7 +142,7 @@ public class LockBarActivity extends Activity {
 
         GradientDrawable glassBody = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { Color.parseColor("#E6141821"), Color.parseColor("#EB06070A") });
+                new int[] { Color.parseColor("#F2141821"), Color.parseColor("#F806070A") });
         glassBody.setCornerRadius(dp(28));
         glassBody.setStroke(dp(1), Color.parseColor("#80FFFFFF"));
 
@@ -152,32 +212,29 @@ public class LockBarActivity extends Activity {
         });
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                dp(320), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        lp.topMargin = dp(Math.max(4, Prefs.getTopOffsetDp(this)));
+                dp(330), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = dp(Prefs.getPopupDropDp(this));
         root.addView(pill, lp);
 
         setContentView(root);
 
-        // Smooth pop-in from behind camera cutout
-        pill.setScaleX(0.28f);
-        pill.setScaleY(0.45f);
+        pill.setTranslationY(-dp(30));
         pill.setAlpha(0f);
         pill.animate()
-                .scaleX(1f).scaleY(1f).alpha(1f)
-                .setDuration(320)
+                .translationY(0f).alpha(1f)
+                .setDuration(280)
                 .setInterpolator(new DecelerateInterpolator(1.6f))
                 .start();
 
-        // Auto-hide smoothly back behind camera
-        int hideMs = Math.max(3, Prefs.getAutoHideSec(this)) * 1000;
+        int hideMs = Math.max(2, Prefs.getAutoHideSec(this)) * 1000;
         handler.postDelayed(this::collapseAndFinish, hideMs);
     }
 
     private void collapseAndFinish() {
         if (pill == null) { finish(); return; }
         pill.animate()
-                .scaleX(0.24f).scaleY(0.4f).alpha(0f)
-                .setDuration(260)
+                .translationY(-dp(28)).alpha(0f)
+                .setDuration(220)
                 .setInterpolator(new DecelerateInterpolator())
                 .withEndAction(this::finish)
                 .start();

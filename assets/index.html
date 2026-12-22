@@ -352,7 +352,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.2</span></div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.3</span></div>
         <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
@@ -399,6 +399,9 @@
 
       <div class="shead"><span>Popup Width (Covers Status &amp; Net)</span><span class="sval" id="popWVal">96%</span></div>
       <div class="ctrl-row"><button class="step-btn" data-step="popWidth" data-d="-2">−</button><input type="range" id="popWSlider" min="70" max="100" value="96"><button class="step-btn" data-step="popWidth" data-d="2">+</button></div>
+
+      <div class="shead"><span>Popup Drop Below Camera</span><span class="sval" id="dropVal">36dp</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-step="popupDrop" data-d="-2">−</button><input type="range" id="dropSlider" min="8" max="90" value="36"><button class="step-btn" data-step="popupDrop" data-d="2">+</button></div>
 
       <div class="shead"><span>Corner Roundness</span><span class="sval" id="radiusVal">26dp</span></div>
       <div class="ctrl-row"><button class="step-btn" data-step="radius" data-d="-2">−</button><input type="range" id="radiusSlider" min="8" max="44" value="26"><button class="step-btn" data-step="radius" data-d="2">+</button></div>
@@ -462,6 +465,7 @@
       </div>
     </div>
     <div class="sgroup">
+      <div class="trow"><span>Face Unlock RGB Animation</span><div class="switch on" data-toggle="faceUnlock"></div></div>
       <div class="trow"><span>Liquid Glass Glow</span><div class="switch on" data-toggle="glow"></div></div>
       <div class="trow"><span>Hide Behind Camera (Idle)</span><div class="switch on" data-toggle="hideIdle"></div></div>
       <div class="trow"><span>Show in Landscape (OFF = Portrait Only)</span><div class="switch" data-toggle="landscape"></div></div>
@@ -511,7 +515,10 @@
       <button class="n-btn" id="testPopupBtn">Test Pop-up (3s)</button>
       <button class="n-btn" id="notifPermBtn">Notification Access</button>
     </div>
-    <button class="n-btn" id="pinWidgetBtn" style="width:100%">Add Home Screen Widget</button>
+    <div class="native-grid">
+      <button class="n-btn" id="testFaceBtn">Test Face Unlock RGB</button>
+      <button class="n-btn" id="pinWidgetBtn">Add Home Widget</button>
+    </div>
   </div>
 
   <div class="section-label"><span>ALL LIVE FUNCTIONS</span><span id="activeModeLabel">READY</span></div>
@@ -589,19 +596,28 @@
   ];
 
   const DEF = {
-    width:118, height:34, popWidth:96, radius:26, topDp:4, xDp:0, hideSec:3,
+    width:118, height:34, popWidth:96, popupDrop:36, radius:26, topDp:4, xDp:0, hideSec:3,
     theme:'dark', pillStyle:'obsidian', bgHex:'#06080D', borderStyle:'liquid', notifStyle:'expanded',
     titleSp:15, subSp:11,
-    glow:true, hideIdle:true, lockBar:true, landscape:false, swipeDismiss:true, hideSensitive:false,
+    glow:true, faceUnlock:true, hideIdle:true, lockBar:true, landscape:false, swipeDismiss:true, hideSensitive:false,
     musicFf:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
   };
-  let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v42_set')||'{}')) }; } catch { return { ...DEF }; } })();
-  const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], radius:[8,44], hideSec:[2,10], titleSp:[11,22], subSp:[9,16] };
+  let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v43_set')||'{}')) }; } catch { return { ...DEF }; } })();
+  const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], popupDrop:[8,90], radius:[8,44], hideSec:[2,10], titleSp:[11,22], subSp:[9,16] };
   function saveSettings() {
-    try { localStorage.setItem('ndb_v42_set', JSON.stringify(settings)); } catch {}
+    try { localStorage.setItem('ndb_v43_set', JSON.stringify(settings)); } catch {}
     if (B) {
       const darkPill = settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark';
-      if (B.updateOverlayStyleV5) {
+      if (B.updateOverlayStyleV6) {
+        B.updateOverlayStyleV6(
+          settings.width, settings.height, settings.radius, settings.topDp, settings.xDp, settings.popWidth, settings.popupDrop,
+          darkPill, settings.glow, settings.hideIdle, settings.hideSec, settings.lockBar, settings.faceUnlock,
+          settings.bgHex, settings.borderStyle, settings.notifStyle,
+          settings.landscape, settings.swipeDismiss, settings.hideSensitive,
+          settings.musicFf, settings.sysRinger, settings.btPopup, settings.chargeAnim,
+          settings.titleSp, settings.subSp
+        );
+      } else if (B.updateOverlayStyleV5) {
         B.updateOverlayStyleV5(
           settings.width, settings.height, settings.radius, settings.topDp, settings.xDp, settings.popWidth,
           darkPill, settings.glow, settings.hideIdle, settings.hideSec, settings.lockBar,
@@ -662,7 +678,9 @@
     document.getElementById('topSlider').value = settings.topDp;
     document.getElementById('xSlider').value = settings.xDp;
     document.getElementById('popWSlider').value = settings.popWidth;
+    document.getElementById('dropSlider').value = settings.popupDrop;
     document.getElementById('radiusSlider').value = settings.radius;
+    document.getElementById('dropVal').textContent = `${settings.popupDrop}dp`;
     document.getElementById('hideSecSlider').value = settings.hideSec;
     document.getElementById('widthVal').textContent = `${settings.width}dp`;
     document.getElementById('heightVal').textContent = `${settings.height}dp`;
@@ -978,6 +996,11 @@
     st.mode = 'notifs'; st.expanded = true; renderAll(); scheduleAutoHide();
   });
   document.getElementById('notifPermBtn').addEventListener('click', () => { if (B) B.openNotifSettings(); });
+  document.getElementById('testFaceBtn').addEventListener('click', () => {
+    saveSettings();
+    vib(10);
+    if (B && B.testFaceUnlock) B.testFaceUnlock();
+  });
   document.getElementById('pinWidgetBtn').addEventListener('click', () => { if (B) B.pinWidget(); });
   document.getElementById('themeQuickBtn').addEventListener('click', () => {
     settings.theme = root.getAttribute('data-theme')==='dark'?'light':'dark';
@@ -1002,6 +1025,7 @@
   document.getElementById('topSlider').addEventListener('input', e => setVal('topDp', +e.target.value));
   document.getElementById('xSlider').addEventListener('input', e => setVal('xDp', +e.target.value));
   document.getElementById('popWSlider').addEventListener('input', e => setVal('popWidth', +e.target.value));
+  document.getElementById('dropSlider').addEventListener('input', e => setVal('popupDrop', +e.target.value));
   document.getElementById('radiusSlider').addEventListener('input', e => setVal('radius', +e.target.value));
   document.getElementById('hideSecSlider').addEventListener('input', e => setVal('hideSec', +e.target.value));
   document.getElementById('titleSpSlider').addEventListener('input', e => setVal('titleSp', +e.target.value));
