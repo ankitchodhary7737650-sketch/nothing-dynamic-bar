@@ -443,7 +443,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.6</span></div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.7</span></div>
         <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
@@ -670,8 +670,17 @@
       <div class="shead"><span>Left / Right (X)</span><span class="sval" id="psXVal">0dp</span></div>
       <div class="ctrl-row"><button class="step-btn" data-ps-step="xDp" data-d="-2">−</button><input type="range" id="psXSlider" min="-60" max="60" value="0"><button class="step-btn" data-ps-step="xDp" data-d="2">+</button></div>
 
-      <div class="shead"><span>Pop-up Width</span><span class="sval" id="psWVal">96%</span></div>
-      <div class="ctrl-row"><button class="step-btn" data-ps-step="widthPct" data-d="-2">−</button><input type="range" id="psWSlider" min="65" max="100" value="96"><button class="step-btn" data-ps-step="widthPct" data-d="2">+</button></div>
+      <div class="shead"><span>Pop-up Width (चौड़ाई)</span><span class="sval" id="psWVal">96%</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-ps-step="widthPct" data-d="-2">−</button><input type="range" id="psWSlider" min="60" max="100" value="96"><button class="step-btn" data-ps-step="widthPct" data-d="2">+</button></div>
+
+      <div class="shead"><span>Pop-up Height / Thickness (मोटाई)</span><span class="sval" id="psHVal">Auto</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-ps-step="heightDp" data-d="-6">−</button><input type="range" id="psHSlider" min="0" max="220" value="0"><button class="step-btn" data-ps-step="heightDp" data-d="6">+</button></div>
+
+      <div class="shead"><span>Glass See-Through (Opacity)</span><span class="sval" id="psOpVal">68%</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-ps-step="glassOpacityPct" data-d="-3">−</button><input type="range" id="psOpSlider" min="35" max="95" value="68"><button class="step-btn" data-ps-step="glassOpacityPct" data-d="3">+</button></div>
+
+      <div class="shead"><span>Idle Camera Glow (0% = Complete Hide)</span><span class="sval" id="psIdleVal">0%</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-ps-step="idleGlowPct" data-d="-5">−</button><input type="range" id="psIdleSlider" min="0" max="100" value="0"><button class="step-btn" data-ps-step="idleGlowPct" data-d="5">+</button></div>
 
       <div class="shead"><span>Corner Roundness</span><span class="sval" id="psRadVal">26dp</span></div>
       <div class="ctrl-row"><button class="step-btn" data-ps-step="radiusDp" data-d="-2">−</button><input type="range" id="psRadSlider" min="8" max="40" value="26"><button class="step-btn" data-ps-step="radiusDp" data-d="2">+</button></div>
@@ -1235,16 +1244,21 @@
     { id: 'side_glide',    name: 'Side Glide',    sub: 'Edge Slide In',   cls: 'panim-side',   col: '#ffb338' },
     { id: 'nothing_flip',  name: 'Nothing Flip',  sub: '3D Tilt Pop',     cls: 'panim-flip',   col: '#d71921' },
   ];
-  let ps = { pos:'top', anim:'iphone_island', dropDp:36, xDp:0, widthPct:96, radiusDp:26, sec:3 };
-  const psLimits = { dropDp:[0,500], xDp:[-60,60], widthPct:[65,100], radiusDp:[8,40], sec:[2,10] };
+  let ps = { pos:'top', anim:'iphone_island', dropDp:36, xDp:0, widthPct:96, heightDp:0, radiusDp:26, sec:3, idleGlowPct:0, glassOpacityPct:68 };
+  const psLimits = { dropDp:[0,520], xDp:[-60,60], widthPct:[60,100], heightDp:[0,220], radiusDp:[8,44], sec:[2,10], idleGlowPct:[0,100], glassOpacityPct:[35,95] };
 
   function loadPopupStudio() {
     if (B && B.getPopupStudioJson) {
-      try { ps = { ...ps, ...JSON.parse(B.getPopupStudioJson() || '{}') }; } catch {}
+      try {
+        const saved = JSON.parse(B.getPopupStudioJson() || '{}');
+        ps = { ...ps, ...saved };
+      } catch {}
     }
   }
   function pushPopupStudio(previewNow) {
-    if (B && B.savePopupStudio) {
+    if (B && B.savePopupStudioV2) {
+      B.savePopupStudioV2(ps.pos, ps.anim, ps.dropDp, ps.xDp, ps.widthPct, ps.heightDp, ps.radiusDp, ps.sec, ps.idleGlowPct, ps.glassOpacityPct, !!previewNow);
+    } else if (B && B.savePopupStudio) {
       B.savePopupStudio(ps.pos, ps.anim, ps.dropDp, ps.xDp, ps.widthPct, ps.radiusDp, ps.sec, !!previewNow);
     }
     renderPopupStudio();
@@ -1254,10 +1268,16 @@
     document.getElementById('psDropSlider').value = ps.dropDp;
     document.getElementById('psXSlider').value = ps.xDp;
     document.getElementById('psWSlider').value = ps.widthPct;
+    document.getElementById('psHSlider').value = ps.heightDp;
+    document.getElementById('psOpSlider').value = ps.glassOpacityPct;
+    document.getElementById('psIdleSlider').value = ps.idleGlowPct;
     document.getElementById('psRadSlider').value = ps.radiusDp;
     document.getElementById('psDropVal').textContent = `${ps.dropDp}dp`;
     document.getElementById('psXVal').textContent = `${ps.xDp}dp`;
     document.getElementById('psWVal').textContent = `${ps.widthPct}%`;
+    document.getElementById('psHVal').textContent = ps.heightDp <= 0 ? 'Auto' : `${ps.heightDp}dp`;
+    document.getElementById('psOpVal').textContent = `${ps.glassOpacityPct}%`;
+    document.getElementById('psIdleVal').textContent = ps.idleGlowPct === 0 ? 'HIDE (0%)' : `${ps.idleGlowPct}%`;
     document.getElementById('psRadVal').textContent = `${ps.radiusDp}dp`;
     document.getElementById('psSecVal').textContent = `${ps.sec}s`;
     document.querySelectorAll('[data-ps-pos]').forEach(b => b.classList.toggle('active', b.dataset.psPos === ps.pos));
@@ -1298,6 +1318,9 @@
   document.getElementById('psDropSlider').addEventListener('input', e => { ps.dropDp = +e.target.value; pushPopupStudio(true); });
   document.getElementById('psXSlider').addEventListener('input', e => { ps.xDp = +e.target.value; pushPopupStudio(true); });
   document.getElementById('psWSlider').addEventListener('input', e => { ps.widthPct = +e.target.value; pushPopupStudio(true); });
+  document.getElementById('psHSlider').addEventListener('input', e => { ps.heightDp = +e.target.value; pushPopupStudio(true); });
+  document.getElementById('psOpSlider').addEventListener('input', e => { ps.glassOpacityPct = +e.target.value; pushPopupStudio(true); });
+  document.getElementById('psIdleSlider').addEventListener('input', e => { ps.idleGlowPct = +e.target.value; pushPopupStudio(false); });
   document.getElementById('psRadSlider').addEventListener('input', e => { ps.radiusDp = +e.target.value; pushPopupStudio(true); });
   popupPage.addEventListener('click', (e) => {
     const pv = e.target.closest('[data-ps-prev]');
@@ -1467,6 +1490,8 @@
     renderAll();
   }, 1000);
 
+  // Load real saved values from Android SharedPreferences on boot so nothing resets!
+  loadPopupStudio();
   applySettings();
   window.syncNativeStatus();
 })();

@@ -85,8 +85,9 @@ public class DynamicNotchController {
     private TextView alignText;
     private WindowManager.LayoutParams lp;
 
-    private GradientDrawable outerGlow, glassBody, sheenLayer;
+    private GradientDrawable outerGlow, glassBody, shimmerLayer, sheenLayer;
     private ValueAnimator glowAnim, widthAnim;
+    private float shimmerPhase = 0f;
 
     private Mode curMode = Mode.HIDDEN;
     private boolean torchOn = false;
@@ -362,6 +363,37 @@ public class DynamicNotchController {
         });
     }
 
+    /** Instant 0ms live popup preview when dragging ANY Pop-up Studio slider (no flicker, no reset!). */
+    public void updatePopupLivePreview(String title, String text) {
+        handler.post(() -> {
+            if (touchWrapper == null) return;
+            popupApp = "POP-UP PREVIEW";
+            popupTitle = title == null ? "Preview" : title;
+            popupText = text == null ? "" : text;
+            activeKey = "";
+            activePkg = ctx.getPackageName();
+            try { nAppIcon.setImageResource(R.mipmap.ic_launcher); } catch (Throwable ignored) {}
+            nKicker.setText("● " + popupApp);
+            nKicker.setTextColor(currentGlowColor);
+            nTitle.setText(popupTitle);
+            nText.setText(popupText);
+            nText.setVisibility(View.VISIBLE);
+            boolean small = "small".equals(Prefs.getNotifStyle(ctx));
+            nBtnOpen.setVisibility(small ? View.GONE : View.VISIBLE);
+            nBtnClear.setVisibility(small ? View.GONE : View.VISIBLE);
+
+            int sec = Math.max(2, Math.min(10, Prefs.getAutoHideSec(ctx)));
+            hideAtMs = System.currentTimeMillis() + sec * 1000L;
+
+            if (curMode != Mode.POPUP_NOTIF) {
+                switchMode(Mode.POPUP_NOTIF, true);
+            } else {
+                refreshColors(false);
+                updateWindowBounds();
+            }
+        });
+    }
+
     public void applyInstantStyle(boolean showAlignGuide) {
         handler.post(() -> {
             if (touchWrapper == null || lp == null) return;
@@ -444,14 +476,17 @@ public class DynamicNotchController {
         pillRoot.setElevation(dp(24));
 
         outerGlow = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] { 0x885FE2FF, 0x66FFFFFF, 0x88D71921 });
+                new int[] { 0xAA5FE2FF, 0x88FFFFFF, 0xAAD71921 });
         glassBody = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { 0xFA0E131D, 0xFF040508 });
+                new int[] { 0xB8121928, 0xB007090F });
+        shimmerLayer = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[] { 0x265FE2FF, 0x08FFFFFF, 0x28D71921 });
         sheenLayer = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { 0x35FFFFFF, 0x00FFFFFF });
-        LayerDrawable glass = new LayerDrawable(new Drawable[] { outerGlow, glassBody, sheenLayer });
-        glass.setLayerInset(1, dp(2), dp(2), dp(2), dp(2));
-        glass.setLayerInset(2, dp(8), dp(3), dp(8), dp(18));
+                new int[] { 0x48FFFFFF, 0x00FFFFFF });
+        LayerDrawable glass = new LayerDrawable(new Drawable[] { outerGlow, glassBody, shimmerLayer, sheenLayer });
+        glass.setLayerInset(1, dp(4), dp(4), dp(4), dp(4));
+        glass.setLayerInset(2, dp(4), dp(4), dp(4), dp(4));
+        glass.setLayerInset(3, dp(10), dp(5), dp(10), dp(22));
         pillRoot.setBackground(glass);
 
         // 1) ALIGN BOX
@@ -905,7 +940,9 @@ public class DynamicNotchController {
             lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
             lp.x = dp(Prefs.getXOffsetDp(ctx));
             pillRoot.setPadding(0, 0, 0, 0);
-            pillRoot.setAlpha(Prefs.isHideIdle(ctx) ? (Prefs.isGlyphEnabled(ctx) ? 0.35f : 0.01f) : 0.9f);
+            // User-controlled Idle Camera Glow / Hide slider (0% = 100% invisible behind camera!)
+            int idlePct = Prefs.getIdleGlowPct(ctx);
+            pillRoot.setAlpha(Prefs.isHideIdle(ctx) ? (idlePct / 100f) : Math.max(0.25f, idlePct / 100f));
             lp.width = dp(Math.max(72, Prefs.getWidthDp(ctx)));
             lp.height = dp(Math.max(38, Prefs.getHeightDp(ctx)));
             lp.y = dp(Prefs.getTopOffsetDp(ctx));
@@ -952,14 +989,16 @@ public class DynamicNotchController {
                 lp.y = dp(Math.max(0, Math.min(500, Prefs.getPopupDropDp(ctx))));
             }
             lp.x = dp(Prefs.getPopupXdp(ctx));
-            pillRoot.setPadding(dp(14), dp(12), dp(14), dp(12));
+            pillRoot.setPadding(dp(16), dp(14), dp(16), dp(14));
             pillRoot.setAlpha(1f);
-            int pct = Math.max(65, Math.min(100, Prefs.getPopupWidthPct(ctx)));
+            int pct = Math.max(60, Math.min(100, Prefs.getPopupWidthPct(ctx)));
             lp.width = Math.round(screenWidthPx() * (pct / 100f));
-            lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            int hDp = Prefs.getPopupHeightDp(ctx);
+            lp.height = hDp > 0 ? dp(hDp) : WindowManager.LayoutParams.WRAP_CONTENT;
+            pillRoot.setMinimumHeight(hDp > 0 ? dp(hDp) : 0);
             FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) pillRoot.getLayoutParams();
             fp.width = FrameLayout.LayoutParams.MATCH_PARENT;
-            fp.height = FrameLayout.LayoutParams.WRAP_CONTENT;
+            fp.height = hDp > 0 ? dp(hDp) : FrameLayout.LayoutParams.WRAP_CONTENT;
             pillRoot.setLayoutParams(fp);
         }
         try { wm.updateViewLayout(touchWrapper, lp); } catch (Throwable ignored) {}
@@ -970,26 +1009,29 @@ public class DynamicNotchController {
         boolean dark = Prefs.isDarkPill(ctx);
         boolean glow = Prefs.isGlyphEnabled(ctx);
         int rad = dp(curMode == Mode.POPUP_NOTIF ? Prefs.getPopupRadiusDp(ctx) : Prefs.getRadiusDp(ctx));
-        outerGlow.setCornerRadius(rad + dp(2));
+        outerGlow.setCornerRadius(rad + dp(4));
         glassBody.setCornerRadius(rad);
+        shimmerLayer.setCornerRadius(rad);
         sheenLayer.setCornerRadius(rad);
 
+        // User-controlled translucent Liquid Glass opacity (default 68% so background softly peeks through!)
+        int alpha = Math.round((Math.max(35, Math.min(95, Prefs.getGlassOpacityPct(ctx))) / 100f) * 255f);
         int baseBg;
         try { baseBg = Color.parseColor(Prefs.getBgHex(ctx)); } catch (Throwable ignored) { baseBg = 0xFF06080D; }
-        int topBg = Color.argb(248, Math.min(255, Color.red(baseBg) + 18), Math.min(255, Color.green(baseBg) + 22), Math.min(255, Color.blue(baseBg) + 30));
-        int botBg = Color.argb(252, Color.red(baseBg), Color.green(baseBg), Color.blue(baseBg));
+        int topBg = Color.argb(Math.min(250, alpha + 18), Math.min(255, Color.red(baseBg) + 28), Math.min(255, Color.green(baseBg) + 34), Math.min(255, Color.blue(baseBg) + 46));
+        int botBg = Color.argb(alpha, Color.red(baseBg), Color.green(baseBg), Color.blue(baseBg));
 
         if (alignGuide) {
             glassBody.setColors(new int[] { topBg, botBg });
             glassBody.setStroke(dp(2), Color.parseColor("#5FE2FF"));
         } else if (dark) {
             glassBody.setColors(new int[] { topBg, botBg });
-            glassBody.setStroke(dp(1), glow ? 0x99FFFFFF : 0x3AFFFFFF);
-            sheenLayer.setColors(new int[] { 0x35FFFFFF, 0x00FFFFFF });
+            glassBody.setStroke(dp(1), glow ? 0xCCFFFFFF : 0x44FFFFFF);
+            sheenLayer.setColors(new int[] { 0x48FFFFFF, 0x00FFFFFF });
         } else {
-            glassBody.setColors(new int[] { 0xFAFFFFFF, 0xF5E7EDF5 });
-            glassBody.setStroke(dp(1), glow ? 0x885FE2FF : 0x2A000000);
-            sheenLayer.setColors(new int[] { 0x60FFFFFF, 0x00FFFFFF });
+            glassBody.setColors(new int[] { Color.argb(alpha, 255, 255, 255), Color.argb(Math.max(70, alpha - 14), 226, 236, 248) });
+            glassBody.setStroke(dp(1), glow ? 0xBB5FE2FF : 0x33000000);
+            sheenLayer.setColors(new int[] { 0x6EFFFFFF, 0x00FFFFFF });
         }
 
         if (!glow || "off".equals(Prefs.getBorderStyle(ctx))) {
@@ -1023,24 +1065,47 @@ public class DynamicNotchController {
     }
 
     private void startGlowBreath() {
-        glowAnim = ValueAnimator.ofFloat(0.38f, 1.0f);
-        glowAnim.setDuration(1700);
-        glowAnim.setRepeatMode(ValueAnimator.REVERSE);
+        glowAnim = ValueAnimator.ofFloat(0f, 1f);
+        glowAnim.setDuration(2400);
         glowAnim.setRepeatCount(ValueAnimator.INFINITE);
         glowAnim.addUpdateListener(a -> {
+            shimmerPhase = (float) a.getAnimatedValue();
             if (outerGlow == null || !Prefs.isGlyphEnabled(ctx)) return;
             String bs = Prefs.getBorderStyle(ctx);
-            if ("off".equals(bs)) { outerGlow.setColors(new int[] {0,0,0}); return; }
-            int al = Math.round(((float) a.getAnimatedValue()) * (curMode == Mode.HIDDEN ? 110 : 225));
+            if ("off".equals(bs)) {
+                outerGlow.setColors(new int[] {0,0,0});
+                if (shimmerLayer != null) shimmerLayer.setColors(new int[] {0,0,0});
+                return;
+            }
+            float wave = 0.5f + 0.5f * (float) Math.sin(shimmerPhase * Math.PI * 2.0);
+            int al = Math.round((0.55f + 0.45f * wave) * (curMode == Mode.HIDDEN ? (Prefs.getIdleGlowPct(ctx) * 2) : 235));
+            al = Math.max(0, Math.min(255, al));
+            int sAl = curMode == Mode.HIDDEN ? 0 : Math.round(28 + 38 * wave);
+
             if ("rainbow".equals(bs)) {
-                outerGlow.setColors(new int[] { Color.argb(al, 95, 226, 255), Color.argb(al, 180, 120, 255), Color.argb(al, 255, 65, 110) });
+                int c1 = Color.argb(al, 95, 226, 255);
+                int c2 = Color.argb(al, 180, 110, 255);
+                int c3 = Color.argb(al, 255, 55, 110);
+                outerGlow.setColors(wave > 0.5f ? new int[] {c1, c2, c3} : new int[] {c3, c1, c2});
+                if (shimmerLayer != null) shimmerLayer.setColors(new int[] {Color.argb(sAl, 95, 226, 255), Color.argb(sAl/3, 255, 255, 255), Color.argb(sAl, 215, 25, 33)});
             } else if ("crimson".equals(bs)) {
-                outerGlow.setColors(new int[] { Color.argb(al, 215, 25, 33), Color.argb(al, 255, 140, 140), Color.argb(al, 215, 25, 33) });
+                outerGlow.setColors(new int[] { Color.argb(al, 215, 25, 33), Color.argb(al, 255, 160, 160), Color.argb(al, 215, 25, 33) });
+                if (shimmerLayer != null) shimmerLayer.setColors(new int[] {Color.argb(sAl, 215, 25, 33), 0x0AFFFFFF, Color.argb(sAl/2, 255, 120, 120)});
             } else if ("emerald".equals(bs)) {
-                outerGlow.setColors(new int[] { Color.argb(al, 56, 217, 108), Color.argb(al, 160, 255, 210), Color.argb(al, 56, 217, 108) });
+                outerGlow.setColors(new int[] { Color.argb(al, 56, 217, 108), Color.argb(al, 175, 255, 220), Color.argb(al, 56, 217, 108) });
+                if (shimmerLayer != null) shimmerLayer.setColors(new int[] {Color.argb(sAl, 56, 217, 108), 0x0AFFFFFF, Color.argb(sAl/2, 95, 226, 255)});
             } else {
+                // True animated Liquid Glass iridescent sweep!
                 int r = Color.red(currentGlowColor), g = Color.green(currentGlowColor), b = Color.blue(currentGlowColor);
-                outerGlow.setColors(new int[] { Color.argb(al, r, g, b), Color.argb(Math.round(al*0.75f), 255, 255, 255), Color.argb(Math.round(al*0.85f), 215, 25, 33) });
+                int cA = Color.argb(al, r, g, b);
+                int cW = Color.argb(Math.round(al * 0.85f), 255, 255, 255);
+                int cR = Color.argb(Math.round(al * 0.78f), 190, 110, 255);
+                outerGlow.setColors(wave > 0.5f ? new int[] {cA, cW, cR} : new int[] {cR, cA, cW});
+                if (shimmerLayer != null) {
+                    shimmerLayer.setColors(wave > 0.5f
+                            ? new int[] { Color.argb(sAl, r, g, b), Color.argb(sAl/2, 255, 255, 255), Color.argb(sAl/3, 180, 110, 255) }
+                            : new int[] { Color.argb(sAl/3, 180, 110, 255), Color.argb(sAl, 255, 255, 255), Color.argb(sAl/2, r, g, b) });
+                }
             }
         });
         glowAnim.start();

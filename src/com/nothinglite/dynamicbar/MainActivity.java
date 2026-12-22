@@ -352,31 +352,57 @@ public class MainActivity extends Activity {
                 o.put("dropDp", Prefs.getPopupDropDp(MainActivity.this));
                 o.put("xDp", Prefs.getPopupXdp(MainActivity.this));
                 o.put("widthPct", Prefs.getPopupWidthPct(MainActivity.this));
+                o.put("heightDp", Prefs.getPopupHeightDp(MainActivity.this));
                 o.put("radiusDp", Prefs.getPopupRadiusDp(MainActivity.this));
                 o.put("sec", Prefs.getAutoHideSec(MainActivity.this));
+                o.put("idleGlowPct", Prefs.getIdleGlowPct(MainActivity.this));
+                o.put("glassOpacityPct", Prefs.getGlassOpacityPct(MainActivity.this));
                 return o.toString();
             } catch (Throwable ignored) { return "{}"; }
         }
 
         @JavascriptInterface
-        public void savePopupStudio(String pos, String anim, int dropDp, int xDp, int widthPct, int radiusDp, int sec, boolean previewNow) {
+        public void savePopupStudioV2(String pos, String anim, int dropDp, int xDp, int widthPct, int heightDp, int radiusDp, int sec, int idleGlowPct, int glassOpacityPct, boolean previewNow) {
             Prefs.get(MainActivity.this).edit()
                     .putString(Prefs.KEY_POPUP_POS, pos == null ? "top" : pos)
                     .putString(Prefs.KEY_POPUP_ANIM, anim == null ? "iphone_island" : anim)
-                    .putInt(Prefs.KEY_POPUP_DROP_DP, Math.max(0, Math.min(500, dropDp)))
+                    .putInt(Prefs.KEY_POPUP_DROP_DP, Math.max(0, Math.min(520, dropDp)))
                     .putInt(Prefs.KEY_POPUP_X_DP, Math.max(-60, Math.min(60, xDp)))
-                    .putInt(Prefs.KEY_POPUP_WIDTH, Math.max(65, Math.min(100, widthPct)))
-                    .putInt(Prefs.KEY_POPUP_RADIUS_DP, Math.max(8, Math.min(40, radiusDp)))
+                    .putInt(Prefs.KEY_POPUP_WIDTH, Math.max(60, Math.min(100, widthPct)))
+                    .putInt(Prefs.KEY_POPUP_HEIGHT_DP, heightDp <= 0 ? 0 : Math.max(64, Math.min(220, heightDp)))
+                    .putInt(Prefs.KEY_POPUP_RADIUS_DP, Math.max(8, Math.min(44, radiusDp)))
                     .putInt(Prefs.KEY_AUTO_HIDE_SEC, Math.max(2, Math.min(10, sec)))
+                    .putInt(Prefs.KEY_IDLE_GLOW_PCT, Math.max(0, Math.min(100, idleGlowPct)))
+                    .putInt(Prefs.KEY_GLASS_OPACITY_PCT, Math.max(35, Math.min(95, glassOpacityPct)))
                     .apply();
-            if (previewNow && DynamicNotchController.active != null) {
-                DynamicNotchController.active.showNotifPopup(
-                        getPackageName(),
-                        "POP-UP PREVIEW",
-                        (anim == null ? "iphone_island" : anim.replace("_", " ").toUpperCase()),
-                        "Position: " + (pos == null ? "top" : pos.toUpperCase()) + " · Y:" + dropDp + "dp · W:" + widthPct + "%",
-                        "", "#5FE2FF");
+            DynamicNotchController ctrl = DynamicNotchController.active;
+            if (ctrl != null) {
+                if (previewNow) {
+                    ctrl.updatePopupLivePreview(
+                            (anim == null ? "iphone_island" : anim.replace("_", " ").toUpperCase()),
+                            "Pos: " + (pos == null ? "top" : pos.toUpperCase()) + " · W:" + widthPct + "% · H:" + (heightDp <= 0 ? "Auto" : heightDp + "dp"));
+                } else {
+                    ctrl.applyInstantStyle(false);
+                }
             }
+        }
+
+        @JavascriptInterface
+        public void savePopupStudio(String pos, String anim, int dropDp, int xDp, int widthPct, int radiusDp, int sec, boolean previewNow) {
+            savePopupStudioV2(pos, anim, dropDp, xDp, widthPct, Prefs.getPopupHeightDp(MainActivity.this), radiusDp, sec,
+                    Prefs.getIdleGlowPct(MainActivity.this), Prefs.getGlassOpacityPct(MainActivity.this), previewNow);
+        }
+
+        @JavascriptInterface
+        public void setIdleGlowPct(int pct) {
+            Prefs.get(MainActivity.this).edit().putInt(Prefs.KEY_IDLE_GLOW_PCT, Math.max(0, Math.min(100, pct))).apply();
+            if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);
+        }
+
+        @JavascriptInterface
+        public void setGlassOpacityPct(int pct) {
+            Prefs.get(MainActivity.this).edit().putInt(Prefs.KEY_GLASS_OPACITY_PCT, Math.max(35, Math.min(95, pct))).apply();
+            if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);
         }
 
         @JavascriptInterface
@@ -387,11 +413,11 @@ public class MainActivity extends Activity {
                 boolean landscape, boolean swipeDismiss, boolean hideSensitive,
                 boolean musicFf, boolean sysRinger, boolean btPopup, boolean chargeAnim,
                 int titleSp, int subSp) {
+            // DO NOT clobber Pop-up Studio's saved width/drop/radius/height!
             Prefs.get(MainActivity.this).edit()
-                    .putInt(Prefs.KEY_POPUP_DROP_DP, Math.max(8, Math.min(90, popupDropDp)))
                     .putBoolean(Prefs.KEY_FACE_UNLOCK_ANIM, faceUnlockAnim)
                     .apply();
-            updateOverlayStyleV5(widthDp, heightDp, radiusDp, topDp, xDp, popupWidthPct,
+            updateOverlayStyleV5(widthDp, heightDp, Prefs.getRadiusDp(MainActivity.this), topDp, xDp, Prefs.getPopupWidthPct(MainActivity.this),
                     darkPill, glyph, hideIdle, autoHideSec, lockBar, bgHex, borderStyle, notifStyle,
                     landscape, swipeDismiss, hideSensitive, musicFf, sysRinger, btPopup, chargeAnim, titleSp, subSp);
         }
