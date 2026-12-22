@@ -22,6 +22,17 @@ import android.widget.TextView;
 
 public class LockBarActivity extends Activity {
 
+    public static volatile LockBarActivity activeInstance = null;
+
+    public static void dismissInstant() {
+        LockBarActivity inst = activeInstance;
+        if (inst != null) {
+            inst.runOnUiThread(() -> {
+                try { inst.finish(); inst.overridePendingTransition(0, 0); } catch (Throwable ignored) {}
+            });
+        }
+    }
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout pill;
     private String openKey = "";
@@ -34,6 +45,7 @@ public class LockBarActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        activeInstance = this;
 
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
@@ -111,12 +123,12 @@ public class LockBarActivity extends Activity {
             root.addView(pill, lp);
             setContentView(root);
 
-            pill.setTranslationY(-dp(28));
+            pill.setTranslationY(-dp(22));
             pill.setAlpha(0f);
-            pill.animate().translationY(0f).alpha(1f).setDuration(260)
-                    .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+            pill.animate().translationY(0f).alpha(1f).setDuration(150)
+                    .setInterpolator(new DecelerateInterpolator(1.8f)).start();
 
-            handler.postDelayed(this::collapseAndFinish, 3200);
+            handler.postDelayed(this::collapseAndFinish, 2200);
             return;
         }
 
@@ -226,8 +238,8 @@ public class LockBarActivity extends Activity {
         pill.setAlpha(0f);
         pill.animate()
                 .translationY(0f).alpha(1f)
-                .setDuration(280)
-                .setInterpolator(new DecelerateInterpolator(1.6f))
+                .setDuration(160)
+                .setInterpolator(new DecelerateInterpolator(1.8f))
                 .start();
 
         int hideMs = Math.max(2, Prefs.getAutoHideSec(this)) * 1000;
@@ -246,6 +258,7 @@ public class LockBarActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (activeInstance == this) activeInstance = null;
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }

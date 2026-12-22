@@ -125,11 +125,13 @@ public class DynamicNotchController {
             } else if (Intent.ACTION_POWER_CONNECTED.equals(act) && Prefs.isChargeAnim(ctx)) {
                 showNotifPopup(ctx.getPackageName(), "CHARGING", "Power Connected", "Fast charging active", "", "#38D96C");
             } else if (Intent.ACTION_USER_PRESENT.equals(act) && Prefs.isFaceUnlockAnim(ctx)) {
-                // Real unlock event (Face Unlock / Fingerprint / PIN)!
-                showFaceUnlockAnim();
+                // Kill any LockBarActivity FIRST so NEVER two pop-ups show at once!
+                LockBarActivity.dismissInstant();
+                showUnlockStyleInstant(Prefs.getUnlockStyle(ctx));
             } else if (Intent.ACTION_SCREEN_ON.equals(act) && Prefs.isFaceUnlockAnim(ctx)) {
                 KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
                 if (km != null && km.isKeyguardLocked()) {
+                    hideInstant();
                     try {
                         Intent li = new Intent(ctx, LockBarActivity.class);
                         li.putExtra("mode", "face_scan");
@@ -140,6 +142,38 @@ public class DynamicNotchController {
             }
         }
     };
+
+    public void hideInstant() {
+        handler.post(() -> {
+            hideAtMs = 0L;
+            if (touchWrapper != null) switchMode(Mode.HIDDEN, false);
+        });
+    }
+
+    /** Instant real unlock response (NO double pop-up, NO sluggish 900ms wait!). */
+    public void showUnlockStyleInstant(String style) {
+        final String s = (style == null || style.isEmpty()) ? "rgb_ring" : style;
+        handler.post(() -> {
+            LockBarActivity.dismissInstant();
+            if (touchWrapper == null || faceRing == null) return;
+            if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            faceRing.setStyle(s);
+            faceRing.startSpin();
+            faceRing.setUnlocked(false);
+            faceTitle.setText("UNLOCKED");
+            faceSub.setText("Verified ✓");
+            faceSub.setTextColor(Color.parseColor("#38D96C"));
+            setGlowHex("#38D96C");
+            hideAtMs = System.currentTimeMillis() + 1350L;
+            switchMode(Mode.FACE_UNLOCK, true);
+            handler.postDelayed(() -> {
+                if (curMode == Mode.FACE_UNLOCK && faceRing != null) {
+                    faceRing.setUnlocked(true);
+                    vib(10);
+                }
+            }, 180L);
+        });
+    }
 
     /** Plays user's selected Unlock style right below the camera cutout! */
     public void showFaceUnlockAnim() {
@@ -176,7 +210,7 @@ public class DynamicNotchController {
                 setGlowHex("nothing_red".equals(s) ? "#D71921" : "#5FE2FF");
             }
 
-            hideAtMs = System.currentTimeMillis() + 2400L;
+            hideAtMs = System.currentTimeMillis() + 1600L;
             switchMode(Mode.FACE_UNLOCK, true);
 
             if (!isLockPreview && !instantGreen) {
@@ -184,12 +218,12 @@ public class DynamicNotchController {
                     if (curMode == Mode.FACE_UNLOCK && faceRing != null) {
                         faceRing.setUnlocked(true);
                         faceTitle.setText("UNLOCKED");
-                        faceSub.setText("Face Recognized ✓");
+                        faceSub.setText("Verified ✓");
                         faceSub.setTextColor(Color.parseColor("#38D96C"));
                         setGlowHex("#38D96C");
-                        vib(12);
+                        vib(10);
                     }
-                }, 900L);
+                }, 380L);
             }
         });
     }
@@ -288,6 +322,7 @@ public class DynamicNotchController {
     /** Shows notification popup WITH REAL installed app icon (WhatsApp, Instagram, Gmail, etc.)! */
     public void showNotifPopup(String pkg, String app, String title, String text, String key, String accentHex) {
         handler.post(() -> {
+            LockBarActivity.dismissInstant();
             if (touchWrapper == null) return;
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
             popupApp = app == null ? "ALERT" : app;
@@ -797,17 +832,17 @@ public class DynamicNotchController {
         updateWindowBounds();
         int toW = lp.width;
 
-        // Silky drop-down slide animation emerging from JUST BELOW the camera cutout!
+        // Snappy flagship-fast drop-down slide animation!
         if (next == Mode.POPUP_NOTIF || next == Mode.FACE_UNLOCK || next == Mode.CONTROLS || next == Mode.MEDIA) {
-            pillRoot.setTranslationY(-dp(24));
-            pillRoot.setAlpha(0.15f);
-            pillRoot.animate().translationY(0f).alpha(1f).setDuration(260)
-                    .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+            pillRoot.setTranslationY(-dp(20));
+            pillRoot.setAlpha(0.25f);
+            pillRoot.animate().translationY(0f).alpha(1f).setDuration(150)
+                    .setInterpolator(new DecelerateInterpolator(1.8f)).start();
         } else {
             pillRoot.setTranslationY(0f);
         }
         widthAnim = ValueAnimator.ofInt(fromW, toW);
-        widthAnim.setDuration(next == Mode.HIDDEN ? 240 : 280);
+        widthAnim.setDuration(next == Mode.HIDDEN ? 150 : 170);
         widthAnim.setInterpolator(new DecelerateInterpolator(1.5f));
         widthAnim.addUpdateListener(a -> {
             if (touchWrapper == null || lp == null) return;

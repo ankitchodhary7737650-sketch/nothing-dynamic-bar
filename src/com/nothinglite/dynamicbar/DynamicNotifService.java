@@ -216,25 +216,29 @@ public class DynamicNotifService extends NotificationListenerService {
                 b.putExtra("accent", accent);
                 sendBroadcast(b);
 
-                // Direct instant call to active controller (Accessibility OR Fallback overlay!) with REAL app pkg for icon!
+                // STRICT SINGLE POP-UP RULE:
+                // - If locked & Lock Screen Glow Bar is enabled -> show ONLY LockBarActivity (hide overlay!)
+                // - Otherwise -> dismiss any LockBarActivity and show ONLY overlay controller!
+                KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+                boolean locked = km != null && km.isKeyguardLocked();
                 DynamicNotchController ctrl = DynamicNotchController.active;
-                if (ctrl != null) ctrl.showNotifPopup(pkg, appName, title, text, key, accent);
 
-                if (Prefs.isLockBarEnabled(this)) {
-                    KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
-                    if (km != null && km.isKeyguardLocked()) {
-                        try {
-                            Intent li = new Intent(this, LockBarActivity.class);
-                            li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                            li.putExtra("pkg", pkg);
-                            li.putExtra("app", appName);
-                            li.putExtra("title", title);
-                            li.putExtra("text", text);
-                            li.putExtra("key", key);
-                            li.putExtra("accent", accent);
-                            startActivity(li);
-                        } catch (Throwable ignored) {}
-                    }
+                if (locked && Prefs.isLockBarEnabled(this)) {
+                    if (ctrl != null) ctrl.hideInstant();
+                    try {
+                        Intent li = new Intent(this, LockBarActivity.class);
+                        li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        li.putExtra("pkg", pkg);
+                        li.putExtra("app", appName);
+                        li.putExtra("title", title);
+                        li.putExtra("text", text);
+                        li.putExtra("key", key);
+                        li.putExtra("accent", accent);
+                        startActivity(li);
+                    } catch (Throwable ignored) {}
+                } else {
+                    LockBarActivity.dismissInstant();
+                    if (ctrl != null) ctrl.showNotifPopup(pkg, appName, title, text, key, accent);
                 }
             }
 
