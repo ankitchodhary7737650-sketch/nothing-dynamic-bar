@@ -31,13 +31,14 @@ public final class Prefs {
 
     // New v4.0 video features
     public static final String KEY_BG_COLOR = "bar_bg_hex";
-    public static final String KEY_BORDER_STYLE = "bar_border_style"; // liquid | rainbow | crimson | emerald | off
+    public static final String KEY_BORDER_STYLE = "bar_border_style"; // liquid | neon_liquid | rainbow | crimson | emerald | off
     public static final String KEY_NOTIF_STYLE = "bar_notif_style";   // expanded | small
     public static final String KEY_SHOW_LANDSCAPE = "bar_landscape_v42";
     public static final String KEY_SWIPE_DISMISS = "bar_swipe_dismiss";
     public static final String KEY_HIDE_SENSITIVE = "bar_hide_sensitive";
     public static final String KEY_CALL_END_BTN = "bar_call_end_btn";
     public static final String KEY_MUSIC_FF = "bar_music_ff";
+    public static final String KEY_SHOW_LYRICS = "bar_show_lyrics";
     public static final String KEY_SYSTEM_RINGER = "bar_sys_ringer";
     public static final String KEY_BT_POPUP = "bar_bt_popup";
     public static final String KEY_BLOCKED_APPS = "bar_blocked_apps_csv";
@@ -98,6 +99,7 @@ public final class Prefs {
     public static boolean isHideSensitive(Context ctx) { return get(ctx).getBoolean(KEY_HIDE_SENSITIVE, false); }
     public static boolean isCallEndBtn(Context ctx) { return get(ctx).getBoolean(KEY_CALL_END_BTN, true); }
     public static boolean isMusicFf(Context ctx) { return get(ctx).getBoolean(KEY_MUSIC_FF, true); }
+    public static boolean isShowLyrics(Context ctx) { return get(ctx).getBoolean(KEY_SHOW_LYRICS, true); }
     public static boolean isSysRinger(Context ctx) { return get(ctx).getBoolean(KEY_SYSTEM_RINGER, true); }
     public static boolean isBtPopup(Context ctx) { return get(ctx).getBoolean(KEY_BT_POPUP, true); }
     public static int getTitleSp(Context ctx) { return get(ctx).getInt(KEY_TITLE_SP, 15); }

@@ -8,9 +8,25 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class RealDataFetcher {
+
+    private static final Pattern LRC_LINE_PAT = Pattern.compile("\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?](.*)");
+    private static final Map<String, JSONObject> LYRICS_CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<String, JSONObject>(24, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, JSONObject> eldest) {
+                    return size() > 30;
+                }
+            });
 
     private RealDataFetcher() {}
 
@@ -225,5 +241,149 @@ public final class RealDataFetcher {
         out.put("apkSizeKb", Math.round(apkSize / 1024.0));
         out.put("hasUpdate", !apkUrl.isEmpty() && isNewerVersion(tag, currentVersion));
         return out;
+    }
+
+    private static String cleanTrackQuery(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        s = s.replaceAll("\\s*\\([^)]*(?:from|official|video|audio|lyric|version|remix|remaster|feat|ft\\.)[^)]*\\)", "");
+        s = s.replaceAll("\\s*\\[[^]]*]", "");
+        s = s.replaceAll("\\s*-\\s*(?:Single|Remastered|Official|Audio|Video).*$", "");
+        return s.replaceAll("\\s+", " ").trim();
+    }
+
+    private static JSONArray parseLrcLines(String lrc) {
+        JSONArray arr = new JSONArray();
+        if (lrc == null || lrc.trim().isEmpty()) return arr;
+        List<double[]> times = new ArrayList<>();
+        List<String> texts = new ArrayList<>();
+        for (String rawLine : lrc.split("\\r?\\n")) {
+            Matcher m = LRC_LINE_PAT.matcher(rawLine.trim());
+            if (!m.matches()) continue;
+            double min = safeParseInt(m.group(1));
+            double sec = safeParseInt(m.group(2));
+            String fracStr = m.group(3);
+            double frac = 0.0;
+            if (fracStr != null && !fracStr.isEmpty()) {
+                frac = Double.parseDouble("0." + fracStr);
+            }
+            String txt = m.group(4) != null ? m.group(4).trim() : "";
+            if (txt.isEmpty()) continue;
+            times.add(new double[] { min * 60.0 + sec + frac, texts.size() });
+            texts.add(txt);
+        }
+        times.sort((a, b) -> Double.compare(a[0], b[0]));
+        for (double[] pair : times) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("t", Math.round(pair[0] * 100.0) / 100.0);
+                o.put("text", texts.get((int) pair[1]));
+                arr.put(o);
+            } catch (Throwable ignored) {}
+        }
+        return arr;
+    }
+
+    private static JSONObject formatLyricsRecord(JSONObject rec, String cacheKey) {
+        try {
+            String synced = rec.optString("syncedLyrics", "");
+            String plain = rec.optString("plainLyrics", "");
+            JSONObject out = new JSONObject();
+            out.put("key", cacheKey);
+            out.put("track", rec.optString("trackName", ""));
+            out.put("artist", rec.optString("artistName", ""));
+            JSONArray lrcArr = parseLrcLines(synced);
+            if (lrcArr.length() > 0) {
+                out.put("ok", true);
+                out.put("synced", true);
+                out.put("lines", lrcArr);
+                return out;
+            }
+            if (!plain.trim().isEmpty()) {
+                JSONArray pArr = new JSONArray();
+                for (String ln : plain.split("\\r?\\n")) {
+                    String t = ln.trim();
+                    if (!t.isEmpty()) pArr.put(t);
+                }
+                if (pArr.length() > 0) {
+                    out.put("ok", true);
+                    out.put("synced", false);
+                    out.put("plainLines", pArr);
+                    return out;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    /** Real no-API-key synced lyrics from LRCLIB (cached per song, honest empty state if unavailable). */
+    public static JSONObject fetchLyrics(String titleRaw, String artistRaw, long durationSec) {
+        String title = cleanTrackQuery(titleRaw);
+        String artist = artistRaw == null ? "" : artistRaw.split(",|&|feat\\.|ft\\.")[0].trim();
+        String cacheKey = (titleRaw == null ? "" : titleRaw.trim()) + "|" + (artistRaw == null ? "" : artistRaw.trim());
+        JSONObject cached = LYRICS_CACHE.get(cacheKey);
+        if (cached != null) return cached;
+
+        JSONObject fail = new JSONObject();
+        try {
+            fail.put("ok", false);
+            fail.put("key", cacheKey);
+            fail.put("msg", "Lyrics not found");
+        } catch (Throwable ignored) {}
+        if (title.isEmpty()) return fail;
+
+        try {
+            // 1) Try exact match endpoint first
+            if (!artist.isEmpty()) {
+                String getUrl = "https://lrclib.net/api/get?track_name="
+                        + URLEncoder.encode(title, "UTF-8")
+                        + "&artist_name=" + URLEncoder.encode(artist, "UTF-8");
+                try {
+                    JSONObject exact = new JSONObject(httpGet(getUrl));
+                    JSONObject res = formatLyricsRecord(exact, cacheKey);
+                    if (res != null && res.optBoolean("synced", false)) {
+                        LYRICS_CACHE.put(cacheKey, res);
+                        return res;
+                    }
+                } catch (Throwable ignored) {}
+            }
+
+            // 2) Fallback search endpoint — prefer synced lyrics & closest duration
+            String q = artist.isEmpty() ? title : (title + " " + artist);
+            String searchUrl = "https://lrclib.net/api/search?q=" + URLEncoder.encode(q, "UTF-8");
+            JSONArray hits = new JSONArray(httpGet(searchUrl));
+            JSONObject bestSynced = null;
+            double bestDiff = Double.MAX_VALUE;
+            JSONObject bestPlain = null;
+            for (int i = 0; i < Math.min(12, hits.length()); i++) {
+                JSONObject h = hits.optJSONObject(i);
+                if (h == null) continue;
+                boolean hasSync = !h.optString("syncedLyrics", "").trim().isEmpty();
+                boolean hasPlain = !h.optString("plainLyrics", "").trim().isEmpty();
+                if (hasSync) {
+                    double dur = h.optDouble("duration", 0);
+                    double diff = (durationSec > 0 && dur > 0) ? Math.abs(dur - durationSec) : 0;
+                    if (bestSynced == null || diff < bestDiff) {
+                        bestSynced = h;
+                        bestDiff = diff;
+                    }
+                } else if (hasPlain && bestPlain == null) {
+                    bestPlain = h;
+                }
+            }
+            JSONObject chosen = bestSynced != null ? bestSynced : bestPlain;
+            if (chosen != null) {
+                JSONObject res = formatLyricsRecord(chosen, cacheKey);
+                if (res != null) {
+                    LYRICS_CACHE.put(cacheKey, res);
+                    return res;
+                }
+            }
+        } catch (Throwable e) {
+            try { fail.put("msg", "Offline · No lyrics"); } catch (Throwable ignored) {}
+            return fail; // Don't negative-cache transient network error
+        }
+        LYRICS_CACHE.put(cacheKey, fail);
+        return fail;
     }
 }

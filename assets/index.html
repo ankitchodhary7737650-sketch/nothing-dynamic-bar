@@ -62,6 +62,45 @@
     --pill-chip: rgba(255, 255, 255, 0.14);
   }
 
+  /* Matching Neon Wave Liquid Glass theme (electric purple -> cyan -> magenta) */
+  [data-border-mode="neon_liquid"] {
+    --glow-c1: rgba(95, 226, 255, 0.82);
+    --glow-c2: rgba(156, 77, 255, 0.88);
+    --glow-c3: rgba(255, 79, 216, 0.82);
+    --pill-glass-top: rgba(34, 18, 68, 0.84);
+    --pill-glass-bot: rgba(11, 7, 28, 0.90);
+    --pill-border: rgba(156, 77, 255, 0.72);
+    --cyan: #8be9ff;
+  }
+  [data-border-mode="neon_liquid"] body::before { background: radial-gradient(circle, #9c4dff, transparent 70%); opacity: 0.56; }
+  [data-border-mode="neon_liquid"] body::after { background: radial-gradient(circle, #ff4fd8, transparent 70%); opacity: 0.52; }
+
+  .neon-spec { display: flex; align-items: flex-end; justify-content: center; gap: 2.5px; height: 20px; margin-bottom: 6px; }
+  .neon-spec span {
+    width: 3px; border-radius: 3px;
+    background: linear-gradient(180deg, #5fe2ff, #9c4dff, #ff4fd8);
+    animation: neonBar 0.9s infinite ease-in-out alternate;
+  }
+  .neon-spec.paused span { animation: none; height: 4px !important; opacity: 0.45; }
+  @keyframes neonBar { 0% { height: 4px; opacity: 0.65; } 100% { height: 19px; opacity: 1; } }
+
+  .music-split { display: flex; gap: 9px; align-items: center; }
+  .music-left { flex: 1.25; min-width: 0; }
+  .music-div { width: 1px; align-self: stretch; background: rgba(255,255,255,0.2); flex-shrink: 0; }
+  .music-lyrics { flex: 0.95; min-width: 0; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+  .lyr-cur { font-size: 10.5px; font-weight: 700; color: #fff; line-height: 1.25; }
+  .lyr-next { font-size: 9px; font-style: italic; color: rgba(255,255,255,0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lyr-far { font-size: 8.5px; font-style: italic; color: rgba(255,255,255,0.38); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .neon-play-btn {
+    flex: 0 0 38px !important; width: 38px !important; height: 38px !important; padding: 0 !important;
+    border-radius: 50% !important;
+    background: linear-gradient(135deg, rgba(156,77,255,0.52), rgba(255,79,216,0.45)) !important;
+    border: 2px solid #5fe2ff !important; color: #fff !important;
+    box-shadow: 0 0 14px rgba(156,77,255,0.65);
+  }
+  .time-row { display: flex; justify-content: space-between; font-family: var(--font-dot); font-size: 8.5px; color: var(--pill-muted); margin-top: 2px; }
+  .pfill.neon { background: linear-gradient(90deg, #5fe2ff, #9c4dff, #ff4fd8); }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
   html, body {
@@ -443,7 +482,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.8</span></div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.9</span></div>
         <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
@@ -515,9 +554,10 @@
     </div>
 
     <div class="sgroup">
-      <div class="shead"><span>Flashy Border Style</span></div>
-      <div class="sec-grid" style="grid-template-columns:repeat(5,1fr)">
+      <div class="shead"><span>Flashy Border &amp; Theme Style</span></div>
+      <div class="sec-grid" style="grid-template-columns:repeat(6,1fr)">
         <button class="seg-btn" data-border-opt="liquid">Liquid</button>
+        <button class="seg-btn" data-border-opt="neon_liquid" style="font-size:10px">Neon</button>
         <button class="seg-btn" data-border-opt="rainbow">RGB</button>
         <button class="seg-btn" data-border-opt="crimson">Red</button>
         <button class="seg-btn" data-border-opt="emerald">Green</button>
@@ -565,6 +605,7 @@
       <div class="trow"><span>Swipe Left/Right to Dismiss</span><div class="switch on" data-toggle="swipeDismiss"></div></div>
       <div class="trow"><span>Hide Sensitive Content</span><div class="switch" data-toggle="hideSensitive"></div></div>
       <div class="trow"><span>Music -10s / +10s Buttons</span><div class="switch on" data-toggle="musicFf"></div></div>
+      <div class="trow"><span>Music Live Synced Lyrics</span><div class="switch on" data-toggle="showLyrics"></div></div>
       <div class="trow"><span>Ring / Vibrate / Silent Popup</span><div class="switch on" data-toggle="sysRinger"></div></div>
       <div class="trow"><span>Bluetooth Connect Popup</span><div class="switch on" data-toggle="btPopup"></div></div>
       <div class="trow"><span>Charging Glow Popup</span><div class="switch" data-toggle="chargeAnim"></div></div>
@@ -614,7 +655,10 @@
     </div>
     <div class="native-grid">
       <button class="n-btn" id="testFaceBtn">Test Face Unlock</button>
-      <button class="n-btn" id="pinWidgetBtn">Add Home Widget</button>
+      <button class="n-btn" id="testMusicBtn">Test Music Bar</button>
+    </div>
+    <div class="native-grid">
+      <button class="n-btn" id="pinWidgetBtn" style="grid-column:1/-1">Add Home Screen Widget</button>
     </div>
   </div>
 
@@ -773,16 +817,17 @@
 
   const DEF = {
     width:118, height:34, popWidth:96, popupDrop:36, radius:26, topDp:4, xDp:0, hideSec:3,
-    theme:'dark', pillStyle:'obsidian', bgHex:'#06080D', borderStyle:'liquid', notifStyle:'expanded',
+    theme:'dark', pillStyle:'obsidian', bgHex:'#06080D', borderStyle:'neon_liquid', notifStyle:'expanded',
     titleSp:15, subSp:11,
     glow:true, faceUnlock:true, hideIdle:true, lockBar:true, landscape:false, swipeDismiss:true, hideSensitive:false,
-    musicFf:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
+    musicFf:true, showLyrics:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
   };
   let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v43_set')||'{}')) }; } catch { return { ...DEF }; } })();
   const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], popupDrop:[8,90], radius:[8,44], hideSec:[2,10], titleSp:[11,22], subSp:[9,16] };
   function saveSettings() {
     try { localStorage.setItem('ndb_v43_set', JSON.stringify(settings)); } catch {}
     if (B) {
+      if (B.setShowLyrics) B.setShowLyrics(!!settings.showLyrics);
       const darkPill = settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark';
       if (B.updateOverlayStyleV6) {
         B.updateOverlayStyleV6(
@@ -811,6 +856,7 @@
   const st = {
     mode: 'music', expanded: false,
     media: { active: false },
+    lyricsKey: '', lyricsData: null, lyricsLoading: false,
     call: null, delivery: null, nav: null, sportNotif: null, notifs: [],
     weather: null, weatherErr: '', weatherLoading: false,
     league: 'epl', sports: null, sportsErr: '', sportsLoading: false,
@@ -846,6 +892,7 @@
     const eff = settings.theme === 'auto' ? (sysDark ? 'dark' : 'light') : settings.theme;
     root.setAttribute('data-theme', eff);
     root.setAttribute('data-pill-style', settings.pillStyle);
+    root.setAttribute('data-border-mode', settings.borderStyle || 'liquid');
     root.style.setProperty('--bar-width', `${Math.max(150, settings.width)}px`);
     root.style.setProperty('--bar-radius', `${settings.radius}px`);
     appRoot.classList.toggle('glow-on', settings.glow);
@@ -881,11 +928,50 @@
 
   window.onWeatherData = (d) => { st.weatherLoading = false; if (d && d.ok) { st.weather = d; st.weatherErr = ''; } else st.weatherErr = (d&&d.error)||'Failed'; renderAll(); };
   window.onSportsData = (d) => { st.sportsLoading = false; if (d && d.ok) { st.sports = d; st.sportsErr = ''; } else st.sportsErr = (d&&d.error)||'Failed'; renderAll(); };
+  window.onLyricsData = (d) => {
+    st.lyricsLoading = false;
+    if (d && d.key === st.lyricsKey) { st.lyricsData = d; renderAll(); }
+  };
+
+  function maybeFetchLyrics(m) {
+    if (!m || !m.active || !settings.showLyrics || !B || !B.fetchLyricsAsync) return;
+    const key = `${(m.title||'').trim()}|${(m.artist||'').trim()}`;
+    if (!m.title || key === st.lyricsKey) return;
+    st.lyricsKey = key;
+    st.lyricsData = null;
+    st.lyricsLoading = true;
+    try { B.fetchLyricsAsync(m.title || '', m.artist || '', m.durationSec || 0); } catch {}
+  }
+
+  function currentLyricLines(posSec) {
+    if (st.lyricsLoading) return ['Finding lyrics...', '', ''];
+    const d = st.lyricsData;
+    if (!d) return ['Live lyrics ready', '', ''];
+    if (!d.ok) return [d.msg || 'Lyrics not found', 'No LRC online', ''];
+    if (d.synced && Array.isArray(d.lines) && d.lines.length) {
+      let idx = 0;
+      const p = (posSec || 0) + 0.35;
+      for (let i = 0; i < d.lines.length; i++) {
+        if ((d.lines[i].t || 0) <= p) idx = i; else break;
+      }
+      return [
+        (d.lines[idx] && d.lines[idx].text) || '',
+        (d.lines[idx+1] && d.lines[idx+1].text) || '',
+        (d.lines[idx+2] && d.lines[idx+2].text) || '',
+      ];
+    }
+    if (Array.isArray(d.plainLines) && d.plainLines.length) {
+      const idx = Math.min(d.plainLines.length - 1, Math.floor((posSec || 0) / 4) % d.plainLines.length);
+      return [d.plainLines[idx] || '', d.plainLines[idx+1] || '', d.plainLines[idx+2] || ''];
+    }
+    return ['Lyrics not available', '', ''];
+  }
 
   function pullReal() {
     if (!B) return;
     try {
       st.media = safeJson(B.getActiveMediaJson(), { active: false });
+      maybeFetchLyrics(st.media);
       st.call = safeJson(B.getActiveCallJson(), null);
       st.delivery = safeJson(B.getActiveDeliveryJson(), null);
       st.nav = safeJson(B.getActiveNavJson(), null);
@@ -978,17 +1064,39 @@
         const pct = (m.active && m.durationSec>0) ? Math.min(100, m.positionSec*100/m.durationSec) : 0;
         let artUrl = '';
         if (m.active && B && B.getActiveMediaArtDataUrl) { try { artUrl = B.getActiveMediaArtDataUrl() || ''; } catch {} }
-        const artBg = artUrl ? `<div style="position:relative;border-radius:16px;overflow:hidden;padding:10px;background:rgba(0,0,0,0.45)"><img src="${artUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.35;filter:blur(6px);pointer-events:none"><div style="position:relative;z-index:2">` : '<div>';
-        const artEnd = artUrl ? '</div></div>' : '</div>';
-        body = `${hdr('NOW PLAYING')}
+        const specSpans = Array.from({length:20}, (_,i)=>`<span style="animation-delay:${(i*0.09).toFixed(2)}s"></span>`).join('');
+        const [l0, l1, l2] = currentLyricLines(m.positionSec || 0);
+        const cardStyle = `position:relative;border-radius:18px;overflow:hidden;padding:10px;border:1px solid rgba(156,77,255,0.45);background:linear-gradient(135deg,rgba(28,16,58,0.82),rgba(10,12,28,0.9))`;
+        const artOverlay = artUrl ? `<img src="${artUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.28;filter:blur(7px);pointer-events:none">` : '';
+        body = `${hdr('NEON MUSIC · LIVE LYRICS')}
           ${!st.notifOk ? `<div class="empty-box">Spotify / YouTube Music ke liye Notification Access ON karein.</div><div class="exp-btns"><button class="pbtn primary" data-action="open-notif-perm">Allow Access</button></div>`
-          : m.active ? `${artBg}<div class="exp-row" style="gap:10px">
-              ${artUrl ? `<img src="${artUrl}" style="width:44px;height:44px;border-radius:11px;object-fit:cover;border:1px solid rgba(255,255,255,0.3);flex-shrink:0">` : ''}
-              <div style="min-width:0;flex:1"><div class="exp-title">${esc(m.title)}</div><div class="exp-muted">${esc(m.artist||m.pkg)}</div></div>${eqHtml(!m.playing)}
-            </div>
-            ${m.durationSec>0?`<div class="ptrack"><div class="pfill" style="width:${pct}%"></div></div>`:''}
-            <div class="exp-btns"><button class="pbtn round" data-action="m-prev">‹</button><button class="pbtn primary" data-action="m-pp">${m.playing?'Pause':'Play'}</button><button class="pbtn round" data-action="m-next">›</button><button class="pbtn" data-action="m-open">Open</button></div>${artEnd}`
-          : `<div class="empty-box">Music chalao — real album art aur beat-reactive Liquid Glass glow yahan aayega!</div><div class="exp-btns"><button class="pbtn primary" data-action="m-pp">Resume Media</button></div>`}`;
+          : m.active ? `<div style="${cardStyle}">${artOverlay}<div style="position:relative;z-index:2">
+              <div class="neon-spec ${m.playing?'':'paused'}">${specSpans}</div>
+              <div class="music-split">
+                <div class="music-left">
+                  <div class="exp-row" style="gap:8px;justify-content:flex-start">
+                    ${artUrl ? `<img src="${artUrl}" style="width:42px;height:42px;border-radius:11px;object-fit:cover;border:1.5px solid rgba(95,226,255,0.65);flex-shrink:0">` : `<div class="item-badge" style="width:42px;height:42px;border-radius:11px">♪</div>`}
+                    <div style="min-width:0;flex:1"><div class="exp-title" style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.title)}</div><div class="exp-muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.artist||m.pkg)}</div></div>
+                  </div>
+                  <div class="ptrack" style="margin-top:7px"><div class="pfill neon" style="width:${pct}%"></div></div>
+                  <div class="time-row"><span>${fmt(m.positionSec||0)}</span><span>${m.durationSec>0?fmt(m.durationSec):'--:--'}</span></div>
+                  <div class="exp-btns" style="margin-top:6px;align-items:center">
+                    <button class="pbtn round" data-action="m-prev">‹‹</button>
+                    <button class="pbtn neon-play-btn" data-action="m-pp">${m.playing?'❚❚':'▶'}</button>
+                    <button class="pbtn round" data-action="m-next">››</button>
+                    <button class="pbtn" style="height:30px;font-size:10px" data-action="m-open">App</button>
+                  </div>
+                </div>
+                ${settings.showLyrics ? `<div class="music-div"></div>
+                <div class="music-lyrics">
+                  <div class="lyr-cur">${esc(l0)}</div>
+                  <div class="lyr-next">${esc(l1)}</div>
+                  <div class="lyr-far">${esc(l2)}</div>
+                </div>` : ''}
+              </div>
+            </div></div>
+            <div class="exp-btns"><button class="pbtn primary" data-action="m-test-bar">Show on Dynamic Bar</button></div>`
+          : `<div style="${cardStyle}"><div class="neon-spec paused">${specSpans}</div><div class="empty-box" style="background:rgba(255,255,255,0.06)">Music chalao — dancing Neon Wave glow, real album art aur live synced lyrics right side me aayenge!</div></div><div class="exp-btns"><button class="pbtn primary" data-action="m-pp">Resume Media</button><button class="pbtn" data-action="m-test-bar">Test Music Bar</button></div>`}`;
         break;
       }
       case 'call':
@@ -1134,6 +1242,7 @@
       case 'm-next': if (B) B.mediaAction('next'); setTimeout(pullReal, 300); break;
       case 'm-prev': if (B) B.mediaAction('prev'); setTimeout(pullReal, 300); break;
       case 'm-open': if (B && st.media.pkg) B.openAppByPackage(st.media.pkg); break;
+      case 'm-test-bar': if (B && B.testMusicOverlay) B.testMusicOverlay(); break;
       case 'call-ans': if (B && st.call) B.answerCall(st.call.key); break;
       case 'call-dec': if (B && st.call) B.declineCall(st.call.key); break;
       case 'call-open': if (B && st.call) B.openNotif(st.call.key); break;
@@ -1201,6 +1310,12 @@
     saveSettings();
     vib(10);
     if (B && B.testFaceUnlock) B.testFaceUnlock();
+  });
+  document.getElementById('testMusicBtn').addEventListener('click', () => {
+    saveSettings();
+    vib(10);
+    if (B && B.testMusicOverlay) B.testMusicOverlay();
+    st.mode = 'music'; st.expanded = true; renderAll();
   });
 
   // DEDICATED LOCK & UNLOCK ANIMATIONS STUDIO PAGE
@@ -1505,6 +1620,7 @@
 
   // Load real saved values from Android SharedPreferences on boot so nothing resets!
   loadPopupStudio();
+  if (B && B.isShowLyrics) { try { settings.showLyrics = !!B.isShowLyrics(); } catch {} }
   applySettings();
   window.syncNativeStatus();
 })();

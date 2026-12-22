@@ -503,6 +503,18 @@ public class MainActivity extends Activity {
             Prefs.get(MainActivity.this).edit().putString(Prefs.KEY_BLOCKED_APPS, csv == null ? "" : csv.trim()).apply();
         }
 
+        // Allow direct testing of the Neon Liquid Music bar from inside the app!
+        @JavascriptInterface
+        public void testMusicOverlay() {
+            runOnUiThread(() -> {
+                if (DynamicNotchController.active != null) {
+                    DynamicNotchController.active.showMusicPopup();
+                } else {
+                    Toast.makeText(MainActivity.this, "Pehle Floating Bar / Accessibility ON karo", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
         @JavascriptInterface
         public void testPopup() {
             runOnUiThread(() -> {
@@ -566,6 +578,23 @@ public class MainActivity extends Activity {
         // REAL Media
         @JavascriptInterface
         public String getActiveMediaJson() { return DynamicNotifService.getActiveMediaJson(MainActivity.this).toString(); }
+
+        @JavascriptInterface
+        public boolean isShowLyrics() { return Prefs.isShowLyrics(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setShowLyrics(boolean show) {
+            Prefs.get(MainActivity.this).edit().putBoolean(Prefs.KEY_SHOW_LYRICS, show).apply();
+            if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);
+        }
+
+        @JavascriptInterface
+        public void fetchLyricsAsync(String title, String artist, long durationSec) {
+            new Thread(() -> {
+                JSONObject res = RealDataFetcher.fetchLyrics(title, artist, durationSec);
+                evalJs("window.onLyricsData && window.onLyricsData(" + res.toString() + ");");
+            }).start();
+        }
 
         @JavascriptInterface
         public String getActiveMediaArtDataUrl() {

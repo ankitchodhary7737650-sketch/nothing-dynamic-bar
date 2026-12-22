@@ -9,11 +9,14 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Outline;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
+import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.view.ViewOutlineProvider;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
@@ -44,6 +47,7 @@ import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.Locale;
@@ -71,10 +75,18 @@ public class DynamicNotchController {
     private FaceUnlockView faceRing;
     private TextView faceTitle, faceSub;
     private ImageView nAppIcon, mArtThumb, mArtBg;
+    private DancingWaveView auraWave, mSpectrum, mMiniWave;
     private TextView nKicker, nTitle, nText, nBtnOpen, nBtnClear, nBtnClose;
+    private LinearLayout nActsRow, cRow3, mMainSplit, mCenterCol, mLyricsCol, mTimeRow, mBtnRow, mTopHdrRow;
+    private View mLyricsDivider;
+    private LinearLayout[] cTileRows = new LinearLayout[3];
     private boolean isCallPopup = false;
-    private int musicCol1 = Color.parseColor("#5FE2FF"), musicCol2 = Color.parseColor("#D71921");
+    private int musicCol1 = Color.parseColor("#5FE2FF"), musicCol2 = Color.parseColor("#9C4DFF");
     private String lastArtTitle = "";
+    private String lastLyricsKey = "";
+    private volatile JSONObject currentLyrics = null;
+    private volatile boolean lyricsFetching = false;
+    private boolean lastMediaPlaying = false;
 
     // Liquid Glass Quick Controls tiles (exact Nothing OS style)
     private FrameLayout tileTorch, tileRing, tileWifi, tileBt, tileAir, tileLoc,
@@ -83,7 +95,8 @@ public class DynamicNotchController {
     private TextView cMusicBtn, cOpenApp, cClose;
     private SeekBar cVolSeek;
 
-    private TextView mTitle, mArtist, mRw10, mPrev, mPlay, mNext, mFf10, mOpen, mClose;
+    private TextView mKick, mTitle, mArtist, mTimeCur, mTimeTot, mRw10, mPrev, mPlay, mNext, mFf10, mOpen, mLrcBtn, mClose;
+    private TextView mLyricCurr, mLyricNext1, mLyricNext2;
     private ProgressBar mProgress;
     private TextView alignText;
     private WindowManager.LayoutParams lp;
@@ -141,6 +154,17 @@ public class DynamicNotchController {
         handler.post(() -> {
             hideAtMs = 0L;
             if (touchWrapper != null) switchMode(Mode.HIDDEN, false);
+        });
+    }
+
+    /** Opens the Neon Liquid Glass Music Dynamic Bar (with live spectrum & synced lyrics). */
+    public void showMusicPopup() {
+        handler.post(() -> {
+            LockBarActivity.dismissInstant();
+            if (touchWrapper == null) return;
+            if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            updateMediaUi();
+            switchMode(Mode.MEDIA, true);
         });
     }
 
@@ -613,8 +637,8 @@ public class DynamicNotchController {
         nTop.addView(nBtnClose, clp);
         notifBox.addView(nTop);
 
-        LinearLayout nActs = new LinearLayout(ctx);
-        nActs.setOrientation(LinearLayout.HORIZONTAL);
+        nActsRow = new LinearLayout(ctx);
+        nActsRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams actWrapLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         actWrapLp.topMargin = dp(8);
@@ -641,9 +665,9 @@ public class DynamicNotchController {
         LinearLayout.LayoutParams nlp1 = new LinearLayout.LayoutParams(0, dp(31), 1f);
         LinearLayout.LayoutParams nlp2 = new LinearLayout.LayoutParams(0, dp(31), 1f);
         nlp2.setMarginStart(dp(6));
-        nActs.addView(nBtnOpen, nlp1);
-        nActs.addView(nBtnClear, nlp2);
-        notifBox.addView(nActs, actWrapLp);
+        nActsRow.addView(nBtnOpen, nlp1);
+        nActsRow.addView(nBtnClear, nlp2);
+        notifBox.addView(nActsRow, actWrapLp);
         pillRoot.addView(notifBox);
 
         // 3) QUICK CONTROLS PANEL — EXACT NOTHING OS × LIQUID GLASS SQUIRCLE ICON TILES!
@@ -685,9 +709,12 @@ public class DynamicNotchController {
         tileCalc = makeGlassTile(R.drawable.ic_lg_calc, "Calc", v -> launchCalculator(), null);
         tileSet = makeGlassTile(R.drawable.ic_lg_settings, "Settings", v -> openPanel("settings"), null);
 
-        controlsBox.addView(makeTileRow(tileTorch, tileRing, tileWifi, tileBt));
-        controlsBox.addView(makeTileRow(tileAir, tileLoc, tileHot, tileSun));
-        controlsBox.addView(makeTileRow(tileMoon, tileCam, tileCalc, tileSet));
+        cTileRows[0] = makeTileRow(tileTorch, tileRing, tileWifi, tileBt);
+        cTileRows[1] = makeTileRow(tileAir, tileLoc, tileHot, tileSun);
+        cTileRows[2] = makeTileRow(tileMoon, tileCam, tileCalc, tileSet);
+        controlsBox.addView(cTileRows[0]);
+        controlsBox.addView(cTileRows[1]);
+        controlsBox.addView(cTileRows[2]);
 
         cVolSeek = new SeekBar(ctx);
         cVolSeek.setMax(100);
@@ -709,94 +736,256 @@ public class DynamicNotchController {
         slp.topMargin = dp(8);
         controlsBox.addView(cVolSeek, slp);
 
-        LinearLayout row3 = new LinearLayout(ctx);
-        row3.setOrientation(LinearLayout.HORIZONTAL);
+        cRow3 = new LinearLayout(ctx);
+        cRow3.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams r3lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34));
         r3lp.topMargin = dp(5);
         cMusicBtn = makeChip("♪ Music");
         cMusicBtn.setOnClickListener(v -> { updateMediaUi(); switchMode(Mode.MEDIA, true); });
         cOpenApp = makeChip("Open App");
         cOpenApp.setOnClickListener(v -> { hideToBlankCamera(); openMainApp(); });
-        row3.addView(cMusicBtn, weighted(0));
-        row3.addView(cOpenApp, weighted(6));
-        controlsBox.addView(row3, r3lp);
+        cRow3.addView(cMusicBtn, weighted(0));
+        cRow3.addView(cOpenApp, weighted(6));
+        controlsBox.addView(cRow3, r3lp);
         pillRoot.addView(controlsBox);
 
-        // 4) MUSIC PLAYER BOX (with translucent real album art background + beat-reactive Liquid Glass glow!)
+        // 4) NEON LIQUID GLASS MUSIC PLAYER BOX (Dancing Spectrum + Album Art + Center Controls + Right Live Synced Lyrics!)
         mediaBox = new LinearLayout(ctx);
         mediaBox.setOrientation(LinearLayout.VERTICAL);
+        mediaBox.setGravity(Gravity.CENTER_VERTICAL);
         mediaBox.setVisibility(View.GONE);
-        LinearLayout mTop = new LinearLayout(ctx);
-        mTop.setGravity(Gravity.CENTER_VERTICAL);
 
+        // Top dancing spectrum equalizer bar (matches uploaded neon reference image!)
+        mSpectrum = new DancingWaveView(ctx, DancingWaveView.MODE_SPECTRUM);
+        LinearLayout.LayoutParams specLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(22));
+        specLp.bottomMargin = dp(4);
+        mediaBox.addView(mSpectrum, specLp);
+
+        // Main Horizontal Split: [Album Art] | [Center Info + Progress + Controls] | [Right Live Synced Lyrics]
+        mMainSplit = new LinearLayout(ctx);
+        mMainSplit.setOrientation(LinearLayout.HORIZONTAL);
+        mMainSplit.setGravity(Gravity.CENTER_VERTICAL);
+
+        // Left Rounded Album Art Thumbnail
         mArtThumb = new ImageView(ctx);
         mArtThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
         mArtThumb.setBackgroundResource(R.drawable.lg_icon_frame);
         mArtThumb.setPadding(dp(2), dp(2), dp(2), dp(2));
-        LinearLayout.LayoutParams atlp = new LinearLayout.LayoutParams(dp(44), dp(44));
+        mArtThumb.setClipToOutline(true);
+        mArtThumb.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(12));
+            }
+        });
+        LinearLayout.LayoutParams atlp = new LinearLayout.LayoutParams(dp(64), dp(64));
         atlp.setMarginEnd(dp(10));
-        mTop.addView(mArtThumb, atlp);
+        mMainSplit.addView(mArtThumb, atlp);
 
-        LinearLayout mInfoCol = new LinearLayout(ctx);
-        mInfoCol.setOrientation(LinearLayout.VERTICAL);
-        TextView mKick = new TextView(ctx);
+        // Center Column: Header + Title/Artist + Progress/Time + Playback Controls
+        mCenterCol = new LinearLayout(ctx);
+        mCenterCol.setOrientation(LinearLayout.VERTICAL);
+        mCenterCol.setGravity(Gravity.CENTER_VERTICAL);
+
+        mTopHdrRow = new LinearLayout(ctx);
+        mTopHdrRow.setOrientation(LinearLayout.HORIZONTAL);
+        mTopHdrRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout mTextStack = new LinearLayout(ctx);
+        mTextStack.setOrientation(LinearLayout.VERTICAL);
+        mKick = new TextView(ctx);
         mKick.setText("● NOW PLAYING");
         mKick.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        mKick.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
+        mKick.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.2f);
         mKick.setTextColor(Color.parseColor("#5FE2FF"));
-        mInfoCol.addView(mKick);
-        mTop.addView(mInfoCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        mClose = makeChip("×");
-        mClose.setOnClickListener(v -> hideToBlankCamera());
-        mTop.addView(mClose, new LinearLayout.LayoutParams(dp(28), dp(28)));
-        mediaBox.addView(mTop);
+        mKick.setSingleLine(true);
+        mTextStack.addView(mKick);
 
         mTitle = new TextView(ctx);
-        mTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        mTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         mTitle.setSingleLine(true);
         mTitle.setEllipsize(TextUtils.TruncateAt.END);
-        mTitle.setPadding(0, dp(2), 0, 0);
-        mInfoCol.addView(mTitle);
+        mTextStack.addView(mTitle);
 
         mArtist = new TextView(ctx);
-        mArtist.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        mArtist.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         mArtist.setSingleLine(true);
         mArtist.setEllipsize(TextUtils.TruncateAt.END);
-        mInfoCol.addView(mArtist);
+        mTextStack.addView(mArtist);
 
+        mTopHdrRow.addView(mTextStack, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        mLrcBtn = makeChip("LRC");
+        mLrcBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.2f);
+        mLrcBtn.setPadding(dp(5), dp(2), dp(5), dp(2));
+        mLrcBtn.setOnClickListener(v -> {
+            boolean next = !Prefs.isShowLyrics(ctx);
+            Prefs.get(ctx).edit().putBoolean(Prefs.KEY_SHOW_LYRICS, next).apply();
+            vib(8);
+            refreshColors(false);
+            updateWindowBounds();
+        });
+        LinearLayout.LayoutParams lrcLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(22));
+        lrcLp.setMarginStart(dp(4));
+        mTopHdrRow.addView(mLrcBtn, lrcLp);
+
+        mClose = makeChip("×");
+        mClose.setPadding(0, 0, 0, 0);
+        mClose.setOnClickListener(v -> hideToBlankCamera());
+        LinearLayout.LayoutParams mcLp = new LinearLayout.LayoutParams(dp(24), dp(24));
+        mcLp.setMarginStart(dp(4));
+        mTopHdrRow.addView(mClose, mcLp);
+        mCenterCol.addView(mTopHdrRow);
+
+        // Gradient Progress Bar (Cyan -> Violet -> Pink)
         mProgress = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
         mProgress.setMax(100);
+        GradientDrawable pTrack = new GradientDrawable();
+        pTrack.setCornerRadius(dp(4));
+        pTrack.setColor(0x38FFFFFF);
+        GradientDrawable pFill = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { Color.parseColor("#5FE2FF"), Color.parseColor("#9C4DFF"), Color.parseColor("#FF4FD8") });
+        pFill.setCornerRadius(dp(4));
+        LayerDrawable pbLd = new LayerDrawable(new Drawable[] {
+                pTrack, new ClipDrawable(pFill, Gravity.LEFT, ClipDrawable.HORIZONTAL)
+        });
+        pbLd.setId(0, android.R.id.background);
+        pbLd.setId(1, android.R.id.progress);
+        mProgress.setProgressDrawable(pbLd);
         LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4));
-        pblp.bottomMargin = dp(8);
-        mediaBox.addView(mProgress, pblp);
+        pblp.topMargin = dp(5);
+        mCenterCol.addView(mProgress, pblp);
 
-        LinearLayout mRow = new LinearLayout(ctx);
-        mRow.setOrientation(LinearLayout.HORIZONTAL);
+        mTimeRow = new LinearLayout(ctx);
+        mTimeRow.setOrientation(LinearLayout.HORIZONTAL);
+        mTimeCur = new TextView(ctx);
+        mTimeCur.setText("00:00");
+        mTimeCur.setTypeface(Typeface.MONOSPACE);
+        mTimeCur.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.2f);
+        mTimeCur.setTextColor(0xBBFFFFFF);
+        mTimeTot = new TextView(ctx);
+        mTimeTot.setText("00:00");
+        mTimeTot.setTypeface(Typeface.MONOSPACE);
+        mTimeTot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.2f);
+        mTimeTot.setTextColor(0x99FFFFFF);
+        mTimeTot.setGravity(Gravity.END);
+        mTimeRow.addView(mTimeCur, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        mTimeRow.addView(mTimeTot, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        trLp.topMargin = dp(1);
+        trLp.bottomMargin = dp(4);
+        mCenterCol.addView(mTimeRow, trLp);
+
+        // Playback Controls Row (ALWAYS 100% visible & auto-scaled at ANY height/width!)
+        mBtnRow = new LinearLayout(ctx);
+        mBtnRow.setOrientation(LinearLayout.HORIZONTAL);
+        mBtnRow.setGravity(Gravity.CENTER);
         mRw10 = makeChip("-10");
+        mRw10.setPadding(dp(2), 0, dp(2), 0);
         mRw10.setOnClickListener(v -> seekDelta(-10000));
         mPrev = makeChip("‹‹");
+        mPrev.setPadding(dp(2), 0, dp(2), 0);
         mPrev.setOnClickListener(v -> mediaAction("prev"));
-        mPlay = makeChip("⏯");
+        mPlay = makeChip("▶");
+        mPlay.setPadding(0, 0, 0, 0);
         mPlay.setOnClickListener(v -> mediaAction("playpause"));
         mNext = makeChip("››");
+        mNext.setPadding(dp(2), 0, dp(2), 0);
         mNext.setOnClickListener(v -> mediaAction("next"));
         mFf10 = makeChip("+10");
+        mFf10.setPadding(dp(2), 0, dp(2), 0);
         mFf10.setOnClickListener(v -> seekDelta(10000));
         mOpen = makeChip("App");
+        mOpen.setPadding(dp(2), 0, dp(2), 0);
         mOpen.setOnClickListener(v -> { hideToBlankCamera(); openMediaOrMain(); });
-        View[] mBtns = { mRw10, mPrev, mPlay, mNext, mFf10, mOpen };
-        for (int i = 0; i < mBtns.length; i++) mRow.addView(mBtns[i], weighted(i == 0 ? 0 : 4));
-        mediaBox.addView(mRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)));
+
+        mBtnRow.addView(mRw10, weighted(0));
+        mBtnRow.addView(mPrev, weighted(3));
+        mBtnRow.addView(mPlay, weighted(4));
+        mBtnRow.addView(mNext, weighted(4));
+        mBtnRow.addView(mFf10, weighted(3));
+        mBtnRow.addView(mOpen, weighted(3));
+        mCenterCol.addView(mBtnRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34)));
+
+        mMainSplit.addView(mCenterCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.35f));
+
+        // Subtle glass vertical divider before Lyrics panel
+        mLyricsDivider = new View(ctx);
+        mLyricsDivider.setBackgroundColor(0x38FFFFFF);
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(dp(1), dp(68));
+        divLp.setMarginStart(dp(8));
+        divLp.setMarginEnd(dp(8));
+        mMainSplit.addView(mLyricsDivider, divLp);
+
+        // Right Column: REAL Live Synced Lyrics + Mini Dancing Waveform
+        mLyricsCol = new LinearLayout(ctx);
+        mLyricsCol.setOrientation(LinearLayout.VERTICAL);
+        mLyricsCol.setGravity(Gravity.CENTER);
+        mLyricsCol.setOnClickListener(v -> { hideToBlankCamera(); openMediaOrMain(); });
+
+        mLyricCurr = new TextView(ctx);
+        mLyricCurr.setText("Play music");
+        mLyricCurr.setTextColor(Color.WHITE);
+        mLyricCurr.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        mLyricCurr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        mLyricCurr.setGravity(Gravity.CENTER);
+        mLyricCurr.setMaxLines(2);
+        mLyricCurr.setEllipsize(TextUtils.TruncateAt.END);
+        mLyricsCol.addView(mLyricCurr);
+
+        mLyricNext1 = new TextView(ctx);
+        mLyricNext1.setText("Synced lyrics...");
+        mLyricNext1.setTextColor(0xAAFFFFFF);
+        mLyricNext1.setTypeface(Typeface.SANS_SERIF, Typeface.ITALIC);
+        mLyricNext1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
+        mLyricNext1.setGravity(Gravity.CENTER);
+        mLyricNext1.setMaxLines(1);
+        mLyricNext1.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams n1Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        n1Lp.topMargin = dp(2);
+        mLyricsCol.addView(mLyricNext1, n1Lp);
+
+        mLyricNext2 = new TextView(ctx);
+        mLyricNext2.setText("");
+        mLyricNext2.setTextColor(0x66FFFFFF);
+        mLyricNext2.setTypeface(Typeface.SANS_SERIF, Typeface.ITALIC);
+        mLyricNext2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
+        mLyricNext2.setGravity(Gravity.CENTER);
+        mLyricNext2.setMaxLines(1);
+        mLyricNext2.setEllipsize(TextUtils.TruncateAt.END);
+        mLyricsCol.addView(mLyricNext2);
+
+        mMiniWave = new DancingWaveView(ctx, DancingWaveView.MODE_MINI_WAVE);
+        LinearLayout.LayoutParams mwLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(14));
+        mwLp.topMargin = dp(4);
+        mLyricsCol.addView(mMiniWave, mwLp);
+
+        mMainSplit.addView(mLyricsCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.92f));
+        mediaBox.addView(mMainSplit, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         pillRoot.addView(mediaBox);
 
-        // Background translucent album art layer inside touchWrapper (sits softly behind Liquid Glass in MEDIA mode!)
+        // Background translucent album art layer inside touchWrapper (clipped cleanly to pill corner radius!)
         mArtBg = new ImageView(ctx);
         mArtBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
         mArtBg.setAlpha(0.32f);
         mArtBg.setVisibility(View.GONE);
+        mArtBg.setClipToOutline(true);
+        mArtBg.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                int r = dp(curMode == Mode.POPUP_NOTIF ? Prefs.getPopupRadiusDp(ctx) : Prefs.getRadiusDp(ctx));
+                outline.setRoundRect(dp(3), dp(3), view.getWidth() - dp(3), view.getHeight() - dp(3), r);
+            }
+        });
         touchWrapper.addView(mArtBg, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+
+        // Neon Liquid Glass dancing wave border wrapping around the entire bar!
+        auraWave = new DancingWaveView(ctx, DancingWaveView.MODE_AURA);
+        auraWave.setVisibility(View.GONE);
+        touchWrapper.addView(auraWave, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+
         touchWrapper.addView(pillRoot, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
 
@@ -899,20 +1088,93 @@ public class DynamicNotchController {
         tileTorch.setBackgroundResource(torchOn ? R.drawable.lg_tile_active_bg : R.drawable.lg_tile_bg);
     }
 
+    private static String fmtSec(long sec) {
+        if (sec < 0) sec = 0;
+        long m = sec / 60;
+        long s = sec % 60;
+        return String.format(Locale.US, "%02d:%02d", m, s);
+    }
+
+    private void fetchLyricsForTrack(String title, String artist, long durSec) {
+        final String key = (title == null ? "" : title.trim()) + "|" + (artist == null ? "" : artist.trim());
+        if (key.equals(lastLyricsKey) || lyricsFetching) return;
+        lastLyricsKey = key;
+        currentLyrics = null;
+        if (mLyricCurr != null) mLyricCurr.setText("Finding lyrics...");
+        if (mLyricNext1 != null) mLyricNext1.setText("");
+        if (mLyricNext2 != null) mLyricNext2.setText("");
+        lyricsFetching = true;
+        new Thread(() -> {
+            JSONObject res = RealDataFetcher.fetchLyrics(title, artist, durSec);
+            lyricsFetching = false;
+            handler.post(() -> {
+                if (!key.equals(lastLyricsKey)) return;
+                currentLyrics = res;
+                updateLyricsLines(0L);
+            });
+        }).start();
+    }
+
+    private void updateLyricsLines(long posSec) {
+        if (mLyricCurr == null) return;
+        JSONObject lrc = currentLyrics;
+        if (lrc == null) return;
+        if (!lrc.optBoolean("ok", false)) {
+            mLyricCurr.setText(lrc.optString("msg", "Lyrics not found"));
+            mLyricNext1.setText("No LRC online");
+            mLyricNext2.setText("");
+            return;
+        }
+        if (lrc.optBoolean("synced", false)) {
+            JSONArray lines = lrc.optJSONArray("lines");
+            if (lines == null || lines.length() == 0) return;
+            int activeIdx = 0;
+            double posD = posSec + 0.35;
+            for (int i = 0; i < lines.length(); i++) {
+                JSONObject item = lines.optJSONObject(i);
+                if (item != null && item.optDouble("t", 0) <= posD) activeIdx = i;
+                else break;
+            }
+            JSONObject cObj = lines.optJSONObject(activeIdx);
+            JSONObject n1Obj = lines.optJSONObject(activeIdx + 1);
+            JSONObject n2Obj = lines.optJSONObject(activeIdx + 2);
+            mLyricCurr.setText(cObj != null ? cObj.optString("text", "") : "");
+            mLyricNext1.setText(n1Obj != null ? n1Obj.optString("text", "") : "");
+            mLyricNext2.setText(n2Obj != null ? n2Obj.optString("text", "") : "");
+        } else {
+            JSONArray pl = lrc.optJSONArray("plainLines");
+            if (pl == null || pl.length() == 0) return;
+            int idx = Math.min(pl.length() - 1, (int) ((posSec / 4L) % pl.length()));
+            mLyricCurr.setText(pl.optString(idx, ""));
+            mLyricNext1.setText(idx + 1 < pl.length() ? pl.optString(idx + 1, "") : "");
+            mLyricNext2.setText(idx + 2 < pl.length() ? pl.optString(idx + 2, "") : "");
+        }
+    }
+
     private void updateMediaUi() {
         JSONObject m = DynamicNotifService.getActiveMediaJson(ctx);
-        boolean ff = Prefs.isMusicFf(ctx);
-        mRw10.setVisibility(ff ? View.VISIBLE : View.GONE);
-        mFf10.setVisibility(ff ? View.VISIBLE : View.GONE);
-        if (m.optBoolean("active", false)) {
+        boolean active = m.optBoolean("active", false);
+        boolean playing = active && m.optBoolean("playing", false);
+        lastMediaPlaying = playing;
+
+        if (mSpectrum != null) mSpectrum.setPlaying(playing);
+        if (mMiniWave != null) mMiniWave.setPlaying(playing);
+        if (auraWave != null) auraWave.setPlaying(playing || curMode == Mode.POPUP_NOTIF);
+
+        if (active) {
             activePkg = m.optString("pkg", "");
             String tStr = m.optString("title", "Music");
-            mTitle.setText(tStr);
-            mArtist.setText(m.optString("artist", ""));
+            String aStr = m.optString("artist", "");
             long dur = m.optLong("durationSec", 0L);
             long pos = m.optLong("positionSec", 0L);
+
+            mTitle.setText(tStr);
+            mArtist.setText(aStr.isEmpty() ? activePkg : aStr);
             mProgress.setProgress(dur > 0 ? (int) Math.min(100, (pos * 100) / dur) : 0);
-            mPlay.setText(m.optBoolean("playing", false) ? "❚❚" : "▶");
+            if (mTimeCur != null) mTimeCur.setText(fmtSec(pos));
+            if (mTimeTot != null) mTimeTot.setText(dur > 0 ? fmtSec(dur) : "--:--");
+            mPlay.setText(playing ? "❚❚" : "▶");
+
             if (!tStr.equals(lastArtTitle)) {
                 lastArtTitle = tStr;
                 android.graphics.Bitmap art = DynamicNotifService.getActiveAlbumArt(ctx);
@@ -926,17 +1188,31 @@ public class DynamicNotchController {
                     mArtThumb.setImageResource(R.drawable.ic_lg_music);
                     mArtBg.setImageDrawable(null);
                     musicCol1 = Color.parseColor("#5FE2FF");
-                    musicCol2 = Color.parseColor("#D71921");
+                    musicCol2 = Color.parseColor("#9C4DFF");
                 }
+                if (mSpectrum != null) mSpectrum.setPalette(musicCol1, Color.parseColor("#9C4DFF"), musicCol2);
+                if (auraWave != null) auraWave.setPalette(musicCol1, Color.parseColor("#9C4DFF"), musicCol2);
+                if (mMiniWave != null) mMiniWave.setPalette(musicCol1, Color.parseColor("#9C4DFF"), musicCol2);
+                fetchLyricsForTrack(tStr, aStr, dur);
+                refreshColors(false);
+            } else {
+                updateLyricsLines(pos);
             }
         } else {
             lastArtTitle = "";
+            lastLyricsKey = "";
+            currentLyrics = null;
             mTitle.setText("No active media");
             mArtist.setText("Play any music app");
             mProgress.setProgress(0);
+            if (mTimeCur != null) mTimeCur.setText("00:00");
+            if (mTimeTot != null) mTimeTot.setText("00:00");
             mPlay.setText("▶");
             mArtThumb.setImageResource(R.drawable.ic_lg_music);
             mArtBg.setImageDrawable(null);
+            if (mLyricCurr != null) mLyricCurr.setText("Play music");
+            if (mLyricNext1 != null) mLyricNext1.setText("Synced lyrics");
+            if (mLyricNext2 != null) mLyricNext2.setText("");
         }
     }
 
@@ -954,6 +1230,22 @@ public class DynamicNotchController {
         if (mArtBg != null) mArtBg.setVisibility(next == Mode.MEDIA && mArtBg.getDrawable() != null ? View.VISIBLE : View.GONE);
         alignBox.setVisibility(next == Mode.ALIGN ? View.VISIBLE : View.GONE);
         faceBox.setVisibility(next == Mode.FACE_UNLOCK ? View.VISIBLE : View.GONE);
+
+        boolean neonMode = "neon_liquid".equals(Prefs.getBorderStyle(ctx));
+        boolean showAura = Prefs.isGlyphEnabled(ctx) && (next == Mode.MEDIA || (neonMode && next != Mode.HIDDEN && next != Mode.ALIGN));
+        if (auraWave != null) {
+            auraWave.setVisibility(showAura ? View.VISIBLE : View.GONE);
+            auraWave.setNeonTheme(neonMode || !lastArtTitle.isEmpty());
+            if (showAura) { auraWave.setPlaying(next == Mode.MEDIA ? lastMediaPlaying : true); auraWave.resumeLoop(); }
+            else auraWave.pauseLoop();
+        }
+        if (mSpectrum != null) {
+            if (next == Mode.MEDIA) mSpectrum.resumeLoop(); else mSpectrum.pauseLoop();
+        }
+        if (mMiniWave != null) {
+            if (next == Mode.MEDIA) mMiniWave.resumeLoop(); else mMiniWave.pauseLoop();
+        }
+
         refreshColors(next == Mode.ALIGN);
 
         if (widthAnim != null) widthAnim.cancel();
@@ -1083,11 +1375,13 @@ public class DynamicNotchController {
                 lp.y = dp(Math.max(0, Math.min(500, Prefs.getPopupDropDp(ctx))));
             }
             lp.x = dp(Prefs.getPopupXdp(ctx));
-            pillRoot.setPadding(dp(16), dp(14), dp(16), dp(14));
+            int hDp = Prefs.getPopupHeightDp(ctx);
+            int padH = (hDp > 0 && hDp <= 94) ? dp(10) : dp(14);
+            int padV = (hDp > 0 && hDp <= 82) ? dp(6) : ((hDp > 0 && hDp <= 102) ? dp(8) : dp(12));
+            pillRoot.setPadding(padH, padV, padH, padV);
             pillRoot.setAlpha(1f);
             int pct = Math.max(60, Math.min(100, Prefs.getPopupWidthPct(ctx)));
             lp.width = Math.round(screenWidthPx() * (pct / 100f));
-            int hDp = Prefs.getPopupHeightDp(ctx);
             lp.height = hDp > 0 ? dp(hDp) : WindowManager.LayoutParams.WRAP_CONTENT;
             pillRoot.setMinimumHeight(hDp > 0 ? dp(hDp) : 0);
             FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) pillRoot.getLayoutParams();
@@ -1102,17 +1396,33 @@ public class DynamicNotchController {
         if (pillRoot == null) return;
         boolean dark = Prefs.isDarkPill(ctx);
         boolean glow = Prefs.isGlyphEnabled(ctx);
-        int rad = dp(curMode == Mode.POPUP_NOTIF ? Prefs.getPopupRadiusDp(ctx) : Prefs.getRadiusDp(ctx));
+        String bs = Prefs.getBorderStyle(ctx);
+        boolean neonTheme = "neon_liquid".equals(bs);
+        int radDp = curMode == Mode.POPUP_NOTIF || curMode == Mode.MEDIA || curMode == Mode.CONTROLS
+                ? Prefs.getPopupRadiusDp(ctx) : Prefs.getRadiusDp(ctx);
+        int rad = dp(radDp);
         outerGlow.setCornerRadius(rad + dp(4));
         glassBody.setCornerRadius(rad);
         shimmerLayer.setCornerRadius(rad);
         sheenLayer.setCornerRadius(rad);
+        if (auraWave != null) {
+            auraWave.setCornerRadiusPx(rad + dp(2));
+            auraWave.setNeonTheme(neonTheme);
+            boolean showAura = glow && (curMode == Mode.MEDIA || (neonTheme && curMode != Mode.HIDDEN && curMode != Mode.ALIGN));
+            auraWave.setVisibility(showAura ? View.VISIBLE : View.GONE);
+        }
 
         // User-controlled translucent Liquid Glass opacity (default 68% so background softly peeks through!)
         int alpha = Math.round((Math.max(35, Math.min(95, Prefs.getGlassOpacityPct(ctx))) / 100f) * 255f);
         int baseBg;
-        try { baseBg = Color.parseColor(Prefs.getBgHex(ctx)); } catch (Throwable ignored) { baseBg = 0xFF06080D; }
-        int topBg = Color.argb(Math.min(250, alpha + 18), Math.min(255, Color.red(baseBg) + 28), Math.min(255, Color.green(baseBg) + 34), Math.min(255, Color.blue(baseBg) + 46));
+        if (neonTheme && dark) {
+            baseBg = 0xFF100A24;
+        } else {
+            try { baseBg = Color.parseColor(Prefs.getBgHex(ctx)); } catch (Throwable ignored) { baseBg = 0xFF06080D; }
+        }
+        int topBg = neonTheme && dark
+                ? Color.argb(Math.min(248, alpha + 22), 34, 20, 68)
+                : Color.argb(Math.min(250, alpha + 18), Math.min(255, Color.red(baseBg) + 28), Math.min(255, Color.green(baseBg) + 34), Math.min(255, Color.blue(baseBg) + 46));
         int botBg = Color.argb(alpha, Color.red(baseBg), Color.green(baseBg), Color.blue(baseBg));
 
         if (alignGuide) {
@@ -1120,60 +1430,188 @@ public class DynamicNotchController {
             glassBody.setStroke(dp(2), Color.parseColor("#5FE2FF"));
         } else if (dark) {
             glassBody.setColors(new int[] { topBg, botBg });
-            glassBody.setStroke(dp(1), glow ? 0xCCFFFFFF : 0x44FFFFFF);
-            sheenLayer.setColors(new int[] { 0x48FFFFFF, 0x00FFFFFF });
+            glassBody.setStroke(dp(neonTheme ? 2 : 1), neonTheme ? 0xCC9C4DFF : (glow ? 0xCCFFFFFF : 0x44FFFFFF));
+            sheenLayer.setColors(neonTheme
+                    ? new int[] { 0x429C4DFF, 0x005FE2FF }
+                    : new int[] { 0x48FFFFFF, 0x00FFFFFF });
         } else {
             glassBody.setColors(new int[] { Color.argb(alpha, 255, 255, 255), Color.argb(Math.max(70, alpha - 14), 226, 236, 248) });
-            glassBody.setStroke(dp(1), glow ? 0xBB5FE2FF : 0x33000000);
+            glassBody.setStroke(dp(1), glow ? (neonTheme ? 0xCC9C4DFF : 0xBB5FE2FF) : 0x33000000);
             sheenLayer.setColors(new int[] { 0x6EFFFFFF, 0x00FFFFFF });
         }
 
-        if (!glow || "off".equals(Prefs.getBorderStyle(ctx))) {
+        if (!glow || "off".equals(bs)) {
             outerGlow.setColors(new int[] { 0, 0, 0 });
         }
 
-        // Responsive auto-scale so text, icons & OPEN/DISMISS/CLOSE buttons NEVER disappear at any width/height!
-        float wScale = Math.max(0.72f, Math.min(1.16f, Prefs.getPopupWidthPct(ctx) / 96f));
+        // === BULLETPROOF RESPONSIVE AUTO-SCALING FOR ALL POP-UPS (NOTIF, MUSIC, CONTROLS) ===
+        int pct = Math.max(60, Math.min(100, Prefs.getPopupWidthPct(ctx)));
+        float availWidthDp = (screenWidthPx() * (pct / 100f)) / ctx.getResources().getDisplayMetrics().density;
+        float wScale = Math.max(0.68f, Math.min(1.16f, pct / 96f));
         int hCustom = Prefs.getPopupHeightDp(ctx);
-        float hScale = hCustom > 0 ? Math.max(0.76f, Math.min(1.18f, hCustom / 118f)) : 1.0f;
+        float hScale = hCustom > 0 ? Math.max(0.62f, Math.min(1.22f, hCustom / 128f)) : 1.0f;
         float uiScale = Math.min(wScale, hScale);
+        boolean shortMode = hCustom > 0 && hCustom <= 98;
+        boolean ultraShort = hCustom > 0 && hCustom <= 80;
 
         int fg = dark ? Color.WHITE : Color.parseColor("#10141C");
-        int muted = dark ? Color.parseColor("#C2CAD6") : Color.parseColor("#475160");
-        nKicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(7.5f, 9.5f * uiScale));
+        int muted = dark ? Color.parseColor("#C8CFE0") : Color.parseColor("#475160");
+
+        // 1) Notification / Call Box Responsive Scale
+        nKicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(7f, 9.5f * uiScale));
         nTitle.setTextColor(fg);
-        nTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(10f, Prefs.getTitleSp(ctx) * uiScale));
+        nTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(9.5f, Prefs.getTitleSp(ctx) * uiScale));
         nText.setTextColor(muted);
-        nText.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(8.5f, Prefs.getSubSp(ctx) * uiScale));
+        nText.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(8f, Prefs.getSubSp(ctx) * uiScale));
+        nText.setMaxLines(ultraShort ? 1 : 2);
         if (nAppIcon != null && nAppIcon.getLayoutParams() != null) {
-            int icSz = dp(Math.round(Math.max(28, Math.min(46, 42 * uiScale))));
+            int icSz = dp(Math.round(Math.max(24, Math.min(46, 42 * uiScale))));
             nAppIcon.getLayoutParams().width = icSz;
             nAppIcon.getLayoutParams().height = icSz;
             nAppIcon.requestLayout();
         }
-        mTitle.setTextColor(fg);
-        mArtist.setTextColor(muted);
-
-        int btnH = dp(Math.round(Math.max(24, Math.min(34, 31 * uiScale))));
-        float btnSp = Math.max(8.5f, Math.min(11.5f, 10.5f * uiScale));
-        if (nBtnOpen != null && nBtnOpen.getLayoutParams() != null) { nBtnOpen.getLayoutParams().height = btnH; nBtnOpen.setTextSize(TypedValue.COMPLEX_UNIT_SP, btnSp); }
-        if (nBtnClear != null && nBtnClear.getLayoutParams() != null) { nBtnClear.getLayoutParams().height = btnH; nBtnClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, btnSp); }
+        int btnH = dp(Math.round(Math.max(22, Math.min(34, 31 * uiScale))));
+        float btnSp = Math.max(8f, Math.min(11.5f, 10.5f * uiScale));
+        if (nActsRow != null && nActsRow.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+            ((LinearLayout.LayoutParams) nActsRow.getLayoutParams()).topMargin = dp(ultraShort ? 3 : (shortMode ? 5 : 8));
+        }
+        if (nBtnOpen != null && nBtnOpen.getLayoutParams() != null) {
+            nBtnOpen.getLayoutParams().height = btnH;
+            nBtnOpen.setTextSize(TypedValue.COMPLEX_UNIT_SP, btnSp);
+            nBtnOpen.setPadding(dp(4), 0, dp(4), 0);
+        }
+        if (nBtnClear != null && nBtnClear.getLayoutParams() != null) {
+            nBtnClear.getLayoutParams().height = btnH;
+            nBtnClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, btnSp);
+            nBtnClear.setPadding(dp(4), 0, dp(4), 0);
+        }
         if (nBtnClose != null && nBtnClose.getLayoutParams() != null) {
-            int cSz = dp(Math.round(Math.max(22, Math.min(32, 30 * uiScale))));
+            int cSz = dp(Math.round(Math.max(20, Math.min(32, 30 * uiScale))));
             nBtnClose.getLayoutParams().width = cSz;
             nBtnClose.getLayoutParams().height = cSz;
+            nBtnClose.setPadding(0, 0, 0, 0);
+        }
+
+        // 2) Music Player Box Responsive Reflow (Play/Pause/Prev/Next NEVER clipped!)
+        if (mTitle != null && mBtnRow != null) {
+            boolean showSpec = !shortMode;
+            boolean showTimes = !ultraShort;
+            boolean showLyrics = Prefs.isShowLyrics(ctx) && availWidthDp >= 285f && !shortMode;
+            boolean showSeek10 = Prefs.isMusicFf(ctx) && availWidthDp >= (showLyrics ? 345f : 265f);
+
+            if (mSpectrum != null) {
+                mSpectrum.setVisibility(showSpec ? View.VISIBLE : View.GONE);
+                mSpectrum.setNeonTheme(neonTheme);
+                LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) mSpectrum.getLayoutParams();
+                if (slp != null) {
+                    slp.height = dp(hCustom > 0 ? Math.max(12, Math.min(24, Math.round((hCustom - 92) * 0.45f))) : 22);
+                    slp.bottomMargin = dp(shortMode ? 1 : 4);
+                }
+            }
+            if (mLyricsCol != null) mLyricsCol.setVisibility(showLyrics ? View.VISIBLE : View.GONE);
+            if (mLyricsDivider != null) mLyricsDivider.setVisibility(showLyrics ? View.VISIBLE : View.GONE);
+            if (mMiniWave != null) mMiniWave.setNeonTheme(neonTheme);
+            if (mTimeRow != null) mTimeRow.setVisibility(showTimes ? View.VISIBLE : View.GONE);
+            if (mKick != null) mKick.setVisibility(ultraShort ? View.GONE : View.VISIBLE);
+            if (mArtist != null) mArtist.setVisibility(ultraShort ? View.GONE : View.VISIBLE);
+
+            if (mRw10 != null) mRw10.setVisibility(showSeek10 ? View.VISIBLE : View.GONE);
+            if (mFf10 != null) mFf10.setVisibility(showSeek10 ? View.VISIBLE : View.GONE);
+            if (mOpen != null) mOpen.setVisibility(availWidthDp >= 225f && !ultraShort ? View.VISIBLE : View.GONE);
+            if (mLrcBtn != null) {
+                mLrcBtn.setVisibility(availWidthDp >= 265f && !shortMode ? View.VISIBLE : View.GONE);
+                mLrcBtn.setAlpha(Prefs.isShowLyrics(ctx) ? 1f : 0.48f);
+            }
+
+            // Album art thumbnail scales cleanly down to 28dp without pushing buttons off!
+            if (mArtThumb != null && mArtThumb.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams at = (LinearLayout.LayoutParams) mArtThumb.getLayoutParams();
+                int thumbDp = ultraShort ? 34 : (shortMode ? 44 : Math.round(Math.max(46, Math.min(68, 62 * uiScale))));
+                at.width = dp(thumbDp);
+                at.height = dp(thumbDp);
+                at.setMarginEnd(dp(shortMode ? 6 : 9));
+            }
+            if (mKick != null) {
+                mKick.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(6.8f, 8.2f * uiScale));
+                mKick.setTextColor(neonTheme ? Color.parseColor("#FF7AE6") : Color.parseColor("#5FE2FF"));
+            }
+            mTitle.setTextColor(fg);
+            mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, ultraShort ? 10.5f : (shortMode ? 11.8f : Math.max(10.5f, 13.8f * Math.min(1.08f, wScale))));
+            mArtist.setTextColor(muted);
+            mArtist.setTextSize(TypedValue.COMPLEX_UNIT_SP, shortMode ? 9f : Math.max(8.5f, 10.5f * Math.min(1.05f, wScale)));
+            if (mTimeCur != null) { mTimeCur.setTextColor(muted); mTimeCur.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(7f, 8.2f * uiScale)); }
+            if (mTimeTot != null) { mTimeTot.setTextColor(muted); mTimeTot.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(7f, 8.2f * uiScale)); }
+            if (mProgress != null && mProgress.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams pblp = (LinearLayout.LayoutParams) mProgress.getLayoutParams();
+                pblp.height = dp(ultraShort ? 2 : (shortMode ? 3 : 4));
+                pblp.topMargin = dp(ultraShort ? 2 : 4);
+                pblp.bottomMargin = dp(showTimes ? 0 : (ultraShort ? 2 : 3));
+            }
+            if (mBtnRow != null && mBtnRow.getLayoutParams() != null) {
+                mBtnRow.getLayoutParams().height = dp(ultraShort ? 24 : (shortMode ? 28 : Math.round(Math.max(28, Math.min(38, 34 * uiScale)))));
+            }
+            if (mClose != null && mClose.getLayoutParams() != null) {
+                int mcSz = dp(ultraShort ? 20 : (shortMode ? 22 : 24));
+                mClose.getLayoutParams().width = mcSz;
+                mClose.getLayoutParams().height = mcSz;
+            }
+            float mBtnSp = ultraShort ? 8.5f : (shortMode ? 9.5f : Math.max(8.5f, Math.min(11.5f, 10.5f * uiScale)));
+            TextView[] mBtnsArr = { mRw10, mPrev, mPlay, mNext, mFf10, mOpen };
+            for (TextView tv : mBtnsArr) {
+                if (tv != null) tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, mBtnSp);
+            }
+            if (mLyricsCol != null) {
+                mLyricCurr.setTextColor(fg);
+                mLyricCurr.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(8.5f, 10.5f * wScale));
+                mLyricNext1.setTextColor(dark ? 0xBBFFFFFF : 0xAA334155);
+                mLyricNext1.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(7.5f, 8.8f * wScale));
+                mLyricNext2.setTextColor(dark ? 0x6EFFFFFF : 0x6E475569);
+                mLyricNext2.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(7f, 8.2f * wScale));
+            }
+        }
+
+        // 3) Quick Controls Box Responsive Scale (prevents tile clipping when user adjusts height/width)
+        if (cTileRows[0] != null) {
+            int tileH = hCustom > 0 ? Math.max(28, Math.min(56, (hCustom - 92) / 3)) : Math.round(Math.max(42, Math.min(56, 54 * wScale)));
+            for (LinearLayout row : cTileRows) {
+                if (row != null && row.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                    LinearLayout.LayoutParams rlp = (LinearLayout.LayoutParams) row.getLayoutParams();
+                    rlp.height = dp(tileH);
+                    rlp.topMargin = dp(shortMode ? 3 : 5);
+                }
+            }
+            if (cVolSeek != null && cVolSeek.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) cVolSeek.getLayoutParams();
+                slp.height = dp(shortMode ? 20 : 26);
+                slp.topMargin = dp(shortMode ? 3 : 6);
+            }
+            if (cRow3 != null && cRow3.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams r3lp = (LinearLayout.LayoutParams) cRow3.getLayoutParams();
+                r3lp.height = dp(shortMode ? 26 : 32);
+                r3lp.topMargin = dp(shortMode ? 3 : 5);
+            }
         }
 
         // Apply crisp glossy Liquid Glass style to ALL pill action buttons
-        TextView[] chips = { nBtnOpen, nBtnClear, nBtnClose, cMusicBtn, cOpenApp, cClose, mRw10, mPrev, mPlay, mNext, mFf10, mOpen, mClose };
+        TextView[] chips = { nBtnOpen, nBtnClear, nBtnClose, cMusicBtn, cOpenApp, cClose, mRw10, mPrev, mNext, mFf10, mOpen, mLrcBtn, mClose };
         for (TextView tv : chips) {
             if (tv == null) continue;
             GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    dark ? new int[] { 0x3AFFFFFF, 0x1AFFFFFF } : new int[] { 0x28000000, 0x12000000 });
+                    neonTheme && dark ? new int[] { 0x429C4DFF, 0x225FE2FF }
+                            : (dark ? new int[] { 0x3AFFFFFF, 0x1AFFFFFF } : new int[] { 0x28000000, 0x12000000 }));
             bg.setCornerRadius(dp(14));
-            bg.setStroke(dp(1), dark ? 0x45FFFFFF : 0x22000000);
+            bg.setStroke(dp(1), neonTheme ? 0x66C77DFF : (dark ? 0x45FFFFFF : 0x22000000));
             tv.setBackground(bg);
             tv.setTextColor(fg);
+        }
+        // Special glowing circular Neon Ring for Play/Pause button (matching the uploaded reference image!)
+        if (mPlay != null) {
+            GradientDrawable playRing = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[] { 0x559C4DFF, 0x44FF4FD8 });
+            playRing.setCornerRadius(dp(24));
+            playRing.setStroke(dp(2), Color.parseColor("#5FE2FF"));
+            mPlay.setBackground(playRing);
+            mPlay.setTextColor(Color.WHITE);
         }
         if (isCallPopup) applyCallButtonColors();
     }
@@ -1213,6 +1651,20 @@ public class DynamicNotchController {
                     shimmerLayer.setColors(beat > 0.5f
                             ? new int[] { Color.argb(ms, Color.red(musicCol1), Color.green(musicCol1), Color.blue(musicCol1)), 0x12FFFFFF, Color.argb(ms/2, Color.red(musicCol2), Color.green(musicCol2), Color.blue(musicCol2)) }
                             : new int[] { Color.argb(ms/2, Color.red(musicCol2), Color.green(musicCol2), Color.blue(musicCol2)), Color.argb(ms, 255, 255, 255), Color.argb(ms, Color.red(musicCol1), Color.green(musicCol1), Color.blue(musicCol1)) });
+                }
+            } else if ("neon_liquid".equals(bs)) {
+                // Electric purple -> cyan -> magenta flowing liquid glass wave across ALL pop-ups!
+                float beat = (float) Math.pow(0.5f + 0.5f * Math.sin(shimmerPhase * Math.PI * 4.0), 1.5);
+                int nAl = Math.round(135 + 115 * beat);
+                int cP = Color.argb(nAl, 156, 77, 255);   // Violet #9C4DFF
+                int cC = Color.argb(nAl, 95, 226, 255);   // Cyan #5FE2FF
+                int cM = Color.argb(nAl, 255, 79, 216);   // Pink #FF4FD8
+                outerGlow.setColors(wave > 0.66f ? new int[] {cP, cC, cM} : (wave > 0.33f ? new int[] {cC, cM, cP} : new int[] {cM, cP, cC}));
+                if (shimmerLayer != null) {
+                    int ms = Math.round(30 + 48 * beat);
+                    shimmerLayer.setColors(wave > 0.5f
+                            ? new int[] { Color.argb(ms, 156, 77, 255), Color.argb(ms/2, 95, 226, 255), Color.argb(ms, 255, 79, 216) }
+                            : new int[] { Color.argb(ms, 95, 226, 255), Color.argb(ms/2, 255, 79, 216), Color.argb(ms, 156, 77, 255) });
                 }
             } else if ("rainbow".equals(bs)) {
                 int c1 = Color.argb(al, 95, 226, 255);
