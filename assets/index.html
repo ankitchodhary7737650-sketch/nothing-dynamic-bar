@@ -410,6 +410,19 @@
   @keyframes spin360 { to { transform: rotate(360deg); } }
   @keyframes thumbPulse { 0%,100% { transform: scale(0.94); opacity: 0.85; } 50% { transform: scale(1.06); opacity: 1; } }
 
+  .panim-iphone { animation: pIphone 2.2s infinite ease-in-out; }
+  .panim-drop   { animation: pDrop 2.2s infinite ease-in-out; }
+  .panim-bottom { animation: pBottom 2.2s infinite ease-in-out; }
+  .panim-bloom  { animation: pBloom 2.2s infinite ease-in-out; }
+  .panim-side   { animation: pSide 2.2s infinite ease-in-out; }
+  .panim-flip   { animation: pFlip 2.2s infinite ease-in-out; }
+  @keyframes pIphone { 0%,100%{transform:scaleX(.45) scaleY(.7);opacity:.6} 35%,70%{transform:scaleX(1) scaleY(1);opacity:1} }
+  @keyframes pDrop   { 0%,100%{transform:translateY(-22px);opacity:.3} 35%,70%{transform:translateY(0);opacity:1} }
+  @keyframes pBottom { 0%,100%{transform:translateY(26px);opacity:.3} 35%,70%{transform:translateY(10px);opacity:1} }
+  @keyframes pBloom  { 0%,100%{transform:scale(.62);opacity:.3} 35%,70%{transform:scale(1);opacity:1} }
+  @keyframes pSide   { 0%,100%{transform:translateX(34px);opacity:.3} 35%,70%{transform:translateX(0);opacity:1} }
+  @keyframes pFlip   { 0%,100%{transform:perspective(220px) rotateX(-55deg);opacity:.3} 35%,70%{transform:perspective(220px) rotateX(0deg);opacity:1} }
+
   .trow { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
   .switch { width: 42px; height: 24px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); position: relative; cursor: pointer; }
   .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transition: transform 0.2s; }
@@ -430,7 +443,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.5</span></div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.6</span></div>
         <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
@@ -545,6 +558,7 @@
     <div class="sgroup">
       <div class="trow"><span>Face Unlock RGB Animation</span><div class="switch on" data-toggle="faceUnlock"></div></div>
       <button class="n-btn primary" id="openAnimPageFromSet" style="width:100%;height:36px;margin-top:4px">Choose Lock &amp; Unlock Animations →</button>
+      <button class="n-btn" id="openPopupPageFromSet" style="width:100%;height:36px">Notification Pop-up Studio →</button>
       <div class="trow"><span>Liquid Glass Glow</span><div class="switch on" data-toggle="glow"></div></div>
       <div class="trow"><span>Hide Behind Camera (Idle)</span><div class="switch on" data-toggle="hideIdle"></div></div>
       <div class="trow"><span>Show in Landscape (OFF = Portrait Only)</span><div class="switch" data-toggle="landscape"></div></div>
@@ -596,9 +610,12 @@
     </div>
     <div class="native-grid">
       <button class="n-btn" id="openAnimPageBtn">Lock Animations Studio</button>
-      <button class="n-btn" id="testFaceBtn">Test Face Unlock</button>
+      <button class="n-btn" id="openPopupPageBtn">Pop-up Studio</button>
     </div>
-    <button class="n-btn" id="pinWidgetBtn" style="width:100%">Add Home Screen Widget</button>
+    <div class="native-grid">
+      <button class="n-btn" id="testFaceBtn">Test Face Unlock</button>
+      <button class="n-btn" id="pinWidgetBtn">Add Home Widget</button>
+    </div>
   </div>
 
   <div class="section-label"><span>ALL LIVE FUNCTIONS</span><span id="activeModeLabel">READY</span></div>
@@ -623,6 +640,58 @@
 
     <div class="section-label" style="padding:6px 2px 0"><span>LOCK SCREEN ANIMATIONS (3 STYLES)</span><span>TAP TO SELECT</span></div>
     <div class="anim-grid" id="lockAnimGrid"></div>
+
+    <div class="footer-note" style="font-size:10.5px;letter-spacing:0.1em;padding-top:8px">
+      Designed by AB Studio
+    </div>
+  </div>
+</div>
+
+<!-- Dedicated Notification Pop-up Studio Page -->
+<div class="anim-page" id="popupPage">
+  <div class="anim-inner">
+    <div class="anim-hdr">
+      <button class="mini-act" id="closePopupPageBtn">← Back</button>
+      <div style="font-family:var(--font-dot);font-size:12px;font-weight:700;letter-spacing:0.08em">POP-UP STUDIO</div>
+      <button class="mini-act" id="popupTestTopBtn" style="border-color:var(--cyan);color:var(--cyan)">Test</button>
+    </div>
+
+    <div class="glass-card">
+      <div class="shead"><span>Screen Position</span><span class="sval" id="psPosVal">TOP</span></div>
+      <div class="seg-row">
+        <button class="seg-btn" data-ps-pos="top">Top / Cam</button>
+        <button class="seg-btn" data-ps-pos="center">Center</button>
+        <button class="seg-btn" data-ps-pos="bottom">Bottom</button>
+      </div>
+
+      <div class="shead" style="margin-top:4px"><span>Distance (Top/Bottom Y)</span><span class="sval" id="psDropVal">36dp</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-ps-step="dropDp" data-d="-6">−</button><input type="range" id="psDropSlider" min="0" max="500" value="36"><button class="step-btn" data-ps-step="dropDp" data-d="6">+</button></div>
+
+      <div class="shead"><span>Left / Right (X)</span><span class="sval" id="psXVal">0dp</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-ps-step="xDp" data-d="-2">−</button><input type="range" id="psXSlider" min="-60" max="60" value="0"><button class="step-btn" data-ps-step="xDp" data-d="2">+</button></div>
+
+      <div class="shead"><span>Pop-up Width</span><span class="sval" id="psWVal">96%</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-ps-step="widthPct" data-d="-2">−</button><input type="range" id="psWSlider" min="65" max="100" value="96"><button class="step-btn" data-ps-step="widthPct" data-d="2">+</button></div>
+
+      <div class="shead"><span>Corner Roundness</span><span class="sval" id="psRadVal">26dp</span></div>
+      <div class="ctrl-row"><button class="step-btn" data-ps-step="radiusDp" data-d="-2">−</button><input type="range" id="psRadSlider" min="8" max="40" value="26"><button class="step-btn" data-ps-step="radiusDp" data-d="2">+</button></div>
+
+      <div class="shead"><span>Timer (2s – 10s)</span><span class="sval" id="psSecVal">3s</span></div>
+      <div class="sec-grid" id="psSecGrid">
+        <button class="sec-btn" data-ps-sec="2">2</button>
+        <button class="sec-btn" data-ps-sec="3">3</button>
+        <button class="sec-btn" data-ps-sec="4">4</button>
+        <button class="sec-btn" data-ps-sec="5">5</button>
+        <button class="sec-btn" data-ps-sec="6">6</button>
+        <button class="sec-btn" data-ps-sec="7">7</button>
+        <button class="sec-btn" data-ps-sec="8">8</button>
+        <button class="sec-btn" data-ps-sec="9">9</button>
+        <button class="sec-btn" data-ps-sec="10">10</button>
+      </div>
+    </div>
+
+    <div class="section-label" style="padding:2px 2px 0"><span>POP-UP ANIMATION STYLES (6)</span><span>TAP TO SELECT</span></div>
+    <div class="anim-grid" id="popupAnimGrid"></div>
 
     <div class="footer-note" style="font-size:10.5px;letter-spacing:0.1em;padding-top:8px">
       Designed by AB Studio
@@ -1156,6 +1225,86 @@
   }
   document.getElementById('openAnimPageBtn').addEventListener('click', openAnimPage);
   document.getElementById('openAnimPageFromSet').addEventListener('click', openAnimPage);
+
+  // DEDICATED NOTIFICATION POP-UP STUDIO PAGE
+  const POPUP_STYLES = [
+    { id: 'iphone_island', name: 'iPhone Island', sub: 'Spring Morph',    cls: 'panim-iphone', col: '#5fe2ff' },
+    { id: 'android_drop',  name: 'Android Drop',  sub: 'Top Slide Down',  cls: 'panim-drop',   col: '#38d96c' },
+    { id: 'bottom_rise',   name: 'Bottom Rise',   sub: 'Bottom Up Pop',   cls: 'panim-bottom', col: '#52a8ff' },
+    { id: 'liquid_bloom',  name: 'Liquid Bloom',  sub: 'Scale + Glow',    cls: 'panim-bloom',  col: '#b388ff' },
+    { id: 'side_glide',    name: 'Side Glide',    sub: 'Edge Slide In',   cls: 'panim-side',   col: '#ffb338' },
+    { id: 'nothing_flip',  name: 'Nothing Flip',  sub: '3D Tilt Pop',     cls: 'panim-flip',   col: '#d71921' },
+  ];
+  let ps = { pos:'top', anim:'iphone_island', dropDp:36, xDp:0, widthPct:96, radiusDp:26, sec:3 };
+  const psLimits = { dropDp:[0,500], xDp:[-60,60], widthPct:[65,100], radiusDp:[8,40], sec:[2,10] };
+
+  function loadPopupStudio() {
+    if (B && B.getPopupStudioJson) {
+      try { ps = { ...ps, ...JSON.parse(B.getPopupStudioJson() || '{}') }; } catch {}
+    }
+  }
+  function pushPopupStudio(previewNow) {
+    if (B && B.savePopupStudio) {
+      B.savePopupStudio(ps.pos, ps.anim, ps.dropDp, ps.xDp, ps.widthPct, ps.radiusDp, ps.sec, !!previewNow);
+    }
+    renderPopupStudio();
+  }
+  function renderPopupStudio() {
+    document.getElementById('psPosVal').textContent = ps.pos.toUpperCase();
+    document.getElementById('psDropSlider').value = ps.dropDp;
+    document.getElementById('psXSlider').value = ps.xDp;
+    document.getElementById('psWSlider').value = ps.widthPct;
+    document.getElementById('psRadSlider').value = ps.radiusDp;
+    document.getElementById('psDropVal').textContent = `${ps.dropDp}dp`;
+    document.getElementById('psXVal').textContent = `${ps.xDp}dp`;
+    document.getElementById('psWVal').textContent = `${ps.widthPct}%`;
+    document.getElementById('psRadVal').textContent = `${ps.radiusDp}dp`;
+    document.getElementById('psSecVal').textContent = `${ps.sec}s`;
+    document.querySelectorAll('[data-ps-pos]').forEach(b => b.classList.toggle('active', b.dataset.psPos === ps.pos));
+    document.querySelectorAll('[data-ps-sec]').forEach(b => b.classList.toggle('active', +b.dataset.psSec === ps.sec));
+    document.getElementById('popupAnimGrid').innerHTML = POPUP_STYLES.map(s => `
+      <div class="anim-card ${s.id === ps.anim ? 'selected' : ''}" data-ps-anim="${s.id}">
+        <span class="anim-badge">ON</span>
+        <div class="anim-thumb">
+          <div class="mini-pill ${s.cls}" style="border-color:${s.col};box-shadow:0 0 12px ${s.col}55">
+            <span style="width:7px;height:7px;border-radius:50%;background:${s.col}"></span>
+            <span style="font-size:9px;color:#fff">Alert</span>
+          </div>
+        </div>
+        <div class="anim-name">${s.name}</div>
+        <div class="anim-sub">${s.sub}</div>
+        <button class="anim-prev-btn" data-ps-prev="${s.id}">Test Pop-up</button>
+      </div>
+    `).join('');
+  }
+  const popupPage = document.getElementById('popupPage');
+  function openPopupPage() { loadPopupStudio(); renderPopupStudio(); popupPage.classList.add('open'); }
+  document.getElementById('openPopupPageBtn').addEventListener('click', openPopupPage);
+  document.getElementById('openPopupPageFromSet').addEventListener('click', openPopupPage);
+  document.getElementById('closePopupPageBtn').addEventListener('click', () => popupPage.classList.remove('open'));
+  document.getElementById('popupTestTopBtn').addEventListener('click', () => { vib(10); pushPopupStudio(true); });
+  document.querySelectorAll('[data-ps-pos]').forEach(b => b.addEventListener('click', () => {
+    ps.pos = b.dataset.psPos;
+    if (ps.pos === 'bottom' && ps.dropDp > 120) ps.dropDp = 28;
+    if (ps.pos === 'top' && ps.dropDp < 12) ps.dropDp = 36;
+    vib(8); pushPopupStudio(true);
+  }));
+  document.querySelectorAll('[data-ps-sec]').forEach(b => b.addEventListener('click', () => { ps.sec = +b.dataset.psSec; vib(8); pushPopupStudio(false); }));
+  document.querySelectorAll('[data-ps-step]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.psStep, [mn, mx] = psLimits[k];
+    ps[k] = Math.max(mn, Math.min(mx, ps[k] + (+b.dataset.d)));
+    vib(6); pushPopupStudio(true);
+  }));
+  document.getElementById('psDropSlider').addEventListener('input', e => { ps.dropDp = +e.target.value; pushPopupStudio(true); });
+  document.getElementById('psXSlider').addEventListener('input', e => { ps.xDp = +e.target.value; pushPopupStudio(true); });
+  document.getElementById('psWSlider').addEventListener('input', e => { ps.widthPct = +e.target.value; pushPopupStudio(true); });
+  document.getElementById('psRadSlider').addEventListener('input', e => { ps.radiusDp = +e.target.value; pushPopupStudio(true); });
+  popupPage.addEventListener('click', (e) => {
+    const pv = e.target.closest('[data-ps-prev]');
+    if (pv) { e.stopPropagation(); ps.anim = pv.dataset.psPrev; vib(10); pushPopupStudio(true); return; }
+    const card = e.target.closest('[data-ps-anim]');
+    if (card) { ps.anim = card.dataset.psAnim; vib(10); pushPopupStudio(true); }
+  });
   document.getElementById('closeAnimPageBtn').addEventListener('click', () => animPage.classList.remove('open'));
   animPage.addEventListener('click', (e) => {
     const pv = e.target.closest('[data-prev-style]');

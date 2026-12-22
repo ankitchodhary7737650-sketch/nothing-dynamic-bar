@@ -344,6 +344,42 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getPopupStudioJson() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("pos", Prefs.getPopupPos(MainActivity.this));
+                o.put("anim", Prefs.getPopupAnim(MainActivity.this));
+                o.put("dropDp", Prefs.getPopupDropDp(MainActivity.this));
+                o.put("xDp", Prefs.getPopupXdp(MainActivity.this));
+                o.put("widthPct", Prefs.getPopupWidthPct(MainActivity.this));
+                o.put("radiusDp", Prefs.getPopupRadiusDp(MainActivity.this));
+                o.put("sec", Prefs.getAutoHideSec(MainActivity.this));
+                return o.toString();
+            } catch (Throwable ignored) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void savePopupStudio(String pos, String anim, int dropDp, int xDp, int widthPct, int radiusDp, int sec, boolean previewNow) {
+            Prefs.get(MainActivity.this).edit()
+                    .putString(Prefs.KEY_POPUP_POS, pos == null ? "top" : pos)
+                    .putString(Prefs.KEY_POPUP_ANIM, anim == null ? "iphone_island" : anim)
+                    .putInt(Prefs.KEY_POPUP_DROP_DP, Math.max(0, Math.min(500, dropDp)))
+                    .putInt(Prefs.KEY_POPUP_X_DP, Math.max(-60, Math.min(60, xDp)))
+                    .putInt(Prefs.KEY_POPUP_WIDTH, Math.max(65, Math.min(100, widthPct)))
+                    .putInt(Prefs.KEY_POPUP_RADIUS_DP, Math.max(8, Math.min(40, radiusDp)))
+                    .putInt(Prefs.KEY_AUTO_HIDE_SEC, Math.max(2, Math.min(10, sec)))
+                    .apply();
+            if (previewNow && DynamicNotchController.active != null) {
+                DynamicNotchController.active.showNotifPopup(
+                        getPackageName(),
+                        "POP-UP PREVIEW",
+                        (anim == null ? "iphone_island" : anim.replace("_", " ").toUpperCase()),
+                        "Position: " + (pos == null ? "top" : pos.toUpperCase()) + " · Y:" + dropDp + "dp · W:" + widthPct + "%",
+                        "", "#5FE2FF");
+            }
+        }
+
+        @JavascriptInterface
         public void updateOverlayStyleV6(
                 int widthDp, int heightDp, int radiusDp, int topDp, int xDp, int popupWidthPct, int popupDropDp,
                 boolean darkPill, boolean glyph, boolean hideIdle, int autoHideSec, boolean lockBar, boolean faceUnlockAnim,

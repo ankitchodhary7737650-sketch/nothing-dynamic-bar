@@ -36,6 +36,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -832,14 +833,58 @@ public class DynamicNotchController {
         updateWindowBounds();
         int toW = lp.width;
 
-        // Snappy flagship-fast drop-down slide animation!
+        // Apply user's chosen Pop-up Animation Style (iPhone / Android / Bottom Rise / Liquid Bloom / Side Glide / Nothing Flip)!
+        String animStyle = Prefs.getPopupAnim(ctx);
         if (next == Mode.POPUP_NOTIF || next == Mode.FACE_UNLOCK || next == Mode.CONTROLS || next == Mode.MEDIA) {
-            pillRoot.setTranslationY(-dp(20));
-            pillRoot.setAlpha(0.25f);
-            pillRoot.animate().translationY(0f).alpha(1f).setDuration(150)
-                    .setInterpolator(new DecelerateInterpolator(1.8f)).start();
-        } else {
+            pillRoot.animate().cancel();
+            pillRoot.setTranslationX(0f);
             pillRoot.setTranslationY(0f);
+            pillRoot.setScaleX(1f);
+            pillRoot.setScaleY(1f);
+            pillRoot.setRotationX(0f);
+
+            if ("android_drop".equals(animStyle)) {
+                pillRoot.setTranslationY(-dp(42));
+                pillRoot.setAlpha(0f);
+                pillRoot.animate().translationY(0f).alpha(1f).setDuration(220)
+                        .setInterpolator(new DecelerateInterpolator(2.0f)).start();
+            } else if ("bottom_rise".equals(animStyle) || "bottom".equals(Prefs.getPopupPos(ctx))) {
+                pillRoot.setTranslationY(dp(64));
+                pillRoot.setAlpha(0f);
+                pillRoot.animate().translationY(0f).alpha(1f).setDuration(240)
+                        .setInterpolator(new OvershootInterpolator(1.05f)).start();
+            } else if ("liquid_bloom".equals(animStyle)) {
+                pillRoot.setScaleX(0.68f);
+                pillRoot.setScaleY(0.68f);
+                pillRoot.setAlpha(0f);
+                pillRoot.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(250)
+                        .setInterpolator(new OvershootInterpolator(1.15f)).start();
+            } else if ("side_glide".equals(animStyle)) {
+                pillRoot.setTranslationX(dp(120));
+                pillRoot.setAlpha(0f);
+                pillRoot.animate().translationX(0f).alpha(1f).setDuration(220)
+                        .setInterpolator(new DecelerateInterpolator(1.8f)).start();
+            } else if ("nothing_flip".equals(animStyle)) {
+                pillRoot.setRotationX(-38f);
+                pillRoot.setScaleY(0.85f);
+                pillRoot.setAlpha(0f);
+                pillRoot.animate().rotationX(0f).scaleY(1f).alpha(1f).setDuration(230)
+                        .setInterpolator(new DecelerateInterpolator(1.8f)).start();
+            } else {
+                // iphone_island: spring morph from camera cutout!
+                pillRoot.setTranslationY(-dp(18));
+                pillRoot.setScaleX(0.45f);
+                pillRoot.setScaleY(0.75f);
+                pillRoot.setAlpha(0.25f);
+                pillRoot.animate().translationY(0f).scaleX(1f).scaleY(1f).alpha(1f).setDuration(260)
+                        .setInterpolator(new OvershootInterpolator(1.12f)).start();
+            }
+        } else {
+            pillRoot.setTranslationX(0f);
+            pillRoot.setTranslationY(0f);
+            pillRoot.setScaleX(1f);
+            pillRoot.setScaleY(1f);
+            pillRoot.setRotationX(0f);
         }
         widthAnim = ValueAnimator.ofInt(fromW, toW);
         widthAnim.setDuration(next == Mode.HIDDEN ? 150 : 170);
@@ -857,6 +902,8 @@ public class DynamicNotchController {
         lp.x = dp(Prefs.getXOffsetDp(ctx));
 
         if (curMode == Mode.HIDDEN) {
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.x = dp(Prefs.getXOffsetDp(ctx));
             pillRoot.setPadding(0, 0, 0, 0);
             pillRoot.setAlpha(Prefs.isHideIdle(ctx) ? (Prefs.isGlyphEnabled(ctx) ? 0.35f : 0.01f) : 0.9f);
             lp.width = dp(Math.max(72, Prefs.getWidthDp(ctx)));
@@ -868,6 +915,8 @@ public class DynamicNotchController {
             fp.gravity = Gravity.CENTER;
             pillRoot.setLayoutParams(fp);
         } else if (curMode == Mode.ALIGN) {
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.x = dp(Prefs.getXOffsetDp(ctx));
             pillRoot.setPadding(dp(8), dp(2), dp(8), dp(2));
             pillRoot.setAlpha(1f);
             lp.width = dp(Prefs.getWidthDp(ctx));
@@ -878,24 +927,36 @@ public class DynamicNotchController {
             fp.height = FrameLayout.LayoutParams.MATCH_PARENT;
             pillRoot.setLayoutParams(fp);
         } else if (curMode == Mode.FACE_UNLOCK) {
-            // Compact sleek pill dropping cleanly JUST BELOW the camera cutout!
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.x = dp(Prefs.getXOffsetDp(ctx));
             pillRoot.setPadding(dp(16), dp(9), dp(20), dp(9));
             pillRoot.setAlpha(1f);
             lp.width = dp(196);
             lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            lp.y = dp(Prefs.getPopupDropDp(ctx));
+            lp.y = dp(Math.min(120, Prefs.getPopupDropDp(ctx)));
             FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) pillRoot.getLayoutParams();
             fp.width = FrameLayout.LayoutParams.MATCH_PARENT;
             fp.height = FrameLayout.LayoutParams.WRAP_CONTENT;
             pillRoot.setLayoutParams(fp);
         } else {
-            // POPUP_NOTIF / CONTROLS / MEDIA: drops cleanly JUST BELOW the camera cutout!
+            // POPUP_NOTIF / CONTROLS / MEDIA: User-adjustable position (Top / Center / Bottom + exact Y & X offsets!)
+            String pos = Prefs.getPopupPos(ctx);
+            if ("bottom".equals(pos)) {
+                lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+                lp.y = dp(Math.max(12, Math.min(220, Prefs.getPopupDropDp(ctx))));
+            } else if ("center".equals(pos)) {
+                lp.gravity = Gravity.CENTER;
+                lp.y = 0;
+            } else {
+                lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+                lp.y = dp(Math.max(0, Math.min(500, Prefs.getPopupDropDp(ctx))));
+            }
+            lp.x = dp(Prefs.getPopupXdp(ctx));
             pillRoot.setPadding(dp(14), dp(12), dp(14), dp(12));
             pillRoot.setAlpha(1f);
-            int pct = Math.max(75, Math.min(100, Prefs.getPopupWidthPct(ctx)));
+            int pct = Math.max(65, Math.min(100, Prefs.getPopupWidthPct(ctx)));
             lp.width = Math.round(screenWidthPx() * (pct / 100f));
             lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            lp.y = dp(Prefs.getPopupDropDp(ctx));
             FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) pillRoot.getLayoutParams();
             fp.width = FrameLayout.LayoutParams.MATCH_PARENT;
             fp.height = FrameLayout.LayoutParams.WRAP_CONTENT;
@@ -908,7 +969,7 @@ public class DynamicNotchController {
         if (pillRoot == null) return;
         boolean dark = Prefs.isDarkPill(ctx);
         boolean glow = Prefs.isGlyphEnabled(ctx);
-        int rad = dp(Prefs.getRadiusDp(ctx));
+        int rad = dp(curMode == Mode.POPUP_NOTIF ? Prefs.getPopupRadiusDp(ctx) : Prefs.getRadiusDp(ctx));
         outerGlow.setCornerRadius(rad + dp(2));
         glassBody.setCornerRadius(rad);
         sheenLayer.setCornerRadius(rad);

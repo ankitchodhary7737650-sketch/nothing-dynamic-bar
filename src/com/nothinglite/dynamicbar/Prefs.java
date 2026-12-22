@@ -12,6 +12,10 @@ public final class Prefs {
     public static final String KEY_RADIUS = "bar_radius_dp";
     public static final String KEY_TOP_OFFSET = "bar_top_dp";
     public static final String KEY_POPUP_DROP_DP = "bar_popup_drop_dp";
+    public static final String KEY_POPUP_POS = "bar_popup_pos";         // top | bottom | center
+    public static final String KEY_POPUP_ANIM = "bar_popup_anim";       // iphone_island | android_drop | bottom_rise | liquid_bloom | side_glide | nothing_flip
+    public static final String KEY_POPUP_X_DP = "bar_popup_x_dp";
+    public static final String KEY_POPUP_RADIUS_DP = "bar_popup_rad_dp";
     public static final String KEY_FACE_UNLOCK_ANIM = "bar_face_unlock_anim";
     public static final String KEY_UNLOCK_STYLE = "bar_unlock_style"; // rgb_ring | blue_glow | check_glow | padlock_unlock | pill_unlocked | nothing_red
     public static final String KEY_LOCK_STYLE = "bar_lock_style";     // lock_pill | lock_glow | lock_face
@@ -66,6 +70,10 @@ public final class Prefs {
     public static int getRadiusDp(Context ctx) { return get(ctx).getInt(KEY_RADIUS, 26); }
     public static int getTopOffsetDp(Context ctx) { return get(ctx).getInt(KEY_TOP_OFFSET, 4); }
     public static int getPopupDropDp(Context ctx) { return get(ctx).getInt(KEY_POPUP_DROP_DP, 36); }
+    public static String getPopupPos(Context ctx) { return get(ctx).getString(KEY_POPUP_POS, "top"); }
+    public static String getPopupAnim(Context ctx) { return get(ctx).getString(KEY_POPUP_ANIM, "iphone_island"); }
+    public static int getPopupXdp(Context ctx) { return get(ctx).getInt(KEY_POPUP_X_DP, 0); }
+    public static int getPopupRadiusDp(Context ctx) { return get(ctx).getInt(KEY_POPUP_RADIUS_DP, 26); }
     public static boolean isFaceUnlockAnim(Context ctx) { return get(ctx).getBoolean(KEY_FACE_UNLOCK_ANIM, true); }
     public static String getUnlockStyle(Context ctx) { return get(ctx).getString(KEY_UNLOCK_STYLE, "rgb_ring"); }
     public static String getLockStyle(Context ctx) { return get(ctx).getString(KEY_LOCK_STYLE, "lock_glow"); }
