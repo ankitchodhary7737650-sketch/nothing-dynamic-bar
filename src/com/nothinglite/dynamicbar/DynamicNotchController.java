@@ -70,8 +70,11 @@ public class DynamicNotchController {
     private LinearLayout pillRoot, notifBox, controlsBox, mediaBox, alignBox, faceBox;
     private FaceUnlockView faceRing;
     private TextView faceTitle, faceSub;
-    private ImageView nAppIcon;
+    private ImageView nAppIcon, mArtThumb, mArtBg;
     private TextView nKicker, nTitle, nText, nBtnOpen, nBtnClear, nBtnClose;
+    private boolean isCallPopup = false;
+    private int musicCol1 = Color.parseColor("#5FE2FF"), musicCol2 = Color.parseColor("#D71921");
+    private String lastArtTitle = "";
 
     // Liquid Glass Quick Controls tiles (exact Nothing OS style)
     private FrameLayout tileTorch, tileRing, tileWifi, tileBt, tileAir, tileLoc,
@@ -127,20 +130,9 @@ public class DynamicNotchController {
             } else if (Intent.ACTION_POWER_CONNECTED.equals(act) && Prefs.isChargeAnim(ctx)) {
                 showNotifPopup(ctx.getPackageName(), "CHARGING", "Power Connected", "Fast charging active", "", "#38D96C");
             } else if (Intent.ACTION_USER_PRESENT.equals(act) && Prefs.isFaceUnlockAnim(ctx)) {
-                // Kill any LockBarActivity FIRST so NEVER two pop-ups show at once!
+                // ONLY Unlock effect plays (Lock-screen "Scanning..." effect removed as requested!)
                 LockBarActivity.dismissInstant();
                 showUnlockStyleInstant(Prefs.getUnlockStyle(ctx));
-            } else if (Intent.ACTION_SCREEN_ON.equals(act) && Prefs.isFaceUnlockAnim(ctx)) {
-                KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
-                if (km != null && km.isKeyguardLocked()) {
-                    hideInstant();
-                    try {
-                        Intent li = new Intent(ctx, LockBarActivity.class);
-                        li.putExtra("mode", "face_scan");
-                        li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                        ctx.startActivity(li);
-                    } catch (Throwable ignored) {}
-                }
             }
         }
     };
@@ -296,7 +288,6 @@ public class DynamicNotchController {
         f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
         f.addAction(Intent.ACTION_POWER_CONNECTED);
         f.addAction(Intent.ACTION_USER_PRESENT);
-        f.addAction(Intent.ACTION_SCREEN_ON);
         try {
             if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(sysRx, f, Context.RECEIVER_EXPORTED);
             else ctx.registerReceiver(sysRx, f);
@@ -316,6 +307,54 @@ public class DynamicNotchController {
         touchWrapper = null;
     }
 
+    /** Dedicated Incoming Call popup (Phone + WhatsApp + Telegram) with ONLY real ANSWER & DECLINE buttons! */
+    public void showCallPopup(String pkg, String app, String title, String text, String key) {
+        handler.post(() -> {
+            LockBarActivity.dismissInstant();
+            if (touchWrapper == null) return;
+            if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            isCallPopup = true;
+            popupApp = app == null ? "CALL" : app;
+            popupTitle = title == null ? "Incoming Call" : title;
+            popupText = text == null ? "Ringing..." : text;
+            activeKey = key == null ? "" : key;
+            activePkg = pkg == null ? "" : pkg;
+            try {
+                if (!activePkg.isEmpty()) nAppIcon.setImageDrawable(ctx.getPackageManager().getApplicationIcon(activePkg));
+                else nAppIcon.setImageResource(R.mipmap.ic_launcher);
+            } catch (Throwable ignored) { nAppIcon.setImageResource(R.mipmap.ic_launcher); }
+
+            setGlowHex("#38D96C");
+            hideAtMs = System.currentTimeMillis() + 25000L; // Keep call popup visible until answered/declined
+            nKicker.setText("● INCOMING CALL · " + popupApp.toUpperCase(Locale.US));
+            nKicker.setTextColor(Color.parseColor("#38D96C"));
+            nTitle.setText(popupTitle);
+            nText.setText(popupText);
+            nText.setVisibility(View.VISIBLE);
+            // ONLY Answer & Decline — NO "Open" button for incoming calls!
+            nBtnOpen.setText("ANSWER");
+            nBtnClear.setText("DECLINE");
+            nBtnOpen.setVisibility(View.VISIBLE);
+            nBtnClear.setVisibility(View.VISIBLE);
+            applyCallButtonColors();
+            switchMode(Mode.POPUP_NOTIF, true);
+        });
+    }
+
+    private void applyCallButtonColors() {
+        GradientDrawable ansBg = new GradientDrawable();
+        ansBg.setCornerRadius(dp(14));
+        ansBg.setColor(Color.parseColor("#38D96C"));
+        nBtnOpen.setBackground(ansBg);
+        nBtnOpen.setTextColor(Color.parseColor("#041409"));
+
+        GradientDrawable decBg = new GradientDrawable();
+        decBg.setCornerRadius(dp(14));
+        decBg.setColor(Color.parseColor("#D71921"));
+        nBtnClear.setBackground(decBg);
+        nBtnClear.setTextColor(Color.WHITE);
+    }
+
     /** Backwards-compatible overload */
     public void showNotifPopup(String app, String title, String text, String key, String accentHex) {
         showNotifPopup("", app, title, text, key, accentHex);
@@ -327,6 +366,9 @@ public class DynamicNotchController {
             LockBarActivity.dismissInstant();
             if (touchWrapper == null) return;
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            isCallPopup = false;
+            nBtnOpen.setText("OPEN");
+            nBtnClear.setText("DISMISS");
             popupApp = app == null ? "ALERT" : app;
             popupTitle = title == null ? "" : title;
             popupText = text == null ? "" : text;
@@ -578,11 +620,24 @@ public class DynamicNotchController {
         actWrapLp.topMargin = dp(8);
         nBtnOpen = makeChip("OPEN");
         nBtnOpen.setOnClickListener(v -> {
-            DynamicNotifService.openNotificationOrApp(ctx, activeKey, activePkg);
+            if (isCallPopup) {
+                if (!DynamicNotifService.triggerAction(DynamicNotifService.actionAnswer, activeKey)) {
+                    DynamicNotifService.openNotificationOrApp(ctx, activeKey, activePkg);
+                }
+                isCallPopup = false;
+            } else {
+                DynamicNotifService.openNotificationOrApp(ctx, activeKey, activePkg);
+            }
             hideToBlankCamera();
         });
         nBtnClear = makeChip("DISMISS");
-        nBtnClear.setOnClickListener(v -> hideToBlankCamera());
+        nBtnClear.setOnClickListener(v -> {
+            if (isCallPopup) {
+                DynamicNotifService.triggerAction(DynamicNotifService.actionDecline, activeKey);
+                isCallPopup = false;
+            }
+            hideToBlankCamera();
+        });
         LinearLayout.LayoutParams nlp1 = new LinearLayout.LayoutParams(0, dp(31), 1f);
         LinearLayout.LayoutParams nlp2 = new LinearLayout.LayoutParams(0, dp(31), 1f);
         nlp2.setMarginStart(dp(6));
@@ -667,18 +722,30 @@ public class DynamicNotchController {
         controlsBox.addView(row3, r3lp);
         pillRoot.addView(controlsBox);
 
-        // 4) MUSIC PLAYER BOX
+        // 4) MUSIC PLAYER BOX (with translucent real album art background + beat-reactive Liquid Glass glow!)
         mediaBox = new LinearLayout(ctx);
         mediaBox.setOrientation(LinearLayout.VERTICAL);
         mediaBox.setVisibility(View.GONE);
         LinearLayout mTop = new LinearLayout(ctx);
         mTop.setGravity(Gravity.CENTER_VERTICAL);
+
+        mArtThumb = new ImageView(ctx);
+        mArtThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        mArtThumb.setBackgroundResource(R.drawable.lg_icon_frame);
+        mArtThumb.setPadding(dp(2), dp(2), dp(2), dp(2));
+        LinearLayout.LayoutParams atlp = new LinearLayout.LayoutParams(dp(44), dp(44));
+        atlp.setMarginEnd(dp(10));
+        mTop.addView(mArtThumb, atlp);
+
+        LinearLayout mInfoCol = new LinearLayout(ctx);
+        mInfoCol.setOrientation(LinearLayout.VERTICAL);
         TextView mKick = new TextView(ctx);
         mKick.setText("● NOW PLAYING");
         mKick.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        mKick.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        mKick.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
         mKick.setTextColor(Color.parseColor("#5FE2FF"));
-        mTop.addView(mKick, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        mInfoCol.addView(mKick);
+        mTop.addView(mInfoCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         mClose = makeChip("×");
         mClose.setOnClickListener(v -> hideToBlankCamera());
         mTop.addView(mClose, new LinearLayout.LayoutParams(dp(28), dp(28)));
@@ -686,18 +753,17 @@ public class DynamicNotchController {
 
         mTitle = new TextView(ctx);
         mTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         mTitle.setSingleLine(true);
         mTitle.setEllipsize(TextUtils.TruncateAt.END);
-        mTitle.setPadding(0, dp(3), 0, 0);
-        mediaBox.addView(mTitle);
+        mTitle.setPadding(0, dp(2), 0, 0);
+        mInfoCol.addView(mTitle);
 
         mArtist = new TextView(ctx);
         mArtist.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         mArtist.setSingleLine(true);
         mArtist.setEllipsize(TextUtils.TruncateAt.END);
-        mArtist.setPadding(0, dp(1), 0, dp(6));
-        mediaBox.addView(mArtist);
+        mInfoCol.addView(mArtist);
 
         mProgress = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
         mProgress.setMax(100);
@@ -724,6 +790,13 @@ public class DynamicNotchController {
         mediaBox.addView(mRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)));
         pillRoot.addView(mediaBox);
 
+        // Background translucent album art layer inside touchWrapper (sits softly behind Liquid Glass in MEDIA mode!)
+        mArtBg = new ImageView(ctx);
+        mArtBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        mArtBg.setAlpha(0.32f);
+        mArtBg.setVisibility(View.GONE);
+        touchWrapper.addView(mArtBg, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
         touchWrapper.addView(pillRoot, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
 
@@ -833,17 +906,37 @@ public class DynamicNotchController {
         mFf10.setVisibility(ff ? View.VISIBLE : View.GONE);
         if (m.optBoolean("active", false)) {
             activePkg = m.optString("pkg", "");
-            mTitle.setText(m.optString("title", "Music"));
+            String tStr = m.optString("title", "Music");
+            mTitle.setText(tStr);
             mArtist.setText(m.optString("artist", ""));
             long dur = m.optLong("durationSec", 0L);
             long pos = m.optLong("positionSec", 0L);
             mProgress.setProgress(dur > 0 ? (int) Math.min(100, (pos * 100) / dur) : 0);
             mPlay.setText(m.optBoolean("playing", false) ? "❚❚" : "▶");
+            if (!tStr.equals(lastArtTitle)) {
+                lastArtTitle = tStr;
+                android.graphics.Bitmap art = DynamicNotifService.getActiveAlbumArt(ctx);
+                if (art != null) {
+                    mArtThumb.setImageBitmap(art);
+                    mArtBg.setImageBitmap(art);
+                    int[] cols = DynamicNotifService.extractVibrantColors(art);
+                    musicCol1 = cols[0];
+                    musicCol2 = cols[1];
+                } else {
+                    mArtThumb.setImageResource(R.drawable.ic_lg_music);
+                    mArtBg.setImageDrawable(null);
+                    musicCol1 = Color.parseColor("#5FE2FF");
+                    musicCol2 = Color.parseColor("#D71921");
+                }
+            }
         } else {
+            lastArtTitle = "";
             mTitle.setText("No active media");
             mArtist.setText("Play any music app");
             mProgress.setProgress(0);
             mPlay.setText("▶");
+            mArtThumb.setImageResource(R.drawable.ic_lg_music);
+            mArtBg.setImageDrawable(null);
         }
     }
 
@@ -858,6 +951,7 @@ public class DynamicNotchController {
         notifBox.setVisibility(next == Mode.POPUP_NOTIF ? View.VISIBLE : View.GONE);
         controlsBox.setVisibility(next == Mode.CONTROLS ? View.VISIBLE : View.GONE);
         mediaBox.setVisibility(next == Mode.MEDIA ? View.VISIBLE : View.GONE);
+        if (mArtBg != null) mArtBg.setVisibility(next == Mode.MEDIA && mArtBg.getDrawable() != null ? View.VISIBLE : View.GONE);
         alignBox.setVisibility(next == Mode.ALIGN ? View.VISIBLE : View.GONE);
         faceBox.setVisibility(next == Mode.FACE_UNLOCK ? View.VISIBLE : View.GONE);
         refreshColors(next == Mode.ALIGN);
@@ -1038,16 +1132,39 @@ public class DynamicNotchController {
             outerGlow.setColors(new int[] { 0, 0, 0 });
         }
 
+        // Responsive auto-scale so text, icons & OPEN/DISMISS/CLOSE buttons NEVER disappear at any width/height!
+        float wScale = Math.max(0.72f, Math.min(1.16f, Prefs.getPopupWidthPct(ctx) / 96f));
+        int hCustom = Prefs.getPopupHeightDp(ctx);
+        float hScale = hCustom > 0 ? Math.max(0.76f, Math.min(1.18f, hCustom / 118f)) : 1.0f;
+        float uiScale = Math.min(wScale, hScale);
+
         int fg = dark ? Color.WHITE : Color.parseColor("#10141C");
         int muted = dark ? Color.parseColor("#C2CAD6") : Color.parseColor("#475160");
+        nKicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(7.5f, 9.5f * uiScale));
         nTitle.setTextColor(fg);
-        nTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, Prefs.getTitleSp(ctx));
+        nTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(10f, Prefs.getTitleSp(ctx) * uiScale));
         nText.setTextColor(muted);
-        nText.setTextSize(TypedValue.COMPLEX_UNIT_SP, Prefs.getSubSp(ctx));
+        nText.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(8.5f, Prefs.getSubSp(ctx) * uiScale));
+        if (nAppIcon != null && nAppIcon.getLayoutParams() != null) {
+            int icSz = dp(Math.round(Math.max(28, Math.min(46, 42 * uiScale))));
+            nAppIcon.getLayoutParams().width = icSz;
+            nAppIcon.getLayoutParams().height = icSz;
+            nAppIcon.requestLayout();
+        }
         mTitle.setTextColor(fg);
         mArtist.setTextColor(muted);
 
-        // Apply crisp glossy Liquid Glass style to ALL pill action buttons (including Music!)
+        int btnH = dp(Math.round(Math.max(24, Math.min(34, 31 * uiScale))));
+        float btnSp = Math.max(8.5f, Math.min(11.5f, 10.5f * uiScale));
+        if (nBtnOpen != null && nBtnOpen.getLayoutParams() != null) { nBtnOpen.getLayoutParams().height = btnH; nBtnOpen.setTextSize(TypedValue.COMPLEX_UNIT_SP, btnSp); }
+        if (nBtnClear != null && nBtnClear.getLayoutParams() != null) { nBtnClear.getLayoutParams().height = btnH; nBtnClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, btnSp); }
+        if (nBtnClose != null && nBtnClose.getLayoutParams() != null) {
+            int cSz = dp(Math.round(Math.max(22, Math.min(32, 30 * uiScale))));
+            nBtnClose.getLayoutParams().width = cSz;
+            nBtnClose.getLayoutParams().height = cSz;
+        }
+
+        // Apply crisp glossy Liquid Glass style to ALL pill action buttons
         TextView[] chips = { nBtnOpen, nBtnClear, nBtnClose, cMusicBtn, cOpenApp, cClose, mRw10, mPrev, mPlay, mNext, mFf10, mOpen, mClose };
         for (TextView tv : chips) {
             if (tv == null) continue;
@@ -1058,6 +1175,7 @@ public class DynamicNotchController {
             tv.setBackground(bg);
             tv.setTextColor(fg);
         }
+        if (isCallPopup) applyCallButtonColors();
     }
 
     private void setGlowHex(String hex) {
@@ -1082,7 +1200,21 @@ public class DynamicNotchController {
             al = Math.max(0, Math.min(255, al));
             int sAl = curMode == Mode.HIDDEN ? 0 : Math.round(28 + 38 * wave);
 
-            if ("rainbow".equals(bs)) {
+            if (curMode == Mode.MEDIA) {
+                // Beat-reactive dancing Liquid Glass colors pulled directly from playing song's album art!
+                float beat = (float) Math.pow(0.5f + 0.5f * Math.sin(shimmerPhase * Math.PI * 6.0), 1.8);
+                int bAl = Math.round(130 + 125 * beat);
+                int cA = Color.argb(bAl, Color.red(musicCol1), Color.green(musicCol1), Color.blue(musicCol1));
+                int cB = Color.argb(bAl, Color.red(musicCol2), Color.green(musicCol2), Color.blue(musicCol2));
+                int cW = Color.argb(Math.round(bAl * 0.72f), 255, 255, 255);
+                outerGlow.setColors(beat > 0.5f ? new int[] {cA, cW, cB} : new int[] {cB, cA, cW});
+                if (shimmerLayer != null) {
+                    int ms = Math.round(35 + 65 * beat);
+                    shimmerLayer.setColors(beat > 0.5f
+                            ? new int[] { Color.argb(ms, Color.red(musicCol1), Color.green(musicCol1), Color.blue(musicCol1)), 0x12FFFFFF, Color.argb(ms/2, Color.red(musicCol2), Color.green(musicCol2), Color.blue(musicCol2)) }
+                            : new int[] { Color.argb(ms/2, Color.red(musicCol2), Color.green(musicCol2), Color.blue(musicCol2)), Color.argb(ms, 255, 255, 255), Color.argb(ms, Color.red(musicCol1), Color.green(musicCol1), Color.blue(musicCol1)) });
+                }
+            } else if ("rainbow".equals(bs)) {
                 int c1 = Color.argb(al, 95, 226, 255);
                 int c2 = Color.argb(al, 180, 110, 255);
                 int c3 = Color.argb(al, 255, 55, 110);

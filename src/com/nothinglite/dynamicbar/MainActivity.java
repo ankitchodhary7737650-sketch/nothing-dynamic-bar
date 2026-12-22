@@ -568,6 +568,18 @@ public class MainActivity extends Activity {
         public String getActiveMediaJson() { return DynamicNotifService.getActiveMediaJson(MainActivity.this).toString(); }
 
         @JavascriptInterface
+        public String getActiveMediaArtDataUrl() {
+            try {
+                Bitmap bm = DynamicNotifService.getActiveAlbumArt(MainActivity.this);
+                if (bm == null) return "";
+                Bitmap sm = Bitmap.createScaledBitmap(bm, 140, 140, true);
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                sm.compress(Bitmap.CompressFormat.JPEG, 78, bos);
+                return "data:image/jpeg;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+            } catch (Throwable ignored) { return ""; }
+        }
+
+        @JavascriptInterface
         public void mediaAction(String act) {
             MediaController mc = DynamicNotifService.getActiveMediaController(MainActivity.this);
             if (mc != null) {

@@ -10,6 +10,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -122,9 +124,11 @@ public class DynamicNotifService extends NotificationListenerService {
             for (Notification.Action a : n.actions) {
                 if (a == null || a.title == null || a.actionIntent == null) continue;
                 String lbl = a.title.toString().toLowerCase(Locale.US);
-                if (lbl.contains("answer") || lbl.contains("accept") || lbl.contains("pick")) {
+                if (lbl.contains("answer") || lbl.contains("accept") || lbl.contains("pick")
+                        || lbl.contains("receive") || lbl.contains("join") || lbl.contains("reply") == false && lbl.contains("call back")) {
                     actionAnswer.put(key, a.actionIntent);
-                } else if (lbl.contains("decline") || lbl.contains("reject") || lbl.contains("hang") || lbl.contains("end")) {
+                } else if (lbl.contains("decline") || lbl.contains("reject") || lbl.contains("hang")
+                        || lbl.contains("end") || lbl.contains("dismiss") || lbl.contains("cut") || lbl.contains("cancel")) {
                     actionDecline.put(key, a.actionIntent);
                 }
             }
@@ -152,7 +156,12 @@ public class DynamicNotifService extends NotificationListenerService {
             SharedPreferences prefs = Prefs.get(this);
             String combined = (pkg + " " + title + " " + text).toLowerCase(Locale.US);
 
-            boolean isCall = Notification.CATEGORY_CALL.equals(n.category);
+            boolean isCall = Notification.CATEGORY_CALL.equals(n.category)
+                    || ((combined.contains("incoming call") || combined.contains("voice call")
+                        || combined.contains("video call") || combined.contains("ringing"))
+                        && (pkg.contains("whatsapp") || pkg.contains("dialer") || pkg.contains("telecom")
+                            || pkg.contains("phone") || pkg.contains("telegram") || pkg.contains("truecaller")
+                            || pkg.contains("call")));
             boolean isNav = Notification.CATEGORY_NAVIGATION.equals(n.category)
                     || (matchesAny(pkg, NAV_PKGS) && (n.flags & Notification.FLAG_ONGOING_EVENT) != 0);
             boolean isDelivery = matchesAny(pkg, DELIVERY_PKGS)
@@ -238,7 +247,13 @@ public class DynamicNotifService extends NotificationListenerService {
                     } catch (Throwable ignored) {}
                 } else {
                     LockBarActivity.dismissInstant();
-                    if (ctrl != null) ctrl.showNotifPopup(pkg, appName, title, text, key, accent);
+                    if (ctrl != null) {
+                        if ("call".equals(kind)) {
+                            ctrl.showCallPopup(pkg, appName, title, text, key);
+                        } else {
+                            ctrl.showNotifPopup(pkg, appName, title, text, key, accent);
+                        }
+                    }
                 }
             }
 
@@ -286,6 +301,52 @@ public class DynamicNotifService extends NotificationListenerService {
             }
             return list.get(0);
         } catch (Throwable ignored) { return null; }
+    }
+
+    public static Bitmap getActiveAlbumArt(Context ctx) {
+        try {
+            MediaController mc = getActiveMediaController(ctx);
+            if (mc == null) return null;
+            MediaMetadata mm = mc.getMetadata();
+            if (mm == null) return null;
+            Bitmap bm = mm.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+            if (bm == null) bm = mm.getBitmap(MediaMetadata.METADATA_KEY_ART);
+            if (bm == null) bm = mm.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+            return bm;
+        } catch (Throwable ignored) { return null; }
+    }
+
+    /** Extracts 2 vibrant dominant colors from album art for beat-reactive Liquid Glass glow! */
+    public static int[] extractVibrantColors(Bitmap bm) {
+        int c1 = Color.parseColor("#5FE2FF"), c2 = Color.parseColor("#D71921");
+        if (bm == null || bm.isRecycled()) return new int[] { c1, c2 };
+        try {
+            Bitmap s = Bitmap.createScaledBitmap(bm, 16, 16, true);
+            long r1 = 0, g1 = 0, b1 = 0, n1 = 0;
+            long r2 = 0, g2 = 0, b2 = 0, n2 = 0;
+            float[] hsv = new float[3];
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    int px = s.getPixel(x, y);
+                    Color.colorToHSV(px, hsv);
+                    if (hsv[2] < 0.18f) continue;
+                    if (x < 8) { r1 += Color.red(px); g1 += Color.green(px); b1 += Color.blue(px); n1++; }
+                    else { r2 += Color.red(px); g2 += Color.green(px); b2 += Color.blue(px); n2++; }
+                }
+            }
+            if (n1 > 0) c1 = boostSat(Color.rgb((int)(r1/n1), (int)(g1/n1), (int)(b1/n1)));
+            if (n2 > 0) c2 = boostSat(Color.rgb((int)(r2/n2), (int)(g2/n2), (int)(b2/n2)));
+            else c2 = c1;
+        } catch (Throwable ignored) {}
+        return new int[] { c1, c2 };
+    }
+
+    private static int boostSat(int col) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(col, hsv);
+        hsv[1] = Math.max(0.55f, Math.min(0.95f, hsv[1] * 1.25f));
+        hsv[2] = Math.max(0.75f, hsv[2]);
+        return Color.HSVToColor(hsv);
     }
 
     public static JSONObject getActiveMediaJson(Context ctx) {
