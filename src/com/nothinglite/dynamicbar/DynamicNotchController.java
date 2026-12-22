@@ -19,6 +19,8 @@ import android.graphics.drawable.LayerDrawable;
 import android.view.ViewOutlineProvider;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
+import android.location.Location;
+import android.location.LocationManager;
 import android.media.AudioManager;
 import android.media.session.MediaController;
 import android.media.session.PlaybackState;
@@ -64,7 +66,7 @@ public class DynamicNotchController {
 
     public static volatile DynamicNotchController active = null;
 
-    public enum Mode { HIDDEN, POPUP_NOTIF, CONTROLS, MEDIA, ALIGN, FACE_UNLOCK }
+    public enum Mode { HIDDEN, POPUP_NOTIF, CONTROLS, MEDIA, MAP, TIMER, ALIGN, FACE_UNLOCK }
 
     private final Context ctx;
     private final int windowType;
@@ -72,14 +74,23 @@ public class DynamicNotchController {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout touchWrapper;
-    private LinearLayout pillRoot, scrollInner, notifBox, controlsBox, mediaBox, alignBox, faceBox;
+    private LinearLayout pillRoot, scrollInner, notifBox, controlsBox, mediaBox, mapBox, timerBox, alignBox, faceBox;
     private ScrollView contentScroll;
     private TextView scrollHint;
     private FaceUnlockView faceRing;
-    private TextView faceTitle, faceSub;
-    private ImageView nAppIcon, mArtThumb, mArtBg;
-    private DancingWaveView auraWave, mSpectrum, mMiniWave;
-    private TextView nKicker, nTitle, nText, nBtnOpen, nBtnClear, nBtnClose;
+    private DotMatrixTextView faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle;
+    private TextView faceSub, nText, nBtnOpen, nBtnClear, nBtnClose;
+    private ImageView nAppIcon, mArtThumb, mArtBg, mapPin;
+    private MiniMapView miniMapView;
+    private TextView mapSub, mapPill, mapOpenBtn, mapExitBtn;
+    private ProgressBar mapRouteBar;
+    private RingTimerView ringTimer;
+    private TextView timerSub, timerClose;
+    private DotMatrixTextView.DotGridDrawable nothingBgDrawable;
+    private LayerDrawable glassLayer;
+    private String lastNavTitle = "", lastNavText = "", lastNavPkg = "com.google.android.apps.maps";
+    private int lastNavProg = 42;
+    private long lastMapGpsMs = 0L;
     private LinearLayout nActsRow, cRow3, mMainSplit, mCenterCol, mLyricsCol, mTimeRow, mBtnRow, mTopHdrRow;
     private View mLyricsDivider;
     private LinearLayout[] cTileRows = new LinearLayout[3];
@@ -98,10 +109,11 @@ public class DynamicNotchController {
     private TextView cMusicBtn, cOpenApp, cClose;
     private SeekBar cVolSeek;
 
-    private TextView mKick, mTitle, mArtist, mTimeCur, mTimeTot, mRw10, mPrev, mPlay, mNext, mFf10, mOpen, mLrcBtn, mClose;
+    private TextView mArtist, mTimeCur, mTimeTot, mRw10, mPrev, mPlay, mNext, mFf10, mOpen, mLrcBtn, mClose;
     private TextView mLyricCurr, mLyricNext1, mLyricNext2;
     private ProgressBar mProgress;
     private TextView alignText;
+    private DancingWaveView auraWave, mSpectrum, mMiniWave;
     private WindowManager.LayoutParams lp;
 
     private GradientDrawable outerGlow, glassBody, shimmerLayer, sheenLayer;
@@ -118,11 +130,64 @@ public class DynamicNotchController {
     private float downX = 0f, downY = 0f;
     private long downTime = 0L;
     private boolean longPressed = false;
+    private boolean horizDragging = false;
+    private boolean seekBarTouching = false;
     private final Runnable longPressRunnable = () -> {
         longPressed = true;
         vib(18);
         openMainApp();
     };
+
+    private void resetDragVisuals() {
+        horizDragging = false;
+        if (pillRoot != null) { pillRoot.animate().cancel(); pillRoot.setTranslationX(0f); pillRoot.setAlpha(1f); }
+        if (auraWave != null) { auraWave.animate().cancel(); auraWave.setTranslationX(0f); auraWave.setAlpha(1f); }
+        if (mArtBg != null) { mArtBg.animate().cancel(); mArtBg.setTranslationX(0f); mArtBg.setAlpha(0.32f); }
+    }
+
+    private void applyHorizontalDrag(float dx) {
+        float fade = Math.max(0.18f, 1f - Math.abs(dx) / Math.max(1f, screenWidthPx() * 0.58f));
+        if (pillRoot != null) { pillRoot.setTranslationX(dx); pillRoot.setAlpha(fade); }
+        if (auraWave != null) { auraWave.setTranslationX(dx); auraWave.setAlpha(fade); }
+        if (mArtBg != null) { mArtBg.setTranslationX(dx); mArtBg.setAlpha(0.32f * fade); }
+    }
+
+    private void dismissWithSlide(float dx) {
+        horizDragging = false;
+        vib(12);
+        float targetX = (dx >= 0 ? 1f : -1f) * screenWidthPx() * 0.92f;
+        popupApp = ""; popupTitle = ""; popupText = ""; activeKey = "";
+        isCallPopup = false;
+        if (pillRoot != null) {
+            pillRoot.animate().translationX(targetX).alpha(0f).setDuration(180)
+                    .setInterpolator(new DecelerateInterpolator(1.6f))
+                    .withEndAction(() -> {
+                        resetDragVisuals();
+                        hideAtMs = 0L;
+                        switchMode(Mode.HIDDEN, false);
+                    }).start();
+        } else {
+            hideToBlankCamera();
+        }
+        if (auraWave != null && auraWave.getVisibility() == View.VISIBLE) {
+            auraWave.animate().translationX(targetX).alpha(0f).setDuration(180).start();
+        }
+        if (mArtBg != null && mArtBg.getVisibility() == View.VISIBLE) {
+            mArtBg.animate().translationX(targetX).alpha(0f).setDuration(180).start();
+        }
+    }
+
+    private void springBackDrag() {
+        horizDragging = false;
+        if (pillRoot != null) pillRoot.animate().translationX(0f).alpha(1f).setDuration(160)
+                .setInterpolator(new OvershootInterpolator(1.1f)).start();
+        if (auraWave != null && auraWave.getVisibility() == View.VISIBLE) {
+            auraWave.animate().translationX(0f).alpha(1f).setDuration(160).start();
+        }
+        if (mArtBg != null && mArtBg.getVisibility() == View.VISIBLE) {
+            mArtBg.animate().translationX(0f).alpha(0.32f).setDuration(160).start();
+        }
+    }
 
     private final BroadcastReceiver sysRx = new BroadcastReceiver() {
         @Override
@@ -169,6 +234,129 @@ public class DynamicNotchController {
             updateMediaUi();
             switchMode(Mode.MEDIA, true);
         });
+    }
+
+    /** Opens the REAL iOS-style Live Maps Dynamic Island card with OpenStreetMap mini-map & route bar! */
+    public void showMapPopup(String pkg, String app, String title, String text, String key, int progress) {
+        handler.post(() -> {
+            LockBarActivity.dismissInstant();
+            if (touchWrapper == null) return;
+            if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            lastNavPkg = (pkg == null || pkg.isEmpty()) ? "com.google.android.apps.maps" : pkg;
+            lastNavTitle = (title == null || title.isEmpty()) ? "Live Navigation" : title;
+            lastNavText = text == null ? "" : text;
+            lastNavProg = progress >= 0 ? Math.max(4, Math.min(100, progress)) : 45;
+            activeKey = key == null ? "" : key;
+            activePkg = lastNavPkg;
+            applyMapTexts();
+            updateMapGps();
+            hideAtMs = 0L;
+            switchMode(Mode.MAP, true);
+        });
+    }
+
+    public void openLiveMapFromApp() {
+        handler.post(() -> {
+            LockBarActivity.dismissInstant();
+            if (touchWrapper == null) return;
+            String raw = Prefs.get(ctx).getString(Prefs.KEY_LAST_NAV, "");
+            if (raw != null && !raw.isEmpty()) {
+                try {
+                    JSONObject o = new JSONObject(raw);
+                    lastNavPkg = o.optString("pkg", "com.google.android.apps.maps");
+                    lastNavTitle = o.optString("title", "Live Location");
+                    lastNavText = o.optString("text", "");
+                    lastNavProg = o.optInt("progress", -1);
+                    if (lastNavProg < 0) lastNavProg = 42;
+                    activeKey = o.optString("key", "");
+                    activePkg = lastNavPkg;
+                } catch (Throwable ignored) {}
+            } else {
+                lastNavPkg = "com.google.android.apps.maps";
+                lastNavTitle = Prefs.get(ctx).getString(Prefs.KEY_CITY, "LIVE LOCATION");
+                lastNavText = "Real GPS · OpenStreetMap";
+                lastNavProg = 40;
+                activePkg = lastNavPkg;
+            }
+            applyMapTexts();
+            updateMapGps();
+            hideAtMs = 0L;
+            switchMode(Mode.MAP, true);
+        });
+    }
+
+    public void openLiveTimerFromApp() {
+        handler.post(() -> {
+            LockBarActivity.dismissInstant();
+            if (touchWrapper == null) return;
+            updateTimerUi();
+            hideAtMs = 0L;
+            switchMode(Mode.TIMER, true);
+        });
+    }
+
+    private void applyMapTexts() {
+        if (mapTitle == null) return;
+        mapTitle.setText(lastNavTitle);
+        mapSub.setText(lastNavText.isEmpty() ? "Open Maps for turn-by-turn" : lastNavText);
+        // Extract real distance like "300m" / "1.2 km" from live notification text
+        String dist = "LIVE";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?\\s*(?:m|km|min|hr))", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(lastNavTitle + " " + lastNavText);
+        if (m.find()) dist = "↑ " + m.group(1) + "  •  ROUTE";
+        else dist = "↑ GPS LIVE";
+        mapPill.setText(dist);
+        if (mapRouteBar != null) mapRouteBar.setProgress(Math.max(5, Math.min(100, lastNavProg)));
+        try {
+            mapPin.setImageDrawable(ctx.getPackageManager().getApplicationIcon(lastNavPkg));
+        } catch (Throwable ignored) {
+            mapPin.setImageResource(R.drawable.ic_lg_location);
+        }
+    }
+
+    private void updateMapGps() {
+        lastMapGpsMs = System.currentTimeMillis();
+        if (miniMapView == null) return;
+        try {
+            LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+            Location best = null;
+            if (lm != null && (ctx.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    || ctx.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") == android.content.pm.PackageManager.PERMISSION_GRANTED)) {
+                for (String prov : lm.getProviders(true)) {
+                    Location l = lm.getLastKnownLocation(prov);
+                    if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+                }
+            }
+            if (best != null) {
+                miniMapView.setLocation(best.getLatitude(), best.getLongitude(), best.hasBearing() ? best.getBearing() : 0f);
+                if (lastNavText == null || lastNavText.isEmpty() || lastNavText.startsWith("Real GPS") || lastNavText.startsWith("Lat ")) {
+                    int spd = best.hasSpeed() ? Math.round(best.getSpeed() * 3.6f) : 0;
+                    mapSub.setText(String.format(Locale.US, "Lat %.4f, Lon %.4f%s",
+                            best.getLatitude(), best.getLongitude(), spd > 0 ? " · " + spd + " km/h" : ""));
+                }
+            } else {
+                String latS = Prefs.get(ctx).getString(Prefs.KEY_LAT, "");
+                String lonS = Prefs.get(ctx).getString(Prefs.KEY_LON, "");
+                if (!latS.isEmpty() && !lonS.isEmpty()) {
+                    miniMapView.setLocation(Double.parseDouble(latS), Double.parseDouble(lonS), 0f);
+                } else {
+                    miniMapView.clearLocation();
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void updateTimerUi() {
+        if (ringTimer == null) return;
+        long endMs = Prefs.get(ctx).getLong(Prefs.KEY_TIMER_END_MS, 0L);
+        int tot = Math.max(1, Prefs.get(ctx).getInt(Prefs.KEY_TIMER_TOTAL_SEC, 60));
+        long remSec = endMs > 0 ? Math.max(0L, (endMs - System.currentTimeMillis()) / 1000L) : 0L;
+        float frac = endMs > 0 ? Math.min(1f, remSec / (float) tot) : 1f;
+        String shortLbl = remSec >= 60 ? (remSec / 60 + "m") : String.format(Locale.US, "%02d", remSec);
+        boolean nothing = Prefs.isNothingMode(ctx);
+        ringTimer.setState(frac, endMs > 0 ? shortLbl : "ON", Color.parseColor("#5FE2FF"), nothing);
+        if (timerTitle != null) timerTitle.setText(endMs > 0 ? "LIVE TIMER" : "TIMER READY");
+        if (timerSub != null) timerSub.setText(endMs > 0 ? ("Remaining · " + fmtSec(remSec)) : "Start timer inside app");
     }
 
     /** Instant real unlock response (NO double pop-up, NO sluggish 900ms wait!). */
@@ -261,6 +449,10 @@ public class DynamicNotchController {
                 hideToBlankCamera();
             } else if (curMode == Mode.MEDIA) {
                 updateMediaUi();
+            } else if (curMode == Mode.MAP) {
+                if (now - lastMapGpsMs > 4000L) updateMapGps();
+            } else if (curMode == Mode.TIMER) {
+                updateTimerUi();
             }
             handler.postDelayed(this, 250);
         }
@@ -536,7 +728,37 @@ public class DynamicNotchController {
     }
 
     private void buildViews() {
-        touchWrapper = new FrameLayout(ctx);
+        touchWrapper = new FrameLayout(ctx) {
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent ev) {
+                if (!Prefs.isSwipeDismiss(ctx) || curMode == Mode.HIDDEN || curMode == Mode.ALIGN || seekBarTouching) {
+                    return super.onInterceptTouchEvent(ev);
+                }
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = ev.getRawX();
+                        downY = ev.getRawY();
+                        downTime = SystemClock.uptimeMillis();
+                        longPressed = false;
+                        horizDragging = false;
+                        break;
+                    case MotionEvent.ACTION_MOVE:
+                        float dx = ev.getRawX() - downX;
+                        float dy = ev.getRawY() - downY;
+                        if (Math.abs(dx) > dp(16) && Math.abs(dx) > Math.abs(dy) * 1.35f) {
+                            horizDragging = true;
+                            handler.removeCallbacks(longPressRunnable);
+                            return true; // Steal horizontal swipe cleanly even over buttons, album art, map or tiles!
+                        }
+                        break;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        if (horizDragging) return true;
+                        break;
+                }
+                return super.onInterceptTouchEvent(ev);
+            }
+        };
         touchWrapper.setBackgroundColor(Color.TRANSPARENT);
 
         pillRoot = new LinearLayout(ctx);
@@ -552,11 +774,12 @@ public class DynamicNotchController {
                 new int[] { 0x265FE2FF, 0x08FFFFFF, 0x28D71921 });
         sheenLayer = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] { 0x48FFFFFF, 0x00FFFFFF });
-        LayerDrawable glass = new LayerDrawable(new Drawable[] { outerGlow, glassBody, shimmerLayer, sheenLayer });
-        glass.setLayerInset(1, dp(4), dp(4), dp(4), dp(4));
-        glass.setLayerInset(2, dp(4), dp(4), dp(4), dp(4));
-        glass.setLayerInset(3, dp(10), dp(5), dp(10), dp(22));
-        pillRoot.setBackground(glass);
+        glassLayer = new LayerDrawable(new Drawable[] { outerGlow, glassBody, shimmerLayer, sheenLayer });
+        glassLayer.setLayerInset(1, dp(4), dp(4), dp(4), dp(4));
+        glassLayer.setLayerInset(2, dp(4), dp(4), dp(4), dp(4));
+        glassLayer.setLayerInset(3, dp(10), dp(5), dp(10), dp(22));
+        nothingBgDrawable = new DotMatrixTextView.DotGridDrawable(ctx, dp(26));
+        pillRoot.setBackground(glassLayer);
 
         // 1) ALIGN BOX
         alignBox = new LinearLayout(ctx);
@@ -580,7 +803,7 @@ public class DynamicNotchController {
         faceBox.addView(faceRing, frlp);
         LinearLayout fCol = new LinearLayout(ctx);
         fCol.setOrientation(LinearLayout.VERTICAL);
-        faceTitle = new TextView(ctx);
+        faceTitle = new DotMatrixTextView(ctx);
         faceTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         faceTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         faceTitle.setTextColor(Color.WHITE);
@@ -640,10 +863,9 @@ public class DynamicNotchController {
                         float dx = ev.getRawX() - downX;
                         float dy = ev.getRawY() - downY;
                         long dt = SystemClock.uptimeMillis() - downTime;
-                        if (Math.abs(dx) > dp(48) && Math.abs(dx) > Math.abs(dy) * 1.4f
-                                && curMode == Mode.POPUP_NOTIF && Prefs.isSwipeDismiss(ctx)) {
-                            popupApp = ""; popupTitle = ""; popupText = ""; activeKey = "";
-                            hideToBlankCamera();
+                        if (Math.abs(dx) > dp(46) && Math.abs(dx) > Math.abs(dy) * 1.25f
+                                && curMode != Mode.HIDDEN && Prefs.isSwipeDismiss(ctx)) {
+                            dismissWithSlide(dx);
                             return true;
                         }
                         if (dt < 380 && Math.abs(dx) < dp(16) && Math.abs(dy) < dp(16)) {
@@ -692,12 +914,12 @@ public class DynamicNotchController {
 
         LinearLayout nTextCol = new LinearLayout(ctx);
         nTextCol.setOrientation(LinearLayout.VERTICAL);
-        nKicker = new TextView(ctx);
+        nKicker = new DotMatrixTextView(ctx);
         nKicker.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         nKicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
         nTextCol.addView(nKicker);
 
-        nTitle = new TextView(ctx);
+        nTitle = new DotMatrixTextView(ctx);
         nTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         nTitle.setSingleLine(true);
         nTitle.setEllipsize(TextUtils.TruncateAt.END);
@@ -759,7 +981,7 @@ public class DynamicNotchController {
         LinearLayout cTop = new LinearLayout(ctx);
         cTop.setOrientation(LinearLayout.HORIZONTAL);
         cTop.setGravity(Gravity.CENTER_VERTICAL);
-        TextView cLbl = new TextView(ctx);
+        cLbl = new DotMatrixTextView(ctx);
         cLbl.setText("● QUICK CONTROLS");
         cLbl.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         cLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
@@ -810,8 +1032,8 @@ public class DynamicNotchController {
                     }
                 } catch (Throwable ignored) {}
             }
-            @Override public void onStartTrackingTouch(SeekBar sb) {}
-            @Override public void onStopTrackingTouch(SeekBar sb) {}
+            @Override public void onStartTrackingTouch(SeekBar sb) { seekBarTouching = true; }
+            @Override public void onStopTrackingTouch(SeekBar sb) { seekBarTouching = false; }
         });
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(28));
         slp.topMargin = dp(8);
@@ -874,7 +1096,7 @@ public class DynamicNotchController {
 
         LinearLayout mTextStack = new LinearLayout(ctx);
         mTextStack.setOrientation(LinearLayout.VERTICAL);
-        mKick = new TextView(ctx);
+        mKick = new DotMatrixTextView(ctx);
         mKick.setText("● NOW PLAYING");
         mKick.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         mKick.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.2f);
@@ -882,7 +1104,7 @@ public class DynamicNotchController {
         mKick.setSingleLine(true);
         mTextStack.addView(mKick);
 
-        mTitle = new TextView(ctx);
+        mTitle = new DotMatrixTextView(ctx);
         mTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
         mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         mTitle.setSingleLine(true);
@@ -1046,6 +1268,142 @@ public class DynamicNotchController {
         mediaBox.addView(mMainSplit, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         scrollInner.addView(mediaBox);
 
+        // 5) REAL iOS-STYLE LIVE MAPS NAVIGATION CARD (Matches Images 7 & 8!)
+        mapBox = new LinearLayout(ctx);
+        mapBox.setOrientation(LinearLayout.HORIZONTAL);
+        mapBox.setGravity(Gravity.CENTER_VERTICAL);
+        mapBox.setVisibility(View.GONE);
+
+        LinearLayout mapLeft = new LinearLayout(ctx);
+        mapLeft.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout mapHdr = new LinearLayout(ctx);
+        mapHdr.setOrientation(LinearLayout.HORIZONTAL);
+        mapHdr.setGravity(Gravity.CENTER_VERTICAL);
+        mapPin = new ImageView(ctx);
+        mapPin.setImageResource(R.drawable.ic_lg_location);
+        mapPin.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams mpLp = new LinearLayout.LayoutParams(dp(26), dp(26));
+        mpLp.setMarginEnd(dp(8));
+        mapHdr.addView(mapPin, mpLp);
+
+        LinearLayout mapTxtCol = new LinearLayout(ctx);
+        mapTxtCol.setOrientation(LinearLayout.VERTICAL);
+        mapTitle = new DotMatrixTextView(ctx);
+        mapTitle.setText("LIVE LOCATION");
+        mapTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        mapTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        mapTitle.setSingleLine(true);
+        mapTitle.setEllipsize(TextUtils.TruncateAt.END);
+        mapTxtCol.addView(mapTitle);
+
+        mapSub = new TextView(ctx);
+        mapSub.setText("Real GPS · OpenStreetMap");
+        mapSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
+        mapSub.setSingleLine(true);
+        mapSub.setEllipsize(TextUtils.TruncateAt.END);
+        mapTxtCol.addView(mapSub);
+        mapHdr.addView(mapTxtCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        mapLeft.addView(mapHdr);
+
+        // Horizontal blue route progress bar (Matches iOS Image 8!)
+        mapRouteBar = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
+        mapRouteBar.setMax(100);
+        mapRouteBar.setProgress(45);
+        GradientDrawable mrt = new GradientDrawable();
+        mrt.setCornerRadius(dp(4));
+        mrt.setColor(0x38FFFFFF);
+        GradientDrawable mrf = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { Color.parseColor("#2B7BFF"), Color.parseColor("#5FE2FF") });
+        mrf.setCornerRadius(dp(4));
+        LayerDrawable mrLd = new LayerDrawable(new Drawable[] { mrt, new ClipDrawable(mrf, Gravity.LEFT, ClipDrawable.HORIZONTAL) });
+        mrLd.setId(0, android.R.id.background);
+        mrLd.setId(1, android.R.id.progress);
+        mapRouteBar.setProgressDrawable(mrLd);
+        LinearLayout.LayoutParams mrbLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5));
+        mrbLp.topMargin = dp(7);
+        mrbLp.bottomMargin = dp(7);
+        mapLeft.addView(mapRouteBar, mrbLp);
+
+        // Action row: Green Distance Pill + Open Maps + Red Exit (Matches iOS Image 7!)
+        LinearLayout mapActs = new LinearLayout(ctx);
+        mapActs.setOrientation(LinearLayout.HORIZONTAL);
+        mapActs.setGravity(Gravity.CENTER_VERTICAL);
+
+        mapPill = makeChip("↑ GPS LIVE");
+        GradientDrawable greenPill = new GradientDrawable();
+        greenPill.setCornerRadius(dp(14));
+        greenPill.setColor(Color.parseColor("#18B857"));
+        mapPill.setBackground(greenPill);
+        mapPill.setTextColor(Color.WHITE);
+        mapPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f);
+        mapPill.setPadding(dp(8), dp(4), dp(8), dp(4));
+        mapPill.setOnClickListener(v -> { updateMapGps(); vib(8); });
+        mapActs.addView(mapPill, new LinearLayout.LayoutParams(0, dp(28), 1.35f));
+
+        mapOpenBtn = makeChip("Maps");
+        mapOpenBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f);
+        mapOpenBtn.setPadding(dp(6), dp(4), dp(6), dp(4));
+        mapOpenBtn.setOnClickListener(v -> { hideToBlankCamera(); openMediaOrMain(); });
+        LinearLayout.LayoutParams moLp = new LinearLayout.LayoutParams(0, dp(28), 0.72f);
+        moLp.setMarginStart(dp(5));
+        mapActs.addView(mapOpenBtn, moLp);
+
+        mapExitBtn = makeChip("Exit");
+        GradientDrawable redExit = new GradientDrawable();
+        redExit.setCornerRadius(dp(14));
+        redExit.setColor(Color.parseColor("#D71921"));
+        mapExitBtn.setBackground(redExit);
+        mapExitBtn.setTextColor(Color.WHITE);
+        mapExitBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f);
+        mapExitBtn.setPadding(dp(6), dp(4), dp(6), dp(4));
+        mapExitBtn.setOnClickListener(v -> hideToBlankCamera());
+        LinearLayout.LayoutParams meLp = new LinearLayout.LayoutParams(0, dp(28), 0.65f);
+        meLp.setMarginStart(dp(5));
+        mapActs.addView(mapExitBtn, meLp);
+        mapLeft.addView(mapActs);
+
+        mapBox.addView(mapLeft, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.45f));
+
+        miniMapView = new MiniMapView(ctx);
+        LinearLayout.LayoutParams mmLp = new LinearLayout.LayoutParams(dp(82), dp(82));
+        mmLp.setMarginStart(dp(10));
+        miniMapView.setOnClickListener(v -> { hideToBlankCamera(); openMediaOrMain(); });
+        mapBox.addView(miniMapView, mmLp);
+        scrollInner.addView(mapBox);
+
+        // 6) iOS-STYLE LIVE TIMER / ACTIVITY RING CARD (Matches Image 6!)
+        timerBox = new LinearLayout(ctx);
+        timerBox.setOrientation(LinearLayout.HORIZONTAL);
+        timerBox.setGravity(Gravity.CENTER_VERTICAL);
+        timerBox.setVisibility(View.GONE);
+
+        LinearLayout tLeft = new LinearLayout(ctx);
+        tLeft.setOrientation(LinearLayout.VERTICAL);
+        timerTitle = new DotMatrixTextView(ctx);
+        timerTitle.setText("LIVE TIMER");
+        timerTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        timerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        tLeft.addView(timerTitle);
+
+        timerSub = new TextView(ctx);
+        timerSub.setText("Start timer inside app");
+        timerSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        tLeft.addView(timerSub);
+
+        timerClose = makeChip("Close");
+        timerClose.setOnClickListener(v -> hideToBlankCamera());
+        LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams(dp(74), dp(28));
+        tcLp.topMargin = dp(8);
+        tLeft.addView(timerClose, tcLp);
+        timerBox.addView(tLeft, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        ringTimer = new RingTimerView(ctx);
+        LinearLayout.LayoutParams rtLp = new LinearLayout.LayoutParams(dp(72), dp(72));
+        rtLp.setMarginStart(dp(12));
+        timerBox.addView(ringTimer, rtLp);
+        scrollInner.addView(timerBox);
+
         // Subtle glowing "▾" scroll indicator pill shown ONLY when buttons overflow below!
         scrollHint = new TextView(ctx);
         scrollHint.setText("▾ SCROLL");
@@ -1099,17 +1457,35 @@ public class DynamicNotchController {
                     downY = ev.getRawY();
                     downTime = SystemClock.uptimeMillis();
                     longPressed = false;
+                    horizDragging = false;
                     handler.postDelayed(longPressRunnable, 550);
                     return true;
-                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_MOVE: {
+                    float dx = ev.getRawX() - downX;
+                    float dy = ev.getRawY() - downY;
+                    if (Math.abs(dx) > dp(10) || Math.abs(dy) > dp(10)) {
+                        handler.removeCallbacks(longPressRunnable);
+                    }
+                    if (!seekBarTouching && curMode != Mode.HIDDEN && curMode != Mode.ALIGN && Prefs.isSwipeDismiss(ctx)
+                            && (horizDragging || (Math.abs(dx) > dp(14) && Math.abs(dx) > Math.abs(dy) * 1.25f))) {
+                        horizDragging = true;
+                        applyHorizontalDrag(dx);
+                        return true;
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP: {
                     handler.removeCallbacks(longPressRunnable);
-                    if (longPressed) return true;
+                    if (longPressed) { resetDragVisuals(); return true; }
                     float dx = ev.getRawX() - downX;
                     float dy = ev.getRawY() - downY;
                     long dt = SystemClock.uptimeMillis() - downTime;
-                    if (Math.abs(dx) > dp(48) && curMode == Mode.POPUP_NOTIF && Prefs.isSwipeDismiss(ctx)) {
-                        popupApp = ""; popupTitle = ""; popupText = ""; activeKey = "";
-                        hideToBlankCamera();
+                    if (horizDragging || (Math.abs(dx) > dp(46) && Math.abs(dx) > Math.abs(dy) * 1.25f)) {
+                        if (Math.abs(dx) > dp(46) && curMode != Mode.HIDDEN && Prefs.isSwipeDismiss(ctx)) {
+                            dismissWithSlide(dx);
+                        } else {
+                            springBackDrag();
+                        }
                         return true;
                     }
                     if (dy < -dp(30) && curMode != Mode.HIDDEN && !canScrollVerticallyAny()) {
@@ -1121,8 +1497,10 @@ public class DynamicNotchController {
                         return true;
                     }
                     return true;
+                }
                 case MotionEvent.ACTION_CANCEL:
                     handler.removeCallbacks(longPressRunnable);
+                    if (horizDragging) springBackDrag();
                     return true;
             }
             return false;
@@ -1329,7 +1707,7 @@ public class DynamicNotchController {
     private void updateScrollHint() {
         if (scrollHint == null || contentScroll == null) return;
         boolean show = Prefs.isPopupScroll(ctx)
-                && (curMode == Mode.POPUP_NOTIF || curMode == Mode.CONTROLS || curMode == Mode.MEDIA)
+                && (curMode == Mode.POPUP_NOTIF || curMode == Mode.CONTROLS || curMode == Mode.MEDIA || curMode == Mode.MAP || curMode == Mode.TIMER)
                 && contentScroll.getVisibility() == View.VISIBLE
                 && contentScroll.canScrollVertically(1);
         scrollHint.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -1342,8 +1720,9 @@ public class DynamicNotchController {
 
     private void switchMode(Mode next, boolean animate) {
         if (touchWrapper == null || lp == null) return;
+        resetDragVisuals();
         curMode = next;
-        boolean showScroll = (next == Mode.POPUP_NOTIF || next == Mode.CONTROLS || next == Mode.MEDIA);
+        boolean showScroll = (next == Mode.POPUP_NOTIF || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER);
         if (contentScroll != null) {
             contentScroll.setVisibility(showScroll ? View.VISIBLE : View.GONE);
             contentScroll.scrollTo(0, 0);
@@ -1352,12 +1731,15 @@ public class DynamicNotchController {
         notifBox.setVisibility(next == Mode.POPUP_NOTIF ? View.VISIBLE : View.GONE);
         controlsBox.setVisibility(next == Mode.CONTROLS ? View.VISIBLE : View.GONE);
         mediaBox.setVisibility(next == Mode.MEDIA ? View.VISIBLE : View.GONE);
-        if (mArtBg != null) mArtBg.setVisibility(next == Mode.MEDIA && mArtBg.getDrawable() != null ? View.VISIBLE : View.GONE);
+        if (mapBox != null) mapBox.setVisibility(next == Mode.MAP ? View.VISIBLE : View.GONE);
+        if (timerBox != null) timerBox.setVisibility(next == Mode.TIMER ? View.VISIBLE : View.GONE);
+        if (mArtBg != null) mArtBg.setVisibility(!Prefs.isNothingMode(ctx) && next == Mode.MEDIA && mArtBg.getDrawable() != null ? View.VISIBLE : View.GONE);
         alignBox.setVisibility(next == Mode.ALIGN ? View.VISIBLE : View.GONE);
         faceBox.setVisibility(next == Mode.FACE_UNLOCK ? View.VISIBLE : View.GONE);
 
+        boolean nothingMode = Prefs.isNothingMode(ctx);
         boolean neonMode = "neon_liquid".equals(Prefs.getBorderStyle(ctx));
-        boolean showAura = Prefs.isGlyphEnabled(ctx) && (next == Mode.MEDIA || (neonMode && next != Mode.HIDDEN && next != Mode.ALIGN));
+        boolean showAura = !nothingMode && Prefs.isGlyphEnabled(ctx) && (next == Mode.MEDIA || (neonMode && next != Mode.HIDDEN && next != Mode.ALIGN));
         if (auraWave != null) {
             auraWave.setVisibility(showAura ? View.VISIBLE : View.GONE);
             auraWave.setNeonTheme(neonMode || !lastArtTitle.isEmpty());
@@ -1381,7 +1763,7 @@ public class DynamicNotchController {
 
         // Apply user's chosen Pop-up Animation Style (iPhone / Android / Bottom Rise / Liquid Bloom / Side Glide / Nothing Flip)!
         String animStyle = Prefs.getPopupAnim(ctx);
-        if (next == Mode.POPUP_NOTIF || next == Mode.FACE_UNLOCK || next == Mode.CONTROLS || next == Mode.MEDIA) {
+        if (next == Mode.POPUP_NOTIF || next == Mode.FACE_UNLOCK || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER) {
             pillRoot.animate().cancel();
             pillRoot.setTranslationX(0f);
             pillRoot.setTranslationY(0f);
@@ -1532,26 +1914,45 @@ public class DynamicNotchController {
 
     private void refreshColors(boolean alignGuide) {
         if (pillRoot == null) return;
-        boolean dark = Prefs.isDarkPill(ctx);
+        boolean nothingMode = Prefs.isNothingMode(ctx);
+        boolean dark = nothingMode ? false : Prefs.isDarkPill(ctx);
         boolean glow = Prefs.isGlyphEnabled(ctx);
         String bs = Prefs.getBorderStyle(ctx);
-        boolean neonTheme = "neon_liquid".equals(bs);
-        int radDp = curMode == Mode.POPUP_NOTIF || curMode == Mode.MEDIA || curMode == Mode.CONTROLS
+        boolean neonTheme = !nothingMode && "neon_liquid".equals(bs);
+        int radDp = curMode == Mode.POPUP_NOTIF || curMode == Mode.MEDIA || curMode == Mode.CONTROLS || curMode == Mode.MAP || curMode == Mode.TIMER
                 ? Prefs.getPopupRadiusDp(ctx) : Prefs.getRadiusDp(ctx);
         int rad = dp(radDp);
         outerGlow.setCornerRadius(rad + dp(4));
         glassBody.setCornerRadius(rad);
         shimmerLayer.setCornerRadius(rad);
         sheenLayer.setCornerRadius(rad);
+
+        int alpha = Math.round((Math.max(35, Math.min(95, Prefs.getGlassOpacityPct(ctx))) / 100f) * 255f);
+        if (nothingMode && nothingBgDrawable != null) {
+            // SIGNATURE NOTHING OS OFF-WHITE DOT-MATRIX GRID BACKGROUND!
+            nothingBgDrawable.setCornerRadius(rad);
+            nothingBgDrawable.setAlphaPct(Math.max(210, alpha));
+            nothingBgDrawable.setShowRedDot(curMode != Mode.HIDDEN);
+            pillRoot.setBackground(nothingBgDrawable);
+            if (mArtBg != null) mArtBg.setVisibility(View.GONE);
+        } else if (glassLayer != null) {
+            pillRoot.setBackground(glassLayer);
+            if (mArtBg != null && curMode == Mode.MEDIA && mArtBg.getDrawable() != null) mArtBg.setVisibility(View.VISIBLE);
+        }
+
         if (auraWave != null) {
             auraWave.setCornerRadiusPx(rad + dp(2));
             auraWave.setNeonTheme(neonTheme);
-            boolean showAura = glow && (curMode == Mode.MEDIA || (neonTheme && curMode != Mode.HIDDEN && curMode != Mode.ALIGN));
+            boolean showAura = !nothingMode && glow && (curMode == Mode.MEDIA || (neonTheme && curMode != Mode.HIDDEN && curMode != Mode.ALIGN));
             auraWave.setVisibility(showAura ? View.VISIBLE : View.GONE);
         }
 
-        // User-controlled translucent Liquid Glass opacity (default 68% so background softly peeks through!)
-        int alpha = Math.round((Math.max(35, Math.min(95, Prefs.getGlassOpacityPct(ctx))) / 100f) * 255f);
+        // Apply authentic 5x7 LED dot-matrix typography when NOTHING mode is ON!
+        DotMatrixTextView[] dotViews = { faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle };
+        for (DotMatrixTextView dtv : dotViews) {
+            if (dtv != null) dtv.setDotMode(nothingMode);
+        }
+        if (miniMapView != null) miniMapView.setNothingMode(nothingMode);
         int baseBg;
         if (neonTheme && dark) {
             baseBg = 0xFF100A24;
@@ -1750,6 +2151,48 @@ public class DynamicNotchController {
             playRing.setStroke(dp(2), Color.parseColor("#5FE2FF"));
             mPlay.setBackground(playRing);
             mPlay.setTextColor(Color.WHITE);
+        }
+        if (mapBox != null) {
+            mapTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
+            mapSub.setTextColor(nothingMode ? Color.parseColor("#555555") : muted);
+            if (mapOpenBtn != null) {
+                GradientDrawable moBg = new GradientDrawable();
+                moBg.setCornerRadius(dp(14));
+                moBg.setColor(nothingMode ? 0x18111111 : 0x33FFFFFF);
+                moBg.setStroke(dp(1), nothingMode ? 0x33111111 : 0x45FFFFFF);
+                mapOpenBtn.setBackground(moBg);
+                mapOpenBtn.setTextColor(nothingMode ? Color.parseColor("#111111") : Color.WHITE);
+            }
+            if (miniMapView != null && miniMapView.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                int ms = dp(ultraShort ? 48 : (shortMode ? 62 : Math.round(Math.max(66, Math.min(92, 82 * wScale)))));
+                miniMapView.getLayoutParams().width = ms;
+                miniMapView.getLayoutParams().height = ms;
+            }
+        }
+        if (timerBox != null) {
+            timerTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
+            timerSub.setTextColor(nothingMode ? Color.parseColor("#555555") : muted);
+            if (timerClose != null) {
+                GradientDrawable tcBg = new GradientDrawable();
+                tcBg.setCornerRadius(dp(14));
+                tcBg.setColor(nothingMode ? 0x18111111 : 0x33FFFFFF);
+                timerClose.setBackground(tcBg);
+                timerClose.setTextColor(nothingMode ? Color.parseColor("#111111") : Color.WHITE);
+            }
+            updateTimerUi();
+        }
+        if (nothingMode) {
+            if (nKicker != null) nKicker.setTextColor(Color.parseColor("#D71921"));
+            if (cLbl != null) cLbl.setTextColor(Color.parseColor("#D71921"));
+            if (mKick != null) mKick.setTextColor(Color.parseColor("#D71921"));
+            if (mPlay != null) {
+                GradientDrawable np = new GradientDrawable();
+                np.setCornerRadius(dp(24));
+                np.setColor(Color.parseColor("#111111"));
+                np.setStroke(dp(2), Color.parseColor("#D71921"));
+                mPlay.setBackground(np);
+                mPlay.setTextColor(Color.WHITE);
+            }
         }
         if (isCallPopup) applyCallButtonColors();
         if (contentScroll != null) contentScroll.post(this::updateScrollHint);

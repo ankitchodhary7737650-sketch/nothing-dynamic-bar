@@ -40,6 +40,7 @@ public final class Prefs {
     public static final String KEY_MUSIC_FF = "bar_music_ff";
     public static final String KEY_SHOW_LYRICS = "bar_show_lyrics";
     public static final String KEY_POPUP_SCROLL = "bar_popup_scroll";
+    public static final String KEY_NOTHING_MODE = "bar_nothing_dot_mode";
     public static final String KEY_SYSTEM_RINGER = "bar_sys_ringer";
     public static final String KEY_BT_POPUP = "bar_bt_popup";
     public static final String KEY_BLOCKED_APPS = "bar_blocked_apps_csv";
@@ -102,6 +103,7 @@ public final class Prefs {
     public static boolean isMusicFf(Context ctx) { return get(ctx).getBoolean(KEY_MUSIC_FF, true); }
     public static boolean isShowLyrics(Context ctx) { return get(ctx).getBoolean(KEY_SHOW_LYRICS, true); }
     public static boolean isPopupScroll(Context ctx) { return get(ctx).getBoolean(KEY_POPUP_SCROLL, true); }
+    public static boolean isNothingMode(Context ctx) { return get(ctx).getBoolean(KEY_NOTHING_MODE, false); }
     public static boolean isSysRinger(Context ctx) { return get(ctx).getBoolean(KEY_SYSTEM_RINGER, true); }
     public static boolean isBtPopup(Context ctx) { return get(ctx).getBoolean(KEY_BT_POPUP, true); }
     public static int getTitleSp(Context ctx) { return get(ctx).getInt(KEY_TITLE_SP, 15); }

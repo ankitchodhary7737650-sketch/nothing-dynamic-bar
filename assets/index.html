@@ -101,6 +101,82 @@
   .time-row { display: flex; justify-content: space-between; font-family: var(--font-dot); font-size: 8.5px; color: var(--pill-muted); margin-top: 2px; }
   .pfill.neon { background: linear-gradient(90deg, #5fe2ff, #9c4dff, #ff4fd8); }
 
+  /* AUTHENTIC SIGNATURE NOTHING DOT-MATRIX WHITE MODE */
+  [data-nothing="on"] {
+    --bg: #f4f4f0;
+    --surface: rgba(255, 255, 255, 0.86);
+    --surface-2: rgba(17, 17, 17, 0.06);
+    --border: rgba(17, 17, 17, 0.16);
+    --text: #111111;
+    --muted: #555555;
+    --cyan: #d71921;
+    --pill-glass-top: rgba(247, 247, 244, 0.96);
+    --pill-glass-bot: rgba(238, 238, 234, 0.96);
+    --pill-fg: #111111;
+    --pill-muted: #525252;
+    --pill-border: rgba(17, 17, 17, 0.24);
+    --pill-chip: rgba(17, 17, 17, 0.08);
+    --glow-c1: rgba(215, 25, 33, 0.28);
+    --glow-c2: rgba(17, 17, 17, 0.12);
+    --glow-c3: rgba(215, 25, 33, 0.20);
+  }
+  [data-nothing="on"] body {
+    background-color: #f4f4f0;
+    background-image: radial-gradient(rgba(17, 17, 17, 0.18) 1px, transparent 1px);
+    background-size: 10px 10px;
+  }
+  [data-nothing="on"] body::before,
+  [data-nothing="on"] body::after { display: none; }
+  [data-nothing="on"] .brand-title,
+  [data-nothing="on"] .exp-title,
+  [data-nothing="on"] .c-txt,
+  [data-nothing="on"] .mode-name,
+  [data-nothing="on"] .n-btn,
+  [data-nothing="on"] .shead,
+  [data-nothing="on"] .section-label,
+  [data-nothing="on"] .native-head {
+    font-family: 'Roboto Mono', ui-monospace, monospace !important;
+    letter-spacing: 0.12em !important;
+    text-transform: uppercase;
+  }
+  [data-nothing="on"] .glass-card,
+  [data-nothing="on"] .stage,
+  [data-nothing="on"] .mode-card,
+  [data-nothing="on"] .pill {
+    background-image: radial-gradient(rgba(17, 17, 17, 0.11) 0.9px, transparent 0.9px) !important;
+    background-size: 7px 7px !important;
+    box-shadow: none !important;
+  }
+  [data-nothing="on"] .n-btn.primary,
+  [data-nothing="on"] .pbtn.primary,
+  [data-nothing="on"] .seg-btn.active {
+    background: #111111 !important;
+    color: #f4f4f0 !important;
+    border-color: #111111 !important;
+  }
+  [data-nothing="on"] .liquid-halo { display: none; }
+  [data-nothing="on"] #nothingTopBtn {
+    background: #111111 !important;
+    color: #f4f4f0 !important;
+    border-color: #d71921 !important;
+  }
+  .dot-txt-badge {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: #d71921; flex-shrink: 0;
+  }
+  .map-preview-card {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px; border-radius: 16px;
+    background: var(--pill-chip); border: 1px solid rgba(255,255,255,0.16);
+  }
+  .map-mini-radar {
+    width: 62px; height: 62px; border-radius: 20px; flex-shrink: 0;
+    background: radial-gradient(circle at 50% 55%, rgba(43,123,255,0.35), rgba(16,27,45,0.92) 68%);
+    border: 1.5px solid rgba(255,255,255,0.35);
+    display: grid; place-items: center; position: relative;
+  }
+  .pfill.map-blue { background: linear-gradient(90deg, #2b7bff, #5fe2ff); }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
   html, body {
@@ -482,16 +558,19 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v5.0</span></div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v6.0</span></div>
         <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
     <div class="top-actions">
-      <button class="icon-btn" id="updateTopBtn" aria-label="Update" style="width:auto;padding:0 11px;border-radius:99px;font-family:var(--font-dot);font-size:10px;font-weight:700;gap:5px;display:flex;align-items:center">
-        <span id="updateDot" style="display:none;width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red)"></span>
-        <span>UPDATE</span>
+      <button class="icon-btn" id="nothingTopBtn" aria-label="Nothing Mode" style="width:auto;padding:0 9px;border-radius:99px;font-family:var(--font-dot);font-size:9.5px;font-weight:700;gap:4px;display:flex;align-items:center">
+        <span class="dot-txt-badge"></span>
+        <span>NOTHING</span>
       </button>
-      <button class="icon-btn" id="themeQuickBtn" aria-label="Theme">◐</button>
+      <button class="icon-btn" id="updateTopBtn" aria-label="Update" style="width:auto;padding:0 9px;border-radius:99px;font-family:var(--font-dot);font-size:9.5px;font-weight:700;gap:4px;display:flex;align-items:center">
+        <span id="updateDot" style="display:none;width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red)"></span>
+        <span>UPD</span>
+      </button>
       <button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button>
     </div>
   </div>
@@ -605,6 +684,7 @@
       <div class="trow"><span>Swipe Left/Right to Dismiss</span><div class="switch on" data-toggle="swipeDismiss"></div></div>
       <div class="trow"><span>Hide Sensitive Content</span><div class="switch" data-toggle="hideSensitive"></div></div>
       <div class="trow"><span>Music -10s / +10s Buttons</span><div class="switch on" data-toggle="musicFf"></div></div>
+      <div class="trow"><span>NOTHING Dot-Matrix White Mode</span><div class="switch" data-toggle="nothingMode"></div></div>
       <div class="trow"><span>Music Live Synced Lyrics</span><div class="switch on" data-toggle="showLyrics"></div></div>
       <div class="trow"><span>Scroll Buttons Inside Small Bar</span><div class="switch on" data-toggle="popupScroll"></div></div>
       <div class="trow"><span>Ring / Vibrate / Silent Popup</span><div class="switch on" data-toggle="sysRinger"></div></div>
@@ -659,7 +739,8 @@
       <button class="n-btn" id="testMusicBtn">Test Music Bar</button>
     </div>
     <div class="native-grid">
-      <button class="n-btn" id="pinWidgetBtn" style="grid-column:1/-1">Add Home Screen Widget</button>
+      <button class="n-btn" id="testMapBtn">Live Map Bar</button>
+      <button class="n-btn" id="pinWidgetBtn">Add Home Widget</button>
     </div>
   </div>
 
@@ -823,7 +904,7 @@
     theme:'dark', pillStyle:'obsidian', bgHex:'#06080D', borderStyle:'neon_liquid', notifStyle:'expanded',
     titleSp:15, subSp:11,
     glow:true, faceUnlock:true, hideIdle:true, lockBar:true, landscape:false, swipeDismiss:true, hideSensitive:false,
-    musicFf:true, showLyrics:true, popupScroll:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
+    musicFf:true, showLyrics:true, popupScroll:true, nothingMode:false, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
   };
   let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v43_set')||'{}')) }; } catch { return { ...DEF }; } })();
   const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], popupDrop:[8,90], radius:[8,44], hideSec:[2,10], titleSp:[11,22], subSp:[9,16] };
@@ -832,7 +913,8 @@
     if (B) {
       if (B.setShowLyrics) B.setShowLyrics(!!settings.showLyrics);
       if (B.setPopupScroll) B.setPopupScroll(!!settings.popupScroll);
-      const darkPill = settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark';
+      if (B.setNothingMode) B.setNothingMode(!!settings.nothingMode);
+      const darkPill = settings.nothingMode ? false : (settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark');
       if (B.updateOverlayStyleV6) {
         B.updateOverlayStyleV6(
           settings.width, settings.height, settings.radius, settings.topDp, settings.xDp, settings.popWidth, settings.popupDrop,
@@ -894,7 +976,8 @@
   function applySettings() {
     const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const eff = settings.theme === 'auto' ? (sysDark ? 'dark' : 'light') : settings.theme;
-    root.setAttribute('data-theme', eff);
+    root.setAttribute('data-theme', settings.nothingMode ? 'light' : eff);
+    root.setAttribute('data-nothing', settings.nothingMode ? 'on' : 'off');
     root.setAttribute('data-pill-style', settings.pillStyle);
     root.setAttribute('data-border-mode', settings.borderStyle || 'liquid');
     root.style.setProperty('--bar-width', `${Math.max(150, settings.width)}px`);
@@ -1114,11 +1197,29 @@
           ${st.delivery ? `<div class="exp-title">${esc(st.delivery.app)}</div><div class="exp-muted">${esc(st.delivery.title)}<br>${esc(st.delivery.text)}</div>${st.delivery.progress>=0?`<div class="ptrack"><div class="pfill g" style="width:${st.delivery.progress}%"></div></div>`:''}<div class="exp-btns"><button class="pbtn primary" data-action="open-del">Open App</button></div>`
           : `<div class="empty-box">Zomato, Swiggy, Blinkit, Zepto, Amazon, Uber/Rapido live orders yahan apne aap dikhenge.</div>`}`;
         break;
-      case 'map':
-        body = `${hdr('MAPS NAVIGATION')}
-          ${st.nav ? `<div class="exp-title">${esc(st.nav.title)}</div><div class="exp-muted">${esc(st.nav.text)}</div><div class="exp-btns"><button class="pbtn primary" data-action="open-nav">Open Maps</button></div>`
-          : `<div class="empty-box">Navigation band hai.</div><div class="exp-btns"><button class="pbtn primary" data-action="launch-maps">Open Google Maps</button></div>`}`;
+      case 'map': {
+        const nav = st.nav;
+        const loc = (B && B.getLastLocationJson) ? safeJson(B.getLastLocationJson(), { ok: false }) : { ok: false };
+        const navTitle = nav ? nav.title : (st.weather && st.weather.city ? st.weather.city : 'Live GPS Location');
+        const navSub = nav ? nav.text : (loc.ok ? `Lat ${Number(loc.lat).toFixed(4)}, Lon ${Number(loc.lon).toFixed(4)}` : 'Allow GPS or open Google Maps');
+        const pct = (nav && nav.progress >= 0) ? nav.progress : 42;
+        body = `${hdr('LIVE MAPS · iOS ISLAND')}
+          <div class="map-preview-card">
+            <div style="flex:1;min-width:0">
+              <div class="exp-title" style="font-size:14px">${esc(navTitle)}</div>
+              <div class="exp-muted">${esc(navSub)}</div>
+              <div class="ptrack" style="margin-top:7px"><div class="pfill map-blue" style="width:${pct}%"></div></div>
+              <div class="exp-btns" style="margin-top:7px">
+                <button class="pbtn success" style="height:28px;font-size:10px" data-action="map-bar">Live Map Bar</button>
+                <button class="pbtn danger" style="height:28px;font-size:10px;flex:0 0 60px" data-action="launch-maps">Maps</button>
+              </div>
+            </div>
+            <div class="map-mini-radar">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><polygon points="12 3 19 20 12 16 5 20 12 3" fill="#fff" stroke="#2b7bff" stroke-width="1.5"/></svg>
+            </div>
+          </div>`;
         break;
+      }
       case 'sports': {
         const list = (st.sports && st.sports.matches) || [];
         const BAT_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path fill="#fff" d="M18.6 2.4l3 3c.5.5.5 1.3 0 1.8L17.8 11 13 6.2l3.8-3.8c.5-.5 1.3-.5 1.8 0zM11.6 7.6l4.8 4.8-8.2 8.2c-.7.7-1.8.7-2.5 0l-2.3-2.3c-.7-.7-.7-1.8 0-2.5l8.2-8.2z"/><circle cx="18.5" cy="16.5" r="3" fill="#d71921"/></svg>';
@@ -1164,7 +1265,7 @@
         body = `${hdr('LIVE TIMER')}
           <div class="chips"><button class="chip ${isT?'active':''}" data-action="t-tab" data-val="timer">Timer</button><button class="chip ${!isT?'active':''}" data-action="t-tab" data-val="sw">Stopwatch</button>${isT?`<button class="chip" data-action="t-set" data-val="60">1m</button><button class="chip" data-action="t-set" data-val="300">5m</button><button class="chip" data-action="t-add">+30s</button>`:''}</div>
           <div class="exp-title" style="text-align:center;font-size:30px;margin:8px 0">${isT?fmt(st.timerSec):fmt(st.swSec)}</div>
-          <div class="exp-btns"><button class="pbtn primary" data-action="t-toggle">${(isT?st.timerRunning:st.swRunning)?'Pause':'Start'}</button><button class="pbtn" data-action="t-reset">Reset</button></div>`;
+          <div class="exp-btns"><button class="pbtn primary" data-action="t-toggle">${(isT?st.timerRunning:st.swRunning)?'Pause':'Start'}</button><button class="pbtn" data-action="t-reset">Reset</button><button class="pbtn" data-action="t-bar">Ring Bar</button></div>`;
         break;
       }
       case 'toggles':
@@ -1252,6 +1353,8 @@
       case 'call-open': if (B && st.call) B.openNotif(st.call.key); break;
       case 'open-del': if (B && st.delivery) B.openNotif(st.delivery.key); break;
       case 'open-nav': if (B && st.nav) B.openNotif(st.nav.key); break;
+      case 'map-bar': if (B && B.testMapOverlay) B.testMapOverlay(); break;
+      case 't-bar': if (B && B.testTimerOverlay) B.testTimerOverlay(); break;
       case 'launch-maps': if (B) B.openAppByPackage('com.google.android.apps.maps'); break;
       case 'sp-league': triggerSports(val); return;
       case 'sp-refresh': triggerSports(st.league); return;
@@ -1320,6 +1423,19 @@
     vib(10);
     if (B && B.testMusicOverlay) B.testMusicOverlay();
     st.mode = 'music'; st.expanded = true; renderAll();
+  });
+  document.getElementById('testMapBtn').addEventListener('click', () => {
+    saveSettings();
+    vib(10);
+    if (B && B.testMapOverlay) B.testMapOverlay();
+    st.mode = 'map'; st.expanded = true; renderAll();
+  });
+  document.getElementById('nothingTopBtn').addEventListener('click', () => {
+    settings.nothingMode = !settings.nothingMode;
+    vib(12);
+    applySettings();
+    saveSettings();
+    renderAll();
   });
 
   // DEDICATED LOCK & UNLOCK ANIMATIONS STUDIO PAGE
@@ -1493,10 +1609,6 @@
     }
   });
   document.getElementById('pinWidgetBtn').addEventListener('click', () => { if (B) B.pinWidget(); });
-  document.getElementById('themeQuickBtn').addEventListener('click', () => {
-    settings.theme = root.getAttribute('data-theme')==='dark'?'light':'dark';
-    applySettings(); saveSettings();
-  });
   const sBtn = document.getElementById('settingsBtn');
   sBtn.addEventListener('click', () => {
     const open = settingsSheet.classList.toggle('open');
@@ -1635,6 +1747,7 @@
   loadPopupStudio();
   if (B && B.isShowLyrics) { try { settings.showLyrics = !!B.isShowLyrics(); } catch {} }
   if (B && B.isPopupScroll) { try { settings.popupScroll = !!B.isPopupScroll(); } catch {} }
+  if (B && B.isNothingMode) { try { settings.nothingMode = !!B.isNothingMode(); } catch {} }
   applySettings();
   window.syncNativeStatus();
 })();

@@ -598,6 +598,74 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean isNothingMode() { return Prefs.isNothingMode(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setNothingMode(boolean enabled) {
+            Prefs.get(MainActivity.this).edit().putBoolean(Prefs.KEY_NOTHING_MODE, enabled).apply();
+            if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);
+        }
+
+        @JavascriptInterface
+        public void testMapOverlay() {
+            runOnUiThread(() -> {
+                if (DynamicNotchController.active != null) {
+                    DynamicNotchController.active.openLiveMapFromApp();
+                } else {
+                    Toast.makeText(MainActivity.this, "Pehle Floating Bar / Accessibility ON karo", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void testTimerOverlay() {
+            runOnUiThread(() -> {
+                if (DynamicNotchController.active != null) {
+                    DynamicNotchController.active.openLiveTimerFromApp();
+                } else {
+                    Toast.makeText(MainActivity.this, "Pehle Floating Bar / Accessibility ON karo", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String getLastLocationJson() {
+            JSONObject o = new JSONObject();
+            try {
+                LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+                Location best = null;
+                if (lm != null && hasLocationPerm()) {
+                    for (String prov : lm.getProviders(true)) {
+                        Location l = lm.getLastKnownLocation(prov);
+                        if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+                    }
+                }
+                if (best != null) {
+                    o.put("ok", true);
+                    o.put("lat", best.getLatitude());
+                    o.put("lon", best.getLongitude());
+                    o.put("bearing", best.hasBearing() ? best.getBearing() : 0f);
+                    o.put("speedKmh", best.hasSpeed() ? Math.round(best.getSpeed() * 3.6f) : 0);
+                } else {
+                    String latS = Prefs.get(MainActivity.this).getString(Prefs.KEY_LAT, "");
+                    String lonS = Prefs.get(MainActivity.this).getString(Prefs.KEY_LON, "");
+                    if (!latS.isEmpty() && !lonS.isEmpty()) {
+                        o.put("ok", true);
+                        o.put("lat", Double.parseDouble(latS));
+                        o.put("lon", Double.parseDouble(lonS));
+                        o.put("bearing", 0f);
+                        o.put("speedKmh", 0);
+                    } else {
+                        o.put("ok", false);
+                    }
+                }
+            } catch (Throwable ignored) {
+                try { o.put("ok", false); } catch (Throwable ignored2) {}
+            }
+            return o.toString();
+        }
+
+        @JavascriptInterface
         public void fetchLyricsAsync(String title, String artist, long durationSec) {
             new Thread(() -> {
                 JSONObject res = RealDataFetcher.fetchLyrics(title, artist, durationSec);

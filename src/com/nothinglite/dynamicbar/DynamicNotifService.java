@@ -210,7 +210,7 @@ public class DynamicNotifService extends NotificationListenerService {
             //  - NOT a media/ongoing/foreground silent notification
             //  - NOT a duplicate text update or rapid repeat within 2.5s
             boolean shouldPopup = !silentLoad && !isMedia && !isDuplicate && !tooSoon
-                    && (!ongoing || isCall);
+                    && (!ongoing || isCall || isNav);
 
             if (shouldPopup) {
                 lastPopupTime.put(key, now);
@@ -250,6 +250,8 @@ public class DynamicNotifService extends NotificationListenerService {
                     if (ctrl != null) {
                         if ("call".equals(kind)) {
                             ctrl.showCallPopup(pkg, appName, title, text, key);
+                        } else if ("nav".equals(kind)) {
+                            ctrl.showMapPopup(pkg, appName, title, text, key, (prog >= 0 && progMax > 0) ? Math.min(100, Math.round((prog * 100f) / progMax)) : -1);
                         } else {
                             ctrl.showNotifPopup(pkg, appName, title, text, key, accent);
                         }
