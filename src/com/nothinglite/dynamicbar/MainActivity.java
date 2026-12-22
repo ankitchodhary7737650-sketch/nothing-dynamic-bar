@@ -362,12 +362,34 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void testFaceUnlock() {
+            previewAnimStyle(Prefs.getUnlockStyle(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void setUnlockStyle(String style) {
+            Prefs.get(MainActivity.this).edit().putString(Prefs.KEY_UNLOCK_STYLE, style == null ? "rgb_ring" : style).apply();
+        }
+
+        @JavascriptInterface
+        public void setLockStyle(String style) {
+            Prefs.get(MainActivity.this).edit().putString(Prefs.KEY_LOCK_STYLE, style == null ? "lock_glow" : style).apply();
+        }
+
+        @JavascriptInterface
+        public String getUnlockStyle() { return Prefs.getUnlockStyle(MainActivity.this); }
+
+        @JavascriptInterface
+        public String getLockStyle() { return Prefs.getLockStyle(MainActivity.this); }
+
+        @JavascriptInterface
+        public void previewAnimStyle(String style) {
             runOnUiThread(() -> {
                 if (DynamicNotchController.active != null) {
-                    DynamicNotchController.active.showFaceUnlockAnim();
+                    DynamicNotchController.active.showUnlockStyle(style);
                 } else {
                     Intent i = new Intent(MainActivity.this, LockBarActivity.class);
                     i.putExtra("mode", "face_scan");
+                    i.putExtra("style", style);
                     startActivity(i);
                 }
             });

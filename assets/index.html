@@ -332,6 +332,84 @@
     font-size: 10px; font-weight: 700; cursor: pointer; text-align: center;
   }
   .sec-btn.active { background: var(--cyan); color: #05070d; border-color: transparent; }
+  .anim-page {
+    display: none; position: fixed; inset: 0; z-index: 95;
+    background: var(--bg); color: var(--text);
+    overflow-y: auto; padding: 14px 12px 32px;
+  }
+  .anim-page.open { display: block; }
+  .anim-inner { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .anim-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .anim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .anim-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 10px; display: flex; flex-direction: column;
+    align-items: center; gap: 7px; cursor: pointer; position: relative;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.16);
+  }
+  .anim-card.selected { border-color: var(--cyan); box-shadow: 0 0 18px rgba(95,226,255,0.3); }
+  .anim-badge {
+    position: absolute; top: 8px; right: 8px; font-family: var(--font-dot);
+    font-size: 9px; padding: 2px 6px; border-radius: 99px;
+    background: var(--cyan); color: #05070d; font-weight: 700; display: none;
+  }
+  .anim-card.selected .anim-badge { display: block; }
+  .anim-thumb {
+    width: 100%; height: 92px; border-radius: 14px;
+    background: radial-gradient(circle at 50% 48%, rgba(255,255,255,0.08), rgba(5,6,10,0.96) 72%);
+    border: 1px solid rgba(255,255,255,0.12);
+    display: grid; place-items: center; position: relative; overflow: hidden;
+  }
+  .anim-thumb::before {
+    content: ''; position: absolute; top: 6px; width: 9px; height: 9px; border-radius: 50%;
+    background: #000; border: 1px solid rgba(255,255,255,0.22);
+  }
+  .mini-ring {
+    width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+    position: relative; margin-top: 8px;
+  }
+  .mini-ring.rgb {
+    background: conic-gradient(#5fe2ff, #7c4dff, #d71921, #ffb338, #38d96c, #5fe2ff);
+    padding: 3px; animation: spin360 1.4s linear infinite;
+    box-shadow: 0 0 14px rgba(95,226,255,0.5);
+  }
+  .mini-ring.rgb::after { content: ''; width: 100%; height: 100%; border-radius: 50%; background: #0a0c12; }
+  .mini-ring.blue {
+    border: 2.5px solid #4da8ff; box-shadow: 0 0 16px rgba(77,168,255,0.75);
+    animation: thumbPulse 1.5s infinite ease-in-out;
+  }
+  .mini-ring.check {
+    border: 2.5px solid #38d96c; background: rgba(56,217,108,0.16);
+    box-shadow: 0 0 18px rgba(56,217,108,0.7);
+    animation: thumbPulse 1.4s infinite ease-in-out;
+  }
+  .mini-ring.red {
+    border: 2.5px solid rgba(215,25,33,0.45); border-top-color: #d71921;
+    animation: spin360 1.2s linear infinite;
+    box-shadow: 0 0 14px rgba(215,25,33,0.55);
+  }
+  .mini-ring.lock {
+    border: 2px solid rgba(255,255,255,0.65); background: rgba(255,255,255,0.08);
+    box-shadow: 0 0 14px rgba(130,190,255,0.5);
+    animation: thumbPulse 1.6s infinite ease-in-out;
+  }
+  .mini-pill {
+    margin-top: 8px; padding: 6px 12px; border-radius: 99px;
+    background: #0d1018; border: 1px solid rgba(255,255,255,0.28);
+    font-family: var(--font-dot); font-size: 10px; font-weight: 700;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .mini-svg-ov { position: absolute; z-index: 2; margin-top: 8px; pointer-events: none; }
+  .anim-name { font-size: 11.5px; font-weight: 700; text-align: center; }
+  .anim-sub { font-size: 9.5px; color: var(--muted); text-align: center; font-family: var(--font-dot); }
+  .anim-prev-btn {
+    width: 100%; padding: 6px 4px; border-radius: 99px;
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text); font-size: 10px; font-weight: 700; cursor: pointer;
+  }
+  @keyframes spin360 { to { transform: rotate(360deg); } }
+  @keyframes thumbPulse { 0%,100% { transform: scale(0.94); opacity: 0.85; } 50% { transform: scale(1.06); opacity: 1; } }
+
   .trow { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
   .switch { width: 42px; height: 24px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); position: relative; cursor: pointer; }
   .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transition: transform 0.2s; }
@@ -352,7 +430,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.3</span></div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v4.4</span></div>
         <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
@@ -466,6 +544,7 @@
     </div>
     <div class="sgroup">
       <div class="trow"><span>Face Unlock RGB Animation</span><div class="switch on" data-toggle="faceUnlock"></div></div>
+      <button class="n-btn primary" id="openAnimPageFromSet" style="width:100%;height:36px;margin-top:4px">Choose Lock &amp; Unlock Animations →</button>
       <div class="trow"><span>Liquid Glass Glow</span><div class="switch on" data-toggle="glow"></div></div>
       <div class="trow"><span>Hide Behind Camera (Idle)</span><div class="switch on" data-toggle="hideIdle"></div></div>
       <div class="trow"><span>Show in Landscape (OFF = Portrait Only)</span><div class="switch" data-toggle="landscape"></div></div>
@@ -516,9 +595,10 @@
       <button class="n-btn" id="notifPermBtn">Notification Access</button>
     </div>
     <div class="native-grid">
-      <button class="n-btn" id="testFaceBtn">Test Face Unlock RGB</button>
-      <button class="n-btn" id="pinWidgetBtn">Add Home Widget</button>
+      <button class="n-btn" id="openAnimPageBtn">Lock Animations Studio</button>
+      <button class="n-btn" id="testFaceBtn">Test Face Unlock</button>
     </div>
+    <button class="n-btn" id="pinWidgetBtn" style="width:100%">Add Home Screen Widget</button>
   </div>
 
   <div class="section-label"><span>ALL LIVE FUNCTIONS</span><span id="activeModeLabel">READY</span></div>
@@ -526,6 +606,27 @@
 
   <div class="footer-note" style="font-size:11px;letter-spacing:0.12em;padding:10px 0 2px;opacity:0.78">
     Designed by AB Studio
+  </div>
+</div>
+
+<!-- Dedicated Lock & Unlock Animations Studio Page -->
+<div class="anim-page" id="animPage">
+  <div class="anim-inner">
+    <div class="anim-hdr">
+      <button class="mini-act" id="closeAnimPageBtn">← Back</button>
+      <div style="font-family:var(--font-dot);font-size:12px;font-weight:700;letter-spacing:0.08em">LOCK &amp; UNLOCK STUDIO</div>
+      <div style="width:54px"></div>
+    </div>
+
+    <div class="section-label" style="padding:2px 2px 0"><span>UNLOCK ANIMATIONS (6 STYLES)</span><span>TAP TO SELECT</span></div>
+    <div class="anim-grid" id="unlockAnimGrid"></div>
+
+    <div class="section-label" style="padding:6px 2px 0"><span>LOCK SCREEN ANIMATIONS (3 STYLES)</span><span>TAP TO SELECT</span></div>
+    <div class="anim-grid" id="lockAnimGrid"></div>
+
+    <div class="footer-note" style="font-size:10.5px;letter-spacing:0.1em;padding-top:8px">
+      Designed by AB Studio
+    </div>
   </div>
 </div>
 
@@ -1000,6 +1101,83 @@
     saveSettings();
     vib(10);
     if (B && B.testFaceUnlock) B.testFaceUnlock();
+  });
+
+  // DEDICATED LOCK & UNLOCK ANIMATIONS STUDIO PAGE
+  const FACE_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M20 8V6a2 2 0 0 0-2-2h-2M4 16v2a2 2 0 0 0 2 2h2M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M9 10v1M15 10v1M9 15c1.2 1.2 4.8 1.2 6 0"/></svg>';
+  const CHECK_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38d96c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const LOCK_OPEN_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38d96c" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2" fill="#38d96c" fill-opacity="0.22"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>';
+  const LOCK_SHUT_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2" fill="#fff" fill-opacity="0.18"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+
+  const UNLOCK_STYLES = [
+    { id: 'rgb_ring',       name: 'RGB Liquid Ring',  sub: '360° Spin → Check', thumb: `<div class="mini-ring rgb"></div><div class="mini-svg-ov">${FACE_SVG}</div>` },
+    { id: 'blue_glow',      name: 'Face Blue Glow',   sub: 'Detect → Check',    thumb: `<div class="mini-ring blue"></div><div class="mini-svg-ov">${FACE_SVG}</div>` },
+    { id: 'check_glow',     name: 'Green Check Glow', sub: 'Face Recognized!',  thumb: `<div class="mini-ring check"></div><div class="mini-svg-ov">${CHECK_SVG}</div>` },
+    { id: 'padlock_unlock', name: 'Padlock Open',     sub: 'Smooth Scale',      thumb: `<div class="mini-ring check"></div><div class="mini-svg-ov">${LOCK_OPEN_SVG}</div>` },
+    { id: 'pill_unlocked',  name: 'Unlocked Pill',    sub: 'Top Dynamic Pill',  thumb: `<div class="mini-pill">${LOCK_OPEN_SVG}<span style="color:#38d96c">Unlocked</span></div>` },
+    { id: 'nothing_red',    name: 'Nothing Red Scan', sub: 'Signature Red',     thumb: `<div class="mini-ring red"></div><div class="mini-svg-ov">${FACE_SVG}</div>` },
+  ];
+  const LOCK_STYLES = [
+    { id: 'lock_pill', name: 'Locked Pill',      sub: 'Compact Bar',    thumb: `<div class="mini-pill">${LOCK_SHUT_SVG}<span>Locked</span></div>` },
+    { id: 'lock_glow', name: 'Padlock Glow',     sub: 'Locking...',     thumb: `<div class="mini-ring lock"></div><div class="mini-svg-ov">${LOCK_SHUT_SVG}</div>` },
+    { id: 'lock_face', name: 'Secure Face Frame',sub: 'Face Brackets',  thumb: `<div class="mini-ring blue"></div><div class="mini-svg-ov">${FACE_SVG}</div>` },
+  ];
+
+  let selUnlock = (B && B.getUnlockStyle) ? B.getUnlockStyle() : 'rgb_ring';
+  let selLock = (B && B.getLockStyle) ? B.getLockStyle() : 'lock_glow';
+
+  function renderAnimStudio() {
+    document.getElementById('unlockAnimGrid').innerHTML = UNLOCK_STYLES.map(s => `
+      <div class="anim-card ${s.id === selUnlock ? 'selected' : ''}" data-pick-unlock="${s.id}">
+        <span class="anim-badge">ON</span>
+        <div class="anim-thumb">${s.thumb}</div>
+        <div class="anim-name">${s.name}</div>
+        <div class="anim-sub">${s.sub}</div>
+        <button class="anim-prev-btn" data-prev-style="${s.id}">Preview on Camera</button>
+      </div>
+    `).join('');
+    document.getElementById('lockAnimGrid').innerHTML = LOCK_STYLES.map(s => `
+      <div class="anim-card ${s.id === selLock ? 'selected' : ''}" data-pick-lock="${s.id}">
+        <span class="anim-badge">ON</span>
+        <div class="anim-thumb">${s.thumb}</div>
+        <div class="anim-name">${s.name}</div>
+        <div class="anim-sub">${s.sub}</div>
+        <button class="anim-prev-btn" data-prev-style="${s.id}">Preview on Camera</button>
+      </div>
+    `).join('');
+  }
+
+  const animPage = document.getElementById('animPage');
+  function openAnimPage() {
+    if (B && B.getUnlockStyle) selUnlock = B.getUnlockStyle();
+    if (B && B.getLockStyle) selLock = B.getLockStyle();
+    renderAnimStudio();
+    animPage.classList.add('open');
+  }
+  document.getElementById('openAnimPageBtn').addEventListener('click', openAnimPage);
+  document.getElementById('openAnimPageFromSet').addEventListener('click', openAnimPage);
+  document.getElementById('closeAnimPageBtn').addEventListener('click', () => animPage.classList.remove('open'));
+  animPage.addEventListener('click', (e) => {
+    const pv = e.target.closest('[data-prev-style]');
+    if (pv) {
+      e.stopPropagation();
+      vib(10);
+      if (B && B.previewAnimStyle) B.previewAnimStyle(pv.dataset.prevStyle);
+      return;
+    }
+    const u = e.target.closest('[data-pick-unlock]');
+    if (u) {
+      selUnlock = u.dataset.pickUnlock;
+      if (B && B.setUnlockStyle) B.setUnlockStyle(selUnlock);
+      vib(10); renderAnimStudio();
+      return;
+    }
+    const l = e.target.closest('[data-pick-lock]');
+    if (l) {
+      selLock = l.dataset.pickLock;
+      if (B && B.setLockStyle) B.setLockStyle(selLock);
+      vib(10); renderAnimStudio();
+    }
   });
   document.getElementById('pinWidgetBtn').addEventListener('click', () => { if (B) B.pinWidget(); });
   document.getElementById('themeQuickBtn').addEventListener('click', () => {

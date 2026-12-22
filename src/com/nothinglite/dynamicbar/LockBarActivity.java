@@ -59,7 +59,9 @@ public class LockBarActivity extends Activity {
         pill.setElevation(dp(20));
 
         if (faceScan) {
-            // Sleek RGB spinning Face Scan ring dropping cleanly JUST BELOW the camera cutout!
+            String lockStyle = getIntent().getStringExtra("style");
+            if (lockStyle == null || lockStyle.isEmpty()) lockStyle = Prefs.getLockStyle(this);
+            // Sleek Liquid Glass Lock animation dropping cleanly JUST BELOW the camera cutout!
             pill.setPadding(dp(16), dp(10), dp(18), dp(10));
             GradientDrawable outerGlow = new GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
@@ -79,6 +81,8 @@ public class LockBarActivity extends Activity {
             row.setGravity(Gravity.CENTER_VERTICAL);
 
             FaceUnlockView fuv = new FaceUnlockView(this);
+            fuv.setStyle(lockStyle);
+            fuv.setUnlocked(false);
             LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(dp(44), dp(44));
             flp.setMarginEnd(dp(12));
             row.addView(fuv, flp);
@@ -86,12 +90,12 @@ public class LockBarActivity extends Activity {
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             TextView t1 = new TextView(this);
-            t1.setText("FACE UNLOCK");
+            t1.setText("lock_face".equals(lockStyle) ? "FACE LOCK" : ("lock_pill".equals(lockStyle) ? "LOCKED" : "LOCKING..."));
             t1.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
             t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             t1.setTextColor(Color.WHITE);
             TextView t2 = new TextView(this);
-            t2.setText("Scanning...");
+            t2.setText("lock_face".equals(lockStyle) ? "Looking for your face..." : "Secure Mode");
             t2.setTypeface(Typeface.MONOSPACE);
             t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
             t2.setTextColor(Color.parseColor("#7CE8FF"));

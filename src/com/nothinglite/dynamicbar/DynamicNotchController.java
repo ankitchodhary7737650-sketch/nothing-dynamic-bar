@@ -141,30 +141,56 @@ public class DynamicNotchController {
         }
     };
 
-    /** Shows spinning RGB Face Scan ring right below camera cutout → morphs to Emerald Unlocked ✓! */
+    /** Plays user's selected Unlock style right below the camera cutout! */
     public void showFaceUnlockAnim() {
+        showUnlockStyle(Prefs.getUnlockStyle(ctx));
+    }
+
+    public void showUnlockStyle(String style) {
+        final String s = (style == null || style.isEmpty()) ? "rgb_ring" : style;
         handler.post(() -> {
             if (touchWrapper == null || faceRing == null) return;
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
-            faceRing.setUnlocked(false);
+            faceRing.setStyle(s);
             faceRing.startSpin();
-            faceTitle.setText("FACE ID");
-            faceSub.setText("Scanning...");
-            faceSub.setTextColor(Color.parseColor("#7CE8FF"));
-            setGlowHex("#5FE2FF");
-            hideAtMs = System.currentTimeMillis() + 2200L;
+            boolean instantGreen = "check_glow".equals(s) || "pill_unlocked".equals(s);
+            boolean isLockPreview = s.startsWith("lock_");
+
+            if (isLockPreview) {
+                faceRing.setUnlocked(false);
+                faceTitle.setText("lock_face".equals(s) ? "LOCKED" : "LOCKING...");
+                faceSub.setText("lock_face".equals(s) ? "Secure Mode" : "Screen Locked");
+                faceSub.setTextColor(Color.parseColor("#7CE8FF"));
+                setGlowHex("#52A8FF");
+            } else if (instantGreen) {
+                faceRing.setUnlocked(true);
+                faceTitle.setText("pill_unlocked".equals(s) ? "Unlocked" : "Face Recognized!");
+                faceSub.setText("Ready to use");
+                faceSub.setTextColor(Color.parseColor("#38D96C"));
+                setGlowHex("#38D96C");
+            } else {
+                faceRing.setUnlocked(false);
+                faceTitle.setText("blue_glow".equals(s) ? "FACE DETECT" : ("nothing_red".equals(s) ? "NOTHING LOCK" : ("padlock_unlock".equals(s) ? "UNLOCKING..." : "FACE ID")));
+                faceSub.setText("blue_glow".equals(s) ? "Looking for your face..." : "Scanning...");
+                faceSub.setTextColor("nothing_red".equals(s) ? Color.parseColor("#D71921") : Color.parseColor("#7CE8FF"));
+                setGlowHex("nothing_red".equals(s) ? "#D71921" : "#5FE2FF");
+            }
+
+            hideAtMs = System.currentTimeMillis() + 2400L;
             switchMode(Mode.FACE_UNLOCK, true);
-            // Smoothly morph to Emerald Green UNLOCKED checkmark after 850ms!
-            handler.postDelayed(() -> {
-                if (curMode == Mode.FACE_UNLOCK && faceRing != null) {
-                    faceRing.setUnlocked(true);
-                    faceTitle.setText("UNLOCKED");
-                    faceSub.setText("Verified ✓");
-                    faceSub.setTextColor(Color.parseColor("#38D96C"));
-                    setGlowHex("#38D96C");
-                    vib(12);
-                }
-            }, 850L);
+
+            if (!isLockPreview && !instantGreen) {
+                handler.postDelayed(() -> {
+                    if (curMode == Mode.FACE_UNLOCK && faceRing != null) {
+                        faceRing.setUnlocked(true);
+                        faceTitle.setText("UNLOCKED");
+                        faceSub.setText("Face Recognized ✓");
+                        faceSub.setTextColor(Color.parseColor("#38D96C"));
+                        setGlowHex("#38D96C");
+                        vib(12);
+                    }
+                }, 900L);
+            }
         });
     }
 

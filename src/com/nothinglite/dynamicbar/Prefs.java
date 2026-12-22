@@ -13,6 +13,8 @@ public final class Prefs {
     public static final String KEY_TOP_OFFSET = "bar_top_dp";
     public static final String KEY_POPUP_DROP_DP = "bar_popup_drop_dp";
     public static final String KEY_FACE_UNLOCK_ANIM = "bar_face_unlock_anim";
+    public static final String KEY_UNLOCK_STYLE = "bar_unlock_style"; // rgb_ring | blue_glow | check_glow | padlock_unlock | pill_unlocked | nothing_red
+    public static final String KEY_LOCK_STYLE = "bar_lock_style";     // lock_pill | lock_glow | lock_face
     public static final String KEY_X_OFFSET = "bar_x_dp";
     public static final String KEY_DARK_PILL = "bar_dark_pill";
     public static final String KEY_GLYPH = "bar_liquid_glow";
@@ -65,6 +67,8 @@ public final class Prefs {
     public static int getTopOffsetDp(Context ctx) { return get(ctx).getInt(KEY_TOP_OFFSET, 4); }
     public static int getPopupDropDp(Context ctx) { return get(ctx).getInt(KEY_POPUP_DROP_DP, 36); }
     public static boolean isFaceUnlockAnim(Context ctx) { return get(ctx).getBoolean(KEY_FACE_UNLOCK_ANIM, true); }
+    public static String getUnlockStyle(Context ctx) { return get(ctx).getString(KEY_UNLOCK_STYLE, "rgb_ring"); }
+    public static String getLockStyle(Context ctx) { return get(ctx).getString(KEY_LOCK_STYLE, "lock_glow"); }
     public static int getXOffsetDp(Context ctx) { return get(ctx).getInt(KEY_X_OFFSET, 0); }
     public static boolean isDarkPill(Context ctx) { return get(ctx).getBoolean(KEY_DARK_PILL, true); }
     public static boolean isGlyphEnabled(Context ctx) { return get(ctx).getBoolean(KEY_GLYPH, true); }
