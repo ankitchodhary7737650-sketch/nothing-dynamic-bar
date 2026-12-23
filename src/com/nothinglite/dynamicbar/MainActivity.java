@@ -163,6 +163,16 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, perms, results);
         if (requestCode == 201 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
             fetchWeatherByLocationAsync();
+            if (Build.VERSION.SDK_INT >= 29
+                    && checkSelfPermission("android.permission.ACCESS_BACKGROUND_LOCATION") != PackageManager.PERMISSION_GRANTED) {
+                Toast.makeText(this, "Anytime weather ke liye 'Location Always' button dabao → Allow all the time", Toast.LENGTH_LONG).show();
+            }
+        }
+        if (requestCode == 203 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Real Call Answer/Decline ON ✓", Toast.LENGTH_SHORT).show();
+        }
+        if (requestCode == 204 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Anytime Background Weather Location ON ✓", Toast.LENGTH_SHORT).show();
         }
         if (webView != null) {
             webView.evaluateJavascript("window.syncNativeStatus && window.syncNativeStatus();", null);
@@ -270,6 +280,55 @@ public class MainActivity extends Activity {
         public boolean hasLocationPerm() {
             return checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") == PackageManager.PERMISSION_GRANTED
                     || checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public boolean hasBgLocationPerm() {
+            if (Build.VERSION.SDK_INT < 29) return hasLocationPerm();
+            return checkSelfPermission("android.permission.ACCESS_BACKGROUND_LOCATION") == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public boolean hasCallPerm() {
+            return checkSelfPermission("android.permission.ANSWER_PHONE_CALLS") == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void requestCallPerm() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    requestPermissions(new String[]{
+                            "android.permission.ANSWER_PHONE_CALLS",
+                            "android.permission.READ_PHONE_STATE"
+                    }, 203);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void requestAlwaysLocationPerm() {
+            runOnUiThread(() -> {
+                if (!hasLocationPerm()) {
+                    requestPermissions(new String[]{
+                            "android.permission.ACCESS_COARSE_LOCATION",
+                            "android.permission.ACCESS_FINE_LOCATION"
+                    }, 201);
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 29 && !hasBgLocationPerm()) {
+                    try {
+                        requestPermissions(new String[]{"android.permission.ACCESS_BACKGROUND_LOCATION"}, 204);
+                    } catch (Throwable e) {
+                        Intent si = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + getPackageName()));
+                        startActivity(si);
+                        Toast.makeText(MainActivity.this, "Permissions → Location → Allow all the time", Toast.LENGTH_LONG).show();
+                    }
+                } else {
+                    fetchWeatherByLocationAsync();
+                    Toast.makeText(MainActivity.this, "Weather location updated ✓", Toast.LENGTH_SHORT).show();
+                }
+            });
         }
 
         @JavascriptInterface
@@ -648,21 +707,14 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean isSpeakerOn() {
-            try {
-                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
-                return am != null && am.isSpeakerphoneOn();
-            } catch (Throwable ignored) { return false; }
+            return DynamicNotifService.isCallSpeakerOn(MainActivity.this);
         }
 
         @JavascriptInterface
         public boolean toggleSpeakerphone() {
-            try {
-                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
-                if (am == null) return false;
-                boolean next = !am.isSpeakerphoneOn();
-                am.setSpeakerphoneOn(next);
-                return next;
-            } catch (Throwable ignored) { return false; }
+            boolean want = !DynamicNotifService.isCallSpeakerOn(MainActivity.this);
+            boolean ok = DynamicNotifService.setCallSpeakerSmart(MainActivity.this, want);
+            return ok ? want : DynamicNotifService.isCallSpeakerOn(MainActivity.this);
         }
 
         @JavascriptInterface
@@ -822,10 +874,14 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean answerCall(String key) { return DynamicNotifService.triggerAction(DynamicNotifService.actionAnswer, key); }
+        public boolean answerCall(String key) {
+            return DynamicNotifService.answerCallSmart(MainActivity.this, key, "");
+        }
 
         @JavascriptInterface
-        public boolean declineCall(String key) { return DynamicNotifService.triggerAction(DynamicNotifService.actionDecline, key); }
+        public boolean declineCall(String key) {
+            return DynamicNotifService.endOrDeclineCallSmart(MainActivity.this, key);
+        }
 
         // REAL Timer sync to overlay + real alarm notification
         @JavascriptInterface

@@ -605,7 +605,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v7.0</span></div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v7.1</span></div>
         <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
@@ -804,6 +804,10 @@
     <div class="native-grid">
       <button class="n-btn" id="testMapBtn">Live Map Bar</button>
       <button class="n-btn" id="testTorchBtn">Test Torch Switch</button>
+    </div>
+    <div class="native-grid">
+      <button class="n-btn" id="callPermBtn">Call Control Perm</button>
+      <button class="n-btn" id="locAlwaysBtn">Location (Always)</button>
     </div>
     <div class="native-grid">
       <button class="n-btn" id="pinWidgetBtn" style="grid-column:1/-1">Add Home Screen Widget</button>
@@ -1182,6 +1186,19 @@
     const nb = document.getElementById('notifPermBtn');
     nb.textContent = st.notifOk ? 'Notif Access ✓' : 'Notification Access';
     nb.classList.toggle('on', st.notifOk);
+    const cb = document.getElementById('callPermBtn');
+    if (cb && B && B.hasCallPerm) {
+      const cOk = B.hasCallPerm();
+      cb.textContent = cOk ? 'Call Control ✓' : 'Call Control Perm';
+      cb.classList.toggle('on', cOk);
+    }
+    const lb = document.getElementById('locAlwaysBtn');
+    if (lb && B && B.hasLocationPerm) {
+      const fgOk = B.hasLocationPerm();
+      const bgOk = B.hasBgLocationPerm ? B.hasBgLocationPerm() : fgOk;
+      lb.textContent = bgOk ? 'Location Always ✓' : (fgOk ? 'Allow Always (GPS)' : 'Location Access');
+      lb.classList.toggle('on', bgOk);
+    }
     if (B && B.getBlockedAppsCsv) document.getElementById('blockedAppsInput').value = B.getBlockedAppsCsv();
     renderAll();
   };
@@ -1543,6 +1560,14 @@
     vib(10);
     if (B && B.testTorchOverlay) B.testTorchOverlay();
   });
+  document.getElementById('callPermBtn').addEventListener('click', () => {
+    vib(10);
+    if (B && B.requestCallPerm) B.requestCallPerm();
+  });
+  document.getElementById('locAlwaysBtn').addEventListener('click', () => {
+    vib(10);
+    if (B && B.requestAlwaysLocationPerm) B.requestAlwaysLocationPerm();
+  });
 
   // DEDICATED LOCK & UNLOCK ANIMATIONS STUDIO PAGE
   const FACE_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M20 8V6a2 2 0 0 0-2-2h-2M4 16v2a2 2 0 0 0 2 2h2M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M9 10v1M15 10v1M9 15c1.2 1.2 4.8 1.2 6 0"/></svg>';
@@ -1858,6 +1883,10 @@
   if (B && B.isBarEnabled) { try { settings.barEnabled = !!B.isBarEnabled(); } catch {} }
   applySettings();
   window.syncNativeStatus();
+  // Auto-fetch real live weather location on boot whenever Location permission is granted!
+  if (B && B.hasLocationPerm && B.hasLocationPerm() && B.requestLocationWeather) {
+    setTimeout(() => { try { B.requestLocationWeather(); } catch {} }, 1200);
+  }
 })();
 </script>
 </body>

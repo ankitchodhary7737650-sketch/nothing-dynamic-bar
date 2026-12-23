@@ -425,10 +425,7 @@ public class DynamicNotchController {
                 else nAppIcon.setImageResource(R.mipmap.ic_launcher);
             } catch (Throwable ignored) { nAppIcon.setImageResource(R.mipmap.ic_launcher); }
 
-            try {
-                AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-                speakerOn = am != null && am.isSpeakerphoneOn();
-            } catch (Throwable ignored) {}
+            speakerOn = DynamicNotifService.isCallSpeakerOn(ctx);
 
             setGlowHex("#38D96C");
             hideAtMs = 0L; // Keep active call bar visible until ended or swiped!
@@ -447,16 +444,13 @@ public class DynamicNotchController {
     }
 
     private void toggleSpeakerDuringCall() {
-        try {
-            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-            if (am == null) return;
-            speakerOn = !am.isSpeakerphoneOn();
-            am.setSpeakerphoneOn(speakerOn);
-            if (nText != null) nText.setText(speakerOn ? "Speaker ON" : "Earpiece active");
-            if (nBtnOpen != null) nBtnOpen.setText(speakerOn ? "SPEAKER ✓" : "SPEAKER");
-            applyCallButtonColors();
-            vib(10);
-        } catch (Throwable ignored) {}
+        boolean want = !DynamicNotifService.isCallSpeakerOn(ctx);
+        boolean ok = DynamicNotifService.setCallSpeakerSmart(ctx, want);
+        speakerOn = ok ? want : DynamicNotifService.isCallSpeakerOn(ctx);
+        if (nText != null) nText.setText(speakerOn ? "Speaker ON" : "Earpiece active");
+        if (nBtnOpen != null) nBtnOpen.setText(speakerOn ? "SPEAKER ✓" : "SPEAKER");
+        applyCallButtonColors();
+        vib(10);
     }
 
     /** Instant real unlock response (NO double pop-up, NO sluggish 900ms wait!). */
@@ -1071,9 +1065,7 @@ public class DynamicNotchController {
                     toggleSpeakerDuringCall();
                     return;
                 }
-                if (!DynamicNotifService.triggerAction(DynamicNotifService.actionAnswer, activeKey)) {
-                    DynamicNotifService.openNotificationOrApp(ctx, activeKey, activePkg);
-                }
+                DynamicNotifService.answerCallSmart(ctx, activeKey, activePkg);
                 // Transition smoothly into Active Call bar with SPEAKER + END CALL controls!
                 activeCallStartMs = System.currentTimeMillis();
                 showActiveCallPopup(activePkg, popupApp, popupTitle, "Connected", activeKey);
@@ -1086,7 +1078,7 @@ public class DynamicNotchController {
         nBtnClear = makeChip("DISMISS");
         nBtnClear.setOnClickListener(v -> {
             if (isCallPopup) {
-                DynamicNotifService.triggerAction(DynamicNotifService.actionDecline, activeKey);
+                DynamicNotifService.endOrDeclineCallSmart(ctx, activeKey);
                 isCallPopup = false;
                 isActiveCall = false;
                 activeCallStartMs = 0L;

@@ -12,12 +12,15 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Bundle;
 import android.os.PowerManager;
+import android.telecom.TelecomManager;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
@@ -121,15 +124,30 @@ public class DynamicNotifService extends NotificationListenerService {
 
         if (n.contentIntent != null) pendingIntents.put(key, n.contentIntent);
 
+        // 1) Android 12+ (API 31+) Official CallStyle Intents (Google Phone, Nothing Dialer, WhatsApp!)
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                PendingIntent ansPi = ex.getParcelable(Notification.EXTRA_ANSWER_INTENT);
+                PendingIntent decPi = ex.getParcelable(Notification.EXTRA_DECLINE_INTENT);
+                PendingIntent hangPi = ex.getParcelable(Notification.EXTRA_HANG_UP_INTENT);
+                if (ansPi != null) actionAnswer.put(key, ansPi);
+                if (decPi != null) actionDecline.put(key, decPi);
+                if (hangPi != null && decPi == null) actionDecline.put(key, hangPi);
+            } catch (Throwable ignored) {}
+        }
+
+        // 2) Standard Notification Action Buttons (English + Hindi labels!)
         if (n.actions != null) {
             for (Notification.Action a : n.actions) {
                 if (a == null || a.title == null || a.actionIntent == null) continue;
                 String lbl = a.title.toString().toLowerCase(Locale.US);
                 if (lbl.contains("answer") || lbl.contains("accept") || lbl.contains("pick")
-                        || lbl.contains("receive") || lbl.contains("join") || lbl.contains("reply") == false && lbl.contains("call back")) {
+                        || lbl.contains("receive") || lbl.contains("join") || lbl.contains("उठा") || lbl.contains("जवाब")
+                        || (!lbl.contains("reply") && lbl.contains("call back"))) {
                     actionAnswer.put(key, a.actionIntent);
                 } else if (lbl.contains("decline") || lbl.contains("reject") || lbl.contains("hang")
-                        || lbl.contains("end") || lbl.contains("dismiss") || lbl.contains("cut") || lbl.contains("cancel")) {
+                        || lbl.contains("end") || lbl.contains("dismiss") || lbl.contains("cut")
+                        || lbl.contains("cancel") || lbl.contains("काट") || lbl.contains("बंद")) {
                     actionDecline.put(key, a.actionIntent);
                 }
             }
@@ -429,8 +447,90 @@ public class DynamicNotifService extends NotificationListenerService {
     }
 
     public static boolean triggerAction(Map<String, PendingIntent> map, String key) {
+        if (key == null || key.isEmpty()) return false;
         PendingIntent pi = map.get(key);
         if (pi == null) return false;
-        try { pi.send(); return true; } catch (Throwable ignored) { return false; }
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                ActivityOptions ao = ActivityOptions.makeBasic();
+                ao.setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                pi.send(null, 0, null, null, null, null, ao.toBundle());
+            } else {
+                pi.send();
+            }
+            return true;
+        } catch (Throwable ignored) {
+            try { pi.send(); return true; } catch (Throwable ignored2) { return false; }
+        }
+    }
+
+    /** Real smart Call Answer: CallStyle/Action PendingIntent (WhatsApp/Dialer) -> TelecomManager (SIM) -> Fallback. */
+    public static boolean answerCallSmart(Context ctx, String key, String pkg) {
+        if (triggerAction(actionAnswer, key)) return true;
+        if (Build.VERSION.SDK_INT >= 26
+                && ctx.checkSelfPermission("android.permission.ANSWER_PHONE_CALLS") == PackageManager.PERMISSION_GRANTED) {
+            try {
+                TelecomManager tm = (TelecomManager) ctx.getSystemService(Context.TELECOM_SERVICE);
+                if (tm != null) {
+                    tm.acceptRingingCall();
+                    return true;
+                }
+            } catch (Throwable ignored) {}
+        }
+        return openNotificationOrApp(ctx, key, pkg);
+    }
+
+    /** Real smart Call Decline / End: CallStyle/Action PendingIntent (WhatsApp/Dialer) -> TelecomManager.endCall() (SIM). */
+    public static boolean endOrDeclineCallSmart(Context ctx, String key) {
+        if (triggerAction(actionDecline, key)) return true;
+        if (Build.VERSION.SDK_INT >= 28
+                && ctx.checkSelfPermission("android.permission.ANSWER_PHONE_CALLS") == PackageManager.PERMISSION_GRANTED) {
+            try {
+                TelecomManager tm = (TelecomManager) ctx.getSystemService(Context.TELECOM_SERVICE);
+                if (tm != null) return tm.endCall();
+            } catch (Throwable ignored) {}
+        }
+        return false;
+    }
+
+    /** Proper Android 12+ (API 31+) Call Speaker routing — only switches active communication device! */
+    public static boolean setCallSpeakerSmart(Context ctx, boolean wantSpeaker) {
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return false;
+            if (Build.VERSION.SDK_INT >= 31) {
+                if (wantSpeaker) {
+                    for (AudioDeviceInfo dev : am.getAvailableCommunicationDevices()) {
+                        if (dev.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+                            return am.setCommunicationDevice(dev);
+                        }
+                    }
+                    return false;
+                } else {
+                    am.clearCommunicationDevice();
+                    return true;
+                }
+            } else {
+                am.setSpeakerphoneOn(wantSpeaker);
+                return am.isSpeakerphoneOn() == wantSpeaker;
+            }
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static boolean isCallSpeakerOn(Context ctx) {
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return false;
+            if (Build.VERSION.SDK_INT >= 31) {
+                AudioDeviceInfo cur = am.getCommunicationDevice();
+                return cur != null && cur.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER;
+            }
+            return am.isSpeakerphoneOn();
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 }
