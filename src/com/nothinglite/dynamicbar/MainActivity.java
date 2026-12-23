@@ -607,6 +607,76 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean isIphoneMode() { return Prefs.isIphoneMode(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setIphoneMode(boolean enabled) {
+            Prefs.get(MainActivity.this).edit().putBoolean(Prefs.KEY_IPHONE_MODE, enabled).apply();
+            if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);
+        }
+
+        @JavascriptInterface
+        public boolean isBarEnabled() { return Prefs.isBarEnabled(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setBarEnabled(boolean enabled) {
+            Prefs.get(MainActivity.this).edit().putBoolean(Prefs.KEY_BAR_ENABLED, enabled).apply();
+            runOnUiThread(() -> {
+                if (DynamicNotchController.active != null) {
+                    DynamicNotchController.active.setMasterEnabled(enabled);
+                }
+                if (!enabled) {
+                    LockBarActivity.dismissInstant();
+                    try {
+                        Intent svc = new Intent(MainActivity.this, DynamicOverlayService.class);
+                        svc.setAction(DynamicOverlayService.ACTION_STOP);
+                        startService(svc);
+                    } catch (Throwable ignored) {}
+                    Toast.makeText(MainActivity.this, "Dynamic Bar OFF", Toast.LENGTH_SHORT).show();
+                } else {
+                    if (!DynamicAccessibilityService.isConnected && Settings.canDrawOverlays(MainActivity.this)) {
+                        Intent svc = new Intent(MainActivity.this, DynamicOverlayService.class);
+                        try {
+                            if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
+                            else startService(svc);
+                        } catch (Throwable ignored) {}
+                    }
+                    Toast.makeText(MainActivity.this, "Dynamic Bar ON", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isSpeakerOn() {
+            try {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                return am != null && am.isSpeakerphoneOn();
+            } catch (Throwable ignored) { return false; }
+        }
+
+        @JavascriptInterface
+        public boolean toggleSpeakerphone() {
+            try {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am == null) return false;
+                boolean next = !am.isSpeakerphoneOn();
+                am.setSpeakerphoneOn(next);
+                return next;
+            } catch (Throwable ignored) { return false; }
+        }
+
+        @JavascriptInterface
+        public void testTorchOverlay() {
+            runOnUiThread(() -> {
+                if (DynamicNotchController.active != null) {
+                    DynamicNotchController.active.showTorchAnimPopup(torchOn);
+                } else {
+                    Toast.makeText(MainActivity.this, "Pehle Dynamic Bar ON karo", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void testMapOverlay() {
             runOnUiThread(() -> {
                 if (DynamicNotchController.active != null) {
@@ -853,6 +923,9 @@ public class MainActivity extends Activity {
                     if (Boolean.TRUE.equals(has)) {
                         torchOn = !torchOn;
                         cm.setTorchMode(id, torchOn);
+                        if (DynamicNotchController.active != null) {
+                            DynamicNotchController.active.syncAndShowTorch(torchOn);
+                        }
                         return torchOn;
                     }
                 }

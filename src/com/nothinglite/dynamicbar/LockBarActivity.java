@@ -49,11 +49,9 @@ public class LockBarActivity extends Activity {
 
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
-            setTurnScreenOn(true);
+            setTurnScreenOn(false);
         } else {
-            getWindow().addFlags(
-                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-                            | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
         }
         getWindow().addFlags(
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN

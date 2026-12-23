@@ -17,6 +17,7 @@ import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
@@ -225,9 +226,22 @@ public class DynamicNotifService extends NotificationListenerService {
                 b.putExtra("accent", accent);
                 sendBroadcast(b);
 
-                // STRICT SINGLE POP-UP RULE:
-                // - If locked & Lock Screen Glow Bar is enabled -> show ONLY LockBarActivity (hide overlay!)
-                // - Otherwise -> dismiss any LockBarActivity and show ONLY overlay controller!
+                // MASTER OFF CHECK: If user turned Dynamic Bar OFF in the app, stay 100% silent!
+                if (!Prefs.isBarEnabled(this)) {
+                    LockBarActivity.dismissInstant();
+                    if (DynamicNotchController.active != null) DynamicNotchController.active.hideInstant();
+                    return;
+                }
+
+                // STRICT SINGLE POP-UP + NEVER WAKE DISPLAY WHEN SCREEN IS OFF!
+                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                boolean screenOn = pm == null || pm.isInteractive();
+                if (!screenOn) {
+                    // Display is OFF — keep notification silently in background without turning screen on!
+                    DynamicWidgetProvider.refreshAll(this);
+                    return;
+                }
+
                 KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
                 boolean locked = km != null && km.isKeyguardLocked();
                 DynamicNotchController ctrl = DynamicNotchController.active;
@@ -249,7 +263,13 @@ public class DynamicNotifService extends NotificationListenerService {
                     LockBarActivity.dismissInstant();
                     if (ctrl != null) {
                         if ("call".equals(kind)) {
-                            ctrl.showCallPopup(pkg, appName, title, text, key);
+                            boolean isOngoingCall = ongoing && !combined.contains("incoming") && !combined.contains("ringing")
+                                    && (combined.contains("ongoing") || combined.contains("call in progress") || combined.contains("active") || combined.contains("speaker") || combined.contains("mute") || !actionAnswer.containsKey(key));
+                            if (isOngoingCall && (combined.contains("ongoing") || combined.contains("speaker") || combined.contains("mute") || combined.contains("call"))) {
+                                ctrl.showActiveCallPopup(pkg, appName, title, text, key);
+                            } else {
+                                ctrl.showCallPopup(pkg, appName, title, text, key);
+                            }
                         } else if ("nav".equals(kind)) {
                             ctrl.showMapPopup(pkg, appName, title, text, key, (prog >= 0 && progMax > 0) ? Math.min(100, Math.round((prog * 100f) / progMax)) : -1);
                         } else {

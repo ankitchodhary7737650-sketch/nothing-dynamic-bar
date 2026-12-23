@@ -66,7 +66,7 @@ public class DynamicNotchController {
 
     public static volatile DynamicNotchController active = null;
 
-    public enum Mode { HIDDEN, POPUP_NOTIF, CONTROLS, MEDIA, MAP, TIMER, ALIGN, FACE_UNLOCK }
+    public enum Mode { HIDDEN, POPUP_NOTIF, CONTROLS, MEDIA, MAP, TIMER, TORCH, ALIGN, FACE_UNLOCK }
 
     private final Context ctx;
     private final int windowType;
@@ -74,11 +74,11 @@ public class DynamicNotchController {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout touchWrapper;
-    private LinearLayout pillRoot, scrollInner, notifBox, controlsBox, mediaBox, mapBox, timerBox, alignBox, faceBox;
+    private LinearLayout pillRoot, scrollInner, notifBox, controlsBox, mediaBox, mapBox, timerBox, torchBox, alignBox, faceBox;
     private ScrollView contentScroll;
     private TextView scrollHint;
     private FaceUnlockView faceRing;
-    private DotMatrixTextView faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle;
+    private DotMatrixTextView faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle, torchTitle;
     private TextView faceSub, nText, nBtnOpen, nBtnClear, nBtnClose;
     private ImageView nAppIcon, mArtThumb, mArtBg, mapPin;
     private MiniMapView miniMapView;
@@ -86,11 +86,19 @@ public class DynamicNotchController {
     private ProgressBar mapRouteBar;
     private RingTimerView ringTimer;
     private TextView timerSub, timerClose;
+    private TorchSwitchView torchSwitchView;
+    private TextView torchSub, torchToggleBtn, torchCloseBtn;
     private DotMatrixTextView.DotGridDrawable nothingBgDrawable;
     private LayerDrawable glassLayer;
     private String lastNavTitle = "", lastNavText = "", lastNavPkg = "com.google.android.apps.maps";
     private int lastNavProg = 42;
     private long lastMapGpsMs = 0L;
+    private boolean isActiveCall = false;
+    private boolean speakerOn = false;
+    private long activeCallStartMs = 0L;
+    private final java.util.List<ImageView> tileIconViews = new java.util.ArrayList<>();
+    private final java.util.List<TextView> tileLabelViews = new java.util.ArrayList<>();
+    private final java.util.List<FrameLayout> tileFrames = new java.util.ArrayList<>();
     private LinearLayout nActsRow, cRow3, mMainSplit, mCenterCol, mLyricsCol, mTimeRow, mBtnRow, mTopHdrRow;
     private View mLyricsDivider;
     private LinearLayout[] cTileRows = new LinearLayout[3];
@@ -228,6 +236,7 @@ public class DynamicNotchController {
     /** Opens the Neon Liquid Glass Music Dynamic Bar (with live spectrum & synced lyrics). */
     public void showMusicPopup() {
         handler.post(() -> {
+            if (!Prefs.isBarEnabled(ctx)) return;
             LockBarActivity.dismissInstant();
             if (touchWrapper == null) return;
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
@@ -239,6 +248,7 @@ public class DynamicNotchController {
     /** Opens the REAL iOS-style Live Maps Dynamic Island card with OpenStreetMap mini-map & route bar! */
     public void showMapPopup(String pkg, String app, String title, String text, String key, int progress) {
         handler.post(() -> {
+            if (!Prefs.isBarEnabled(ctx)) return;
             LockBarActivity.dismissInstant();
             if (touchWrapper == null) return;
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
@@ -359,10 +369,101 @@ public class DynamicNotchController {
         if (timerSub != null) timerSub.setText(endMs > 0 ? ("Remaining · " + fmtSec(remSec)) : "Start timer inside app");
     }
 
+    public void setMasterEnabled(boolean enabled) {
+        handler.post(() -> {
+            if (touchWrapper == null) return;
+            if (!enabled) {
+                hideAtMs = 0L;
+                isActiveCall = false;
+                isCallPopup = false;
+                switchMode(Mode.HIDDEN, false);
+                touchWrapper.setVisibility(View.GONE);
+            } else {
+                syncOrientationVisibility();
+                refreshColors(false);
+                updateWindowBounds();
+            }
+        });
+    }
+
+    public void syncAndShowTorch(boolean on) {
+        this.torchOn = on;
+        showTorchAnimPopup(on);
+    }
+
+    public void showTorchAnimPopup(boolean on) {
+        handler.post(() -> {
+            if (!Prefs.isBarEnabled(ctx) || touchWrapper == null || torchSwitchView == null) return;
+            this.torchOn = on;
+            syncControlsUi();
+            torchSwitchView.setNothingMode(Prefs.isNothingMode(ctx));
+            torchSwitchView.setTorchOn(on, true);
+            if (torchTitle != null) torchTitle.setText(on ? "TORCH ON" : "TORCH OFF");
+            if (torchSub != null) torchSub.setText(on ? "Switch UP · Red LED Active" : "Switch DOWN · Flash Off");
+            if (torchToggleBtn != null) torchToggleBtn.setText(on ? "TURN OFF" : "TURN ON");
+            hideAtMs = System.currentTimeMillis() + 3400L;
+            switchMode(Mode.TORCH, true);
+        });
+    }
+
+    public void showActiveCallPopup(String pkg, String app, String title, String text, String key) {
+        handler.post(() -> {
+            if (!Prefs.isBarEnabled(ctx)) return;
+            LockBarActivity.dismissInstant();
+            if (touchWrapper == null) return;
+            if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            isCallPopup = true;
+            isActiveCall = true;
+            if (activeCallStartMs <= 0L) activeCallStartMs = System.currentTimeMillis();
+            popupApp = app == null ? "CALL" : app;
+            popupTitle = title == null ? "Active Call" : title;
+            popupText = text == null ? "Connected" : text;
+            activeKey = key == null ? "" : key;
+            activePkg = pkg == null ? "" : pkg;
+            try {
+                if (!activePkg.isEmpty()) nAppIcon.setImageDrawable(ctx.getPackageManager().getApplicationIcon(activePkg));
+                else nAppIcon.setImageResource(R.mipmap.ic_launcher);
+            } catch (Throwable ignored) { nAppIcon.setImageResource(R.mipmap.ic_launcher); }
+
+            try {
+                AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                speakerOn = am != null && am.isSpeakerphoneOn();
+            } catch (Throwable ignored) {}
+
+            setGlowHex("#38D96C");
+            hideAtMs = 0L; // Keep active call bar visible until ended or swiped!
+            nKicker.setText("● ON CALL · " + fmtSec((System.currentTimeMillis() - activeCallStartMs) / 1000L));
+            nKicker.setTextColor(Color.parseColor("#38D96C"));
+            nTitle.setText(popupTitle);
+            nText.setText(speakerOn ? "Speaker ON" : "Earpiece active");
+            nText.setVisibility(View.VISIBLE);
+            nBtnOpen.setText(speakerOn ? "SPEAKER ✓" : "SPEAKER");
+            nBtnClear.setText("END CALL");
+            nBtnOpen.setVisibility(View.VISIBLE);
+            nBtnClear.setVisibility(View.VISIBLE);
+            applyCallButtonColors();
+            switchMode(Mode.POPUP_NOTIF, true);
+        });
+    }
+
+    private void toggleSpeakerDuringCall() {
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            speakerOn = !am.isSpeakerphoneOn();
+            am.setSpeakerphoneOn(speakerOn);
+            if (nText != null) nText.setText(speakerOn ? "Speaker ON" : "Earpiece active");
+            if (nBtnOpen != null) nBtnOpen.setText(speakerOn ? "SPEAKER ✓" : "SPEAKER");
+            applyCallButtonColors();
+            vib(10);
+        } catch (Throwable ignored) {}
+    }
+
     /** Instant real unlock response (NO double pop-up, NO sluggish 900ms wait!). */
     public void showUnlockStyleInstant(String style) {
         final String s = (style == null || style.isEmpty()) ? "rgb_ring" : style;
         handler.post(() -> {
+            if (!Prefs.isBarEnabled(ctx)) return;
             LockBarActivity.dismissInstant();
             if (touchWrapper == null || faceRing == null) return;
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
@@ -444,9 +545,11 @@ public class DynamicNotchController {
             long now = System.currentTimeMillis();
             if (curMode == Mode.ALIGN && now >= hideAtMs) {
                 hideToBlankCamera();
-            } else if ((curMode == Mode.POPUP_NOTIF || curMode == Mode.FACE_UNLOCK) && hideAtMs > 0 && now >= hideAtMs) {
+            } else if ((curMode == Mode.POPUP_NOTIF || curMode == Mode.FACE_UNLOCK || curMode == Mode.TORCH) && hideAtMs > 0 && now >= hideAtMs) {
                 popupApp = ""; popupTitle = ""; popupText = ""; activeKey = "";
                 hideToBlankCamera();
+            } else if (curMode == Mode.POPUP_NOTIF && isActiveCall && activeCallStartMs > 0L) {
+                if (nKicker != null) nKicker.setText("● ON CALL · " + fmtSec((now - activeCallStartMs) / 1000L));
             } else if (curMode == Mode.MEDIA) {
                 updateMediaUi();
             } else if (curMode == Mode.MAP) {
@@ -461,8 +564,9 @@ public class DynamicNotchController {
     private boolean lastHiddenForLandscape = false;
     private void syncOrientationVisibility() {
         if (touchWrapper == null) return;
-        boolean hideNow = isLandscape() && !Prefs.isShowLandscape(ctx);
-        if (hideNow != lastHiddenForLandscape) {
+        boolean masterOff = !Prefs.isBarEnabled(ctx);
+        boolean hideNow = masterOff || (isLandscape() && !Prefs.isShowLandscape(ctx));
+        if (hideNow != lastHiddenForLandscape || masterOff) {
             lastHiddenForLandscape = hideNow;
             touchWrapper.setVisibility(hideNow ? View.GONE : View.VISIBLE);
         }
@@ -529,10 +633,13 @@ public class DynamicNotchController {
     /** Dedicated Incoming Call popup (Phone + WhatsApp + Telegram) with ONLY real ANSWER & DECLINE buttons! */
     public void showCallPopup(String pkg, String app, String title, String text, String key) {
         handler.post(() -> {
+            if (!Prefs.isBarEnabled(ctx)) return;
             LockBarActivity.dismissInstant();
             if (touchWrapper == null) return;
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
             isCallPopup = true;
+            isActiveCall = false;
+            activeCallStartMs = 0L;
             popupApp = app == null ? "CALL" : app;
             popupTitle = title == null ? "Incoming Call" : title;
             popupText = text == null ? "Ringing..." : text;
@@ -562,13 +669,20 @@ public class DynamicNotchController {
 
     private void applyCallButtonColors() {
         GradientDrawable ansBg = new GradientDrawable();
-        ansBg.setCornerRadius(dp(14));
-        ansBg.setColor(Color.parseColor("#38D96C"));
-        nBtnOpen.setBackground(ansBg);
-        nBtnOpen.setTextColor(Color.parseColor("#041409"));
+        ansBg.setCornerRadius(dp(18));
+        if (isActiveCall) {
+            ansBg.setColor(speakerOn ? Color.parseColor("#52A8FF") : 0x33FFFFFF);
+            ansBg.setStroke(dp(1), speakerOn ? Color.parseColor("#7CE8FF") : 0x66FFFFFF);
+            nBtnOpen.setBackground(ansBg);
+            nBtnOpen.setTextColor(Color.WHITE);
+        } else {
+            ansBg.setColor(Color.parseColor("#38D96C"));
+            nBtnOpen.setBackground(ansBg);
+            nBtnOpen.setTextColor(Color.parseColor("#041409"));
+        }
 
         GradientDrawable decBg = new GradientDrawable();
-        decBg.setCornerRadius(dp(14));
+        decBg.setCornerRadius(dp(18));
         decBg.setColor(Color.parseColor("#D71921"));
         nBtnClear.setBackground(decBg);
         nBtnClear.setTextColor(Color.WHITE);
@@ -582,10 +696,12 @@ public class DynamicNotchController {
     /** Shows notification popup WITH REAL installed app icon (WhatsApp, Instagram, Gmail, etc.)! */
     public void showNotifPopup(String pkg, String app, String title, String text, String key, String accentHex) {
         handler.post(() -> {
+            if (!Prefs.isBarEnabled(ctx)) return;
             LockBarActivity.dismissInstant();
             if (touchWrapper == null) return;
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
             isCallPopup = false;
+            isActiveCall = false;
             nBtnOpen.setText("OPEN");
             nBtnClear.setText("DISMISS");
             popupApp = app == null ? "ALERT" : app;
@@ -700,6 +816,9 @@ public class DynamicNotchController {
         inner.addView(tv, tlp);
 
         if (outLbl != null && outLbl.length > 0) outLbl[0] = tv;
+        tileIconViews.add(iv);
+        tileLabelViews.add(tv);
+        tileFrames.add(tile);
 
         tile.addView(inner, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
@@ -948,10 +1067,17 @@ public class DynamicNotchController {
         nBtnOpen = makeChip("OPEN");
         nBtnOpen.setOnClickListener(v -> {
             if (isCallPopup) {
+                if (isActiveCall) {
+                    toggleSpeakerDuringCall();
+                    return;
+                }
                 if (!DynamicNotifService.triggerAction(DynamicNotifService.actionAnswer, activeKey)) {
                     DynamicNotifService.openNotificationOrApp(ctx, activeKey, activePkg);
                 }
-                isCallPopup = false;
+                // Transition smoothly into Active Call bar with SPEAKER + END CALL controls!
+                activeCallStartMs = System.currentTimeMillis();
+                showActiveCallPopup(activePkg, popupApp, popupTitle, "Connected", activeKey);
+                return;
             } else {
                 DynamicNotifService.openNotificationOrApp(ctx, activeKey, activePkg);
             }
@@ -962,6 +1088,8 @@ public class DynamicNotchController {
             if (isCallPopup) {
                 DynamicNotifService.triggerAction(DynamicNotifService.actionDecline, activeKey);
                 isCallPopup = false;
+                isActiveCall = false;
+                activeCallStartMs = 0L;
             }
             hideToBlankCamera();
         });
@@ -1404,6 +1532,50 @@ public class DynamicNotchController {
         timerBox.addView(ringTimer, rtLp);
         scrollInner.addView(timerBox);
 
+        // 7) TACTILE PHYSICAL FLASHLIGHT SWITCH CARD (Button slides UP + RED LED glows + beam fans out!)
+        torchBox = new LinearLayout(ctx);
+        torchBox.setOrientation(LinearLayout.VERTICAL);
+        torchBox.setGravity(Gravity.CENTER_HORIZONTAL);
+        torchBox.setVisibility(View.GONE);
+
+        torchSwitchView = new TorchSwitchView(ctx);
+        torchSwitchView.setOnClickListener(v -> toggleTorch());
+        torchBox.addView(torchSwitchView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(66)));
+
+        LinearLayout torchMeta = new LinearLayout(ctx);
+        torchMeta.setOrientation(LinearLayout.HORIZONTAL);
+        torchMeta.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout torchTxt = new LinearLayout(ctx);
+        torchTxt.setOrientation(LinearLayout.VERTICAL);
+        torchTitle = new DotMatrixTextView(ctx);
+        torchTitle.setText("TORCH OFF");
+        torchTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        torchTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        torchTxt.addView(torchTitle);
+        torchSub = new TextView(ctx);
+        torchSub.setText("Switch DOWN · Flash Off");
+        torchSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        torchTxt.addView(torchSub);
+        torchMeta.addView(torchTxt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        torchToggleBtn = makeChip("TURN ON");
+        torchToggleBtn.setOnClickListener(v -> toggleTorch());
+        torchMeta.addView(torchToggleBtn, new LinearLayout.LayoutParams(dp(76), dp(28)));
+
+        torchCloseBtn = makeChip("×");
+        torchCloseBtn.setPadding(0, 0, 0, 0);
+        torchCloseBtn.setOnClickListener(v -> hideToBlankCamera());
+        LinearLayout.LayoutParams txLp = new LinearLayout.LayoutParams(dp(26), dp(26));
+        txLp.setMarginStart(dp(6));
+        torchMeta.addView(torchCloseBtn, txLp);
+
+        LinearLayout.LayoutParams tmLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tmLp.topMargin = dp(4);
+        torchBox.addView(torchMeta, tmLp);
+        scrollInner.addView(torchBox);
+
         // Subtle glowing "▾" scroll indicator pill shown ONLY when buttons overflow below!
         scrollHint = new TextView(ctx);
         scrollHint.setText("▾ SCROLL");
@@ -1707,7 +1879,7 @@ public class DynamicNotchController {
     private void updateScrollHint() {
         if (scrollHint == null || contentScroll == null) return;
         boolean show = Prefs.isPopupScroll(ctx)
-                && (curMode == Mode.POPUP_NOTIF || curMode == Mode.CONTROLS || curMode == Mode.MEDIA || curMode == Mode.MAP || curMode == Mode.TIMER)
+                && (curMode == Mode.POPUP_NOTIF || curMode == Mode.CONTROLS || curMode == Mode.MEDIA || curMode == Mode.MAP || curMode == Mode.TIMER || curMode == Mode.TORCH)
                 && contentScroll.getVisibility() == View.VISIBLE
                 && contentScroll.canScrollVertically(1);
         scrollHint.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -1722,7 +1894,7 @@ public class DynamicNotchController {
         if (touchWrapper == null || lp == null) return;
         resetDragVisuals();
         curMode = next;
-        boolean showScroll = (next == Mode.POPUP_NOTIF || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER);
+        boolean showScroll = (next == Mode.POPUP_NOTIF || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER || next == Mode.TORCH);
         if (contentScroll != null) {
             contentScroll.setVisibility(showScroll ? View.VISIBLE : View.GONE);
             contentScroll.scrollTo(0, 0);
@@ -1733,13 +1905,15 @@ public class DynamicNotchController {
         mediaBox.setVisibility(next == Mode.MEDIA ? View.VISIBLE : View.GONE);
         if (mapBox != null) mapBox.setVisibility(next == Mode.MAP ? View.VISIBLE : View.GONE);
         if (timerBox != null) timerBox.setVisibility(next == Mode.TIMER ? View.VISIBLE : View.GONE);
-        if (mArtBg != null) mArtBg.setVisibility(!Prefs.isNothingMode(ctx) && next == Mode.MEDIA && mArtBg.getDrawable() != null ? View.VISIBLE : View.GONE);
+        if (torchBox != null) torchBox.setVisibility(next == Mode.TORCH ? View.VISIBLE : View.GONE);
+        if (mArtBg != null) mArtBg.setVisibility(!Prefs.isNothingMode(ctx) && !Prefs.isIphoneMode(ctx) && next == Mode.MEDIA && mArtBg.getDrawable() != null ? View.VISIBLE : View.GONE);
         alignBox.setVisibility(next == Mode.ALIGN ? View.VISIBLE : View.GONE);
         faceBox.setVisibility(next == Mode.FACE_UNLOCK ? View.VISIBLE : View.GONE);
 
         boolean nothingMode = Prefs.isNothingMode(ctx);
-        boolean neonMode = "neon_liquid".equals(Prefs.getBorderStyle(ctx));
-        boolean showAura = !nothingMode && Prefs.isGlyphEnabled(ctx) && (next == Mode.MEDIA || (neonMode && next != Mode.HIDDEN && next != Mode.ALIGN));
+        boolean iphoneMode = !nothingMode && Prefs.isIphoneMode(ctx);
+        boolean neonMode = !nothingMode && !iphoneMode && "neon_liquid".equals(Prefs.getBorderStyle(ctx));
+        boolean showAura = !nothingMode && !iphoneMode && Prefs.isGlyphEnabled(ctx) && (next == Mode.MEDIA || (neonMode && next != Mode.HIDDEN && next != Mode.ALIGN));
         if (auraWave != null) {
             auraWave.setVisibility(showAura ? View.VISIBLE : View.GONE);
             auraWave.setNeonTheme(neonMode || !lastArtTitle.isEmpty());
@@ -1763,7 +1937,7 @@ public class DynamicNotchController {
 
         // Apply user's chosen Pop-up Animation Style (iPhone / Android / Bottom Rise / Liquid Bloom / Side Glide / Nothing Flip)!
         String animStyle = Prefs.getPopupAnim(ctx);
-        if (next == Mode.POPUP_NOTIF || next == Mode.FACE_UNLOCK || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER) {
+        if (next == Mode.POPUP_NOTIF || next == Mode.FACE_UNLOCK || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER || next == Mode.TORCH) {
             pillRoot.animate().cancel();
             pillRoot.setTranslationX(0f);
             pillRoot.setTranslationY(0f);
@@ -1915,12 +2089,13 @@ public class DynamicNotchController {
     private void refreshColors(boolean alignGuide) {
         if (pillRoot == null) return;
         boolean nothingMode = Prefs.isNothingMode(ctx);
-        boolean dark = nothingMode ? false : Prefs.isDarkPill(ctx);
-        boolean glow = Prefs.isGlyphEnabled(ctx);
+        boolean iphoneMode = !nothingMode && Prefs.isIphoneMode(ctx);
+        boolean dark = nothingMode ? false : (iphoneMode ? true : Prefs.isDarkPill(ctx));
+        boolean glow = !iphoneMode && Prefs.isGlyphEnabled(ctx);
         String bs = Prefs.getBorderStyle(ctx);
-        boolean neonTheme = !nothingMode && "neon_liquid".equals(bs);
-        int radDp = curMode == Mode.POPUP_NOTIF || curMode == Mode.MEDIA || curMode == Mode.CONTROLS || curMode == Mode.MAP || curMode == Mode.TIMER
-                ? Prefs.getPopupRadiusDp(ctx) : Prefs.getRadiusDp(ctx);
+        boolean neonTheme = !nothingMode && !iphoneMode && "neon_liquid".equals(bs);
+        int radDp = curMode == Mode.POPUP_NOTIF || curMode == Mode.MEDIA || curMode == Mode.CONTROLS || curMode == Mode.MAP || curMode == Mode.TIMER || curMode == Mode.TORCH
+                ? (iphoneMode ? Math.max(28, Prefs.getPopupRadiusDp(ctx)) : Prefs.getPopupRadiusDp(ctx)) : Prefs.getRadiusDp(ctx);
         int rad = dp(radDp);
         outerGlow.setCornerRadius(rad + dp(4));
         glassBody.setCornerRadius(rad);
@@ -1931,9 +2106,18 @@ public class DynamicNotchController {
         if (nothingMode && nothingBgDrawable != null) {
             // SIGNATURE NOTHING OS OFF-WHITE DOT-MATRIX GRID BACKGROUND!
             nothingBgDrawable.setCornerRadius(rad);
-            nothingBgDrawable.setAlphaPct(Math.max(210, alpha));
+            nothingBgDrawable.setAlphaPct(Math.max(220, alpha));
             nothingBgDrawable.setShowRedDot(curMode != Mode.HIDDEN);
             pillRoot.setBackground(nothingBgDrawable);
+            if (mArtBg != null) mArtBg.setVisibility(View.GONE);
+        } else if (iphoneMode && glassLayer != null) {
+            // PURE PITCH-BLACK iPHONE DYNAMIC ISLAND CAPSULE!
+            pillRoot.setBackground(glassLayer);
+            outerGlow.setColors(new int[] { 0x00000000, 0x00000000, 0x00000000 });
+            shimmerLayer.setColors(new int[] { 0x00000000, 0x00000000, 0x00000000 });
+            sheenLayer.setColors(new int[] { 0x16FFFFFF, 0x00FFFFFF });
+            glassBody.setColors(new int[] { 0xFF000000, 0xFF000000 });
+            glassBody.setStroke(dp(1), 0x33FFFFFF);
             if (mArtBg != null) mArtBg.setVisibility(View.GONE);
         } else if (glassLayer != null) {
             pillRoot.setBackground(glassLayer);
@@ -1943,16 +2127,17 @@ public class DynamicNotchController {
         if (auraWave != null) {
             auraWave.setCornerRadiusPx(rad + dp(2));
             auraWave.setNeonTheme(neonTheme);
-            boolean showAura = !nothingMode && glow && (curMode == Mode.MEDIA || (neonTheme && curMode != Mode.HIDDEN && curMode != Mode.ALIGN));
+            boolean showAura = !nothingMode && !iphoneMode && glow && (curMode == Mode.MEDIA || (neonTheme && curMode != Mode.HIDDEN && curMode != Mode.ALIGN));
             auraWave.setVisibility(showAura ? View.VISIBLE : View.GONE);
         }
 
         // Apply authentic 5x7 LED dot-matrix typography when NOTHING mode is ON!
-        DotMatrixTextView[] dotViews = { faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle };
+        DotMatrixTextView[] dotViews = { faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle, torchTitle };
         for (DotMatrixTextView dtv : dotViews) {
             if (dtv != null) dtv.setDotMode(nothingMode);
         }
         if (miniMapView != null) miniMapView.setNothingMode(nothingMode);
+        if (torchSwitchView != null) torchSwitchView.setNothingMode(nothingMode);
         int baseBg;
         if (neonTheme && dark) {
             baseBg = 0xFF100A24;
@@ -1964,7 +2149,11 @@ public class DynamicNotchController {
                 : Color.argb(Math.min(250, alpha + 18), Math.min(255, Color.red(baseBg) + 28), Math.min(255, Color.green(baseBg) + 34), Math.min(255, Color.blue(baseBg) + 46));
         int botBg = Color.argb(alpha, Color.red(baseBg), Color.green(baseBg), Color.blue(baseBg));
 
-        if (alignGuide) {
+        if (iphoneMode) {
+            glassBody.setColors(new int[] { 0xFF000000, 0xFF000000 });
+            glassBody.setStroke(dp(1), 0x38FFFFFF);
+            sheenLayer.setColors(new int[] { 0x16FFFFFF, 0x00FFFFFF });
+        } else if (alignGuide) {
             glassBody.setColors(new int[] { topBg, botBg });
             glassBody.setStroke(dp(2), Color.parseColor("#5FE2FF"));
         } else if (dark) {
@@ -1973,7 +2162,7 @@ public class DynamicNotchController {
             sheenLayer.setColors(neonTheme
                     ? new int[] { 0x429C4DFF, 0x005FE2FF }
                     : new int[] { 0x48FFFFFF, 0x00FFFFFF });
-        } else {
+        } else if (!nothingMode) {
             glassBody.setColors(new int[] { Color.argb(alpha, 255, 255, 255), Color.argb(Math.max(70, alpha - 14), 226, 236, 248) });
             glassBody.setStroke(dp(1), glow ? (neonTheme ? 0xCC9C4DFF : 0xBB5FE2FF) : 0x33000000);
             sheenLayer.setColors(new int[] { 0x6EFFFFFF, 0x00FFFFFF });
@@ -2181,6 +2370,60 @@ public class DynamicNotchController {
             }
             updateTimerUi();
         }
+        if (torchBox != null) {
+            torchTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
+            torchSub.setTextColor(nothingMode ? Color.parseColor("#555555") : muted);
+            if (torchToggleBtn != null) {
+                GradientDrawable tbBg = new GradientDrawable();
+                tbBg.setCornerRadius(dp(16));
+                tbBg.setColor(torchOn ? Color.parseColor("#D71921") : (nothingMode ? 0xFF111111 : 0x33FFFFFF));
+                torchToggleBtn.setBackground(tbBg);
+                torchToggleBtn.setTextColor(Color.WHITE);
+            }
+            if (torchCloseBtn != null) {
+                GradientDrawable txBg = new GradientDrawable();
+                txBg.setCornerRadius(dp(14));
+                txBg.setColor(nothingMode ? 0x18111111 : 0x2EFFFFFF);
+                torchCloseBtn.setBackground(txBg);
+                torchCloseBtn.setTextColor(nothingMode ? Color.parseColor("#111111") : Color.WHITE);
+            }
+        }
+        // Razor-sharp Quick Controls icon tinting & sizing (fixes white-on-white in NOTHING mode!)
+        int tileIconSz = dp(shortMode ? 18 : 22);
+        for (int i = 0; i < tileIconViews.size(); i++) {
+            ImageView iv = tileIconViews.get(i);
+            TextView tv = i < tileLabelViews.size() ? tileLabelViews.get(i) : null;
+            FrameLayout tf = i < tileFrames.size() ? tileFrames.get(i) : null;
+            boolean isActiveTile = (tf == tileTorch && torchOn);
+            if (iv != null) {
+                if (iv.getLayoutParams() != null) {
+                    iv.getLayoutParams().width = tileIconSz;
+                    iv.getLayoutParams().height = tileIconSz;
+                }
+                iv.setColorFilter(nothingMode && !isActiveTile ? Color.parseColor("#111111") : Color.WHITE);
+            }
+            if (tv != null) {
+                tv.setTextColor(nothingMode && !isActiveTile ? Color.parseColor("#111111") : Color.WHITE);
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, shortMode ? 7.8f : 9f);
+            }
+            if (tf != null) {
+                if (nothingMode) {
+                    GradientDrawable nt = new GradientDrawable();
+                    nt.setCornerRadius(dp(16));
+                    nt.setColor(isActiveTile ? Color.parseColor("#D71921") : 0xFFEAEAE5);
+                    nt.setStroke(dp(1), isActiveTile ? Color.parseColor("#D71921") : 0x30111111);
+                    tf.setBackground(nt);
+                } else if (iphoneMode) {
+                    GradientDrawable it = new GradientDrawable();
+                    it.setCornerRadius(dp(16));
+                    it.setColor(isActiveTile ? Color.parseColor("#FF9F0A") : 0xFF1C1C1E);
+                    it.setStroke(dp(1), isActiveTile ? 0x88FFFFFF : 0x24FFFFFF);
+                    tf.setBackground(it);
+                } else {
+                    tf.setBackgroundResource(isActiveTile ? R.drawable.lg_tile_active_bg : R.drawable.lg_tile_bg);
+                }
+            }
+        }
         if (nothingMode) {
             if (nKicker != null) nKicker.setTextColor(Color.parseColor("#D71921"));
             if (cLbl != null) cLbl.setTextColor(Color.parseColor("#D71921"));
@@ -2193,6 +2436,15 @@ public class DynamicNotchController {
                 mPlay.setBackground(np);
                 mPlay.setTextColor(Color.WHITE);
             }
+        } else if (iphoneMode) {
+            if (mPlay != null) {
+                GradientDrawable ip = new GradientDrawable();
+                ip.setCornerRadius(dp(24));
+                ip.setColor(Color.WHITE);
+                mPlay.setBackground(ip);
+                mPlay.setTextColor(Color.BLACK);
+            }
+            if (mSpectrum != null) mSpectrum.setPalette(Color.WHITE, 0xFFCCCCCC, 0xFF999999);
         }
         if (isCallPopup) applyCallButtonColors();
         if (contentScroll != null) contentScroll.post(this::updateScrollHint);
@@ -2208,7 +2460,7 @@ public class DynamicNotchController {
         glowAnim.setRepeatCount(ValueAnimator.INFINITE);
         glowAnim.addUpdateListener(a -> {
             shimmerPhase = (float) a.getAnimatedValue();
-            if (outerGlow == null || !Prefs.isGlyphEnabled(ctx)) return;
+            if (outerGlow == null || !Prefs.isGlyphEnabled(ctx) || Prefs.isIphoneMode(ctx) || Prefs.isNothingMode(ctx)) return;
             String bs = Prefs.getBorderStyle(ctx);
             if ("off".equals(bs)) {
                 outerGlow.setColors(new int[] {0,0,0});
@@ -2297,6 +2549,7 @@ public class DynamicNotchController {
                     torchOn = !torchOn;
                     cm.setTorchMode(id, torchOn);
                     syncControlsUi();
+                    showTorchAnimPopup(torchOn);
                     break;
                 }
             }

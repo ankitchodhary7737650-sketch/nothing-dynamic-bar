@@ -177,6 +177,53 @@
   }
   .pfill.map-blue { background: linear-gradient(90deg, #2b7bff, #5fe2ff); }
 
+  /* PURE PITCH-BLACK iPHONE DYNAMIC ISLAND MODE */
+  [data-iphone="on"] {
+    --pill-glass-top: #000000;
+    --pill-glass-bot: #000000;
+    --pill-fg: #ffffff;
+    --pill-muted: #9a9aa0;
+    --pill-border: rgba(255, 255, 255, 0.22);
+    --pill-chip: #1c1c1e;
+  }
+  [data-iphone="on"] .liquid-halo { display: none; }
+  [data-iphone="on"] .pill::before { display: none; }
+  [data-iphone="on"] .pill { box-shadow: 0 18px 40px rgba(0,0,0,0.65); }
+
+  /* Razor-sharp NOTHING White Mode tile icons (fixes white-on-white!) */
+  [data-nothing="on"] .tile {
+    background: #eaeae5 !important;
+    border: 1px solid rgba(17,17,17,0.18) !important;
+    color: #111111 !important;
+    box-shadow: none !important;
+  }
+  [data-nothing="on"] .tile::before { display: none; }
+  [data-nothing="on"] .tile.on {
+    background: #d71921 !important;
+    border-color: #d71921 !important;
+    color: #ffffff !important;
+  }
+
+  /* Master ON/OFF Card + 3-Style Switcher */
+  .master-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .master-btn {
+    padding: 8px 18px; border-radius: 99px; border: 1px solid var(--border);
+    font-family: var(--font-dot); font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .master-btn.on { background: #38d96c; color: #041409; border-color: #38d96c; box-shadow: 0 0 16px rgba(56,217,108,0.4); }
+  .master-btn.off { background: #d71921; color: #ffffff; border-color: #d71921; }
+  [data-nothing="on"] .master-btn.on { background: #111111; color: #f4f4f0; border-color: #111111; box-shadow: none; }
+  .style-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .style-chip {
+    padding: 8px 4px; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text);
+    font-family: var(--font-dot); font-size: 10px; font-weight: 700; cursor: pointer; text-align: center;
+  }
+  .style-chip.active { background: var(--cyan); color: #05070d; border-color: transparent; }
+  [data-nothing="on"] .style-chip.active { background: #111111; color: #f4f4f0; }
+  [data-iphone="on"] .style-chip[data-style-pick="iphone"].active { background: #000000; color: #ffffff; border-color: #ffffff; }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
   html, body {
@@ -558,7 +605,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v6.0</span></div>
+        <div class="brand-title">DYNAMIC BAR · <span id="appVerLabel">v7.0</span></div>
         <div class="brand-sub">BY AB STUDIO</div>
       </div>
     </div>
@@ -572,6 +619,22 @@
         <span>UPD</span>
       </button>
       <button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button>
+    </div>
+  </div>
+
+  <!-- Master ON/OFF Switch + Flagship 3-Style Switcher -->
+  <div class="glass-card" style="padding:10px 12px;gap:8px">
+    <div class="master-row">
+      <div>
+        <div style="font-family:var(--font-dot);font-size:11px;font-weight:700;letter-spacing:0.08em">DYNAMIC BAR POWER</div>
+        <div id="masterSubTxt" style="font-size:10px;color:var(--muted)">Active · Screen OFF me display nahi jalega</div>
+      </div>
+      <button class="master-btn on" id="masterPowerBtn">ON</button>
+    </div>
+    <div class="style-strip">
+      <button class="style-chip" data-style-pick="liquid">Liquid Glass</button>
+      <button class="style-chip" data-style-pick="iphone">iPhone Bar</button>
+      <button class="style-chip" data-style-pick="nothing">NOTHING</button>
     </div>
   </div>
 
@@ -740,7 +803,10 @@
     </div>
     <div class="native-grid">
       <button class="n-btn" id="testMapBtn">Live Map Bar</button>
-      <button class="n-btn" id="pinWidgetBtn">Add Home Widget</button>
+      <button class="n-btn" id="testTorchBtn">Test Torch Switch</button>
+    </div>
+    <div class="native-grid">
+      <button class="n-btn" id="pinWidgetBtn" style="grid-column:1/-1">Add Home Screen Widget</button>
     </div>
   </div>
 
@@ -904,7 +970,7 @@
     theme:'dark', pillStyle:'obsidian', bgHex:'#06080D', borderStyle:'neon_liquid', notifStyle:'expanded',
     titleSp:15, subSp:11,
     glow:true, faceUnlock:true, hideIdle:true, lockBar:true, landscape:false, swipeDismiss:true, hideSensitive:false,
-    musicFf:true, showLyrics:true, popupScroll:true, nothingMode:false, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
+    musicFf:true, showLyrics:true, popupScroll:true, nothingMode:false, iphoneMode:false, barEnabled:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
   };
   let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v43_set')||'{}')) }; } catch { return { ...DEF }; } })();
   const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], popupDrop:[8,90], radius:[8,44], hideSec:[2,10], titleSp:[11,22], subSp:[9,16] };
@@ -914,7 +980,8 @@
       if (B.setShowLyrics) B.setShowLyrics(!!settings.showLyrics);
       if (B.setPopupScroll) B.setPopupScroll(!!settings.popupScroll);
       if (B.setNothingMode) B.setNothingMode(!!settings.nothingMode);
-      const darkPill = settings.nothingMode ? false : (settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark');
+      if (B.setIphoneMode) B.setIphoneMode(!!settings.iphoneMode);
+      const darkPill = settings.nothingMode ? false : (settings.iphoneMode ? true : (settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark'));
       if (B.updateOverlayStyleV6) {
         B.updateOverlayStyleV6(
           settings.width, settings.height, settings.radius, settings.topDp, settings.xDp, settings.popWidth, settings.popupDrop,
@@ -976,8 +1043,22 @@
   function applySettings() {
     const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const eff = settings.theme === 'auto' ? (sysDark ? 'dark' : 'light') : settings.theme;
-    root.setAttribute('data-theme', settings.nothingMode ? 'light' : eff);
+    root.setAttribute('data-theme', settings.nothingMode ? 'light' : (settings.iphoneMode ? 'dark' : eff));
     root.setAttribute('data-nothing', settings.nothingMode ? 'on' : 'off');
+    root.setAttribute('data-iphone', !settings.nothingMode && settings.iphoneMode ? 'on' : 'off');
+    const mp = document.getElementById('masterPowerBtn');
+    const ms = document.getElementById('masterSubTxt');
+    if (mp) {
+      mp.textContent = settings.barEnabled ? 'ON' : 'OFF';
+      mp.className = 'master-btn ' + (settings.barEnabled ? 'on' : 'off');
+    }
+    if (ms) {
+      ms.textContent = settings.barEnabled
+        ? 'Active · Screen OFF me display nahi jalega'
+        : 'Dynamic Bar poori tarah BAND hai';
+    }
+    const activeStyle = settings.nothingMode ? 'nothing' : (settings.iphoneMode ? 'iphone' : 'liquid');
+    document.querySelectorAll('[data-style-pick]').forEach(b => b.classList.toggle('active', b.dataset.stylePick === activeStyle));
     root.setAttribute('data-pill-style', settings.pillStyle);
     root.setAttribute('data-border-mode', settings.borderStyle || 'liquid');
     root.style.setProperty('--bar-width', `${Math.max(150, settings.width)}px`);
@@ -1186,12 +1267,14 @@
           : `<div style="${cardStyle}"><div class="neon-spec paused">${specSpans}</div><div class="empty-box" style="background:rgba(255,255,255,0.06)">Music chalao — dancing Neon Wave glow, real album art aur live synced lyrics right side me aayenge!</div></div><div class="exp-btns"><button class="pbtn primary" data-action="m-pp">Resume Media</button><button class="pbtn" data-action="m-test-bar">Test Music Bar</button></div>`}`;
         break;
       }
-      case 'call':
-        body = `${hdr('INCOMING CALL')}
-          ${st.call ? `<div class="exp-row" style="gap:10px;justify-content:flex-start">${appIconHtml(st.call.pkg, st.call.app)}<div style="min-width:0;flex:1"><div class="exp-title">${esc(st.call.title||'Incoming Call')}</div><div class="exp-muted">${esc(st.call.app)} · ${esc(st.call.text)}</div></div></div>
-            <div class="exp-btns"><button class="pbtn danger" data-action="call-dec">DECLINE</button><button class="pbtn success" data-action="call-ans">ANSWER</button></div>`
-          : `<div class="empty-box">Abhi koi incoming call nahi hai. Phone ya WhatsApp call aane par yahan Answer &amp; Decline button aayenge!</div>`}`;
+      case 'call': {
+        const spk = (B && B.isSpeakerOn) ? B.isSpeakerOn() : false;
+        body = `${hdr('CALL · ANSWER / SPEAKER / END')}
+          ${st.call ? `<div class="exp-row" style="gap:10px;justify-content:flex-start">${appIconHtml(st.call.pkg, st.call.app)}<div style="min-width:0;flex:1"><div class="exp-title">${esc(st.call.title||'Call')}</div><div class="exp-muted">${esc(st.call.app)} · ${esc(st.call.text)}</div></div></div>
+            <div class="exp-btns"><button class="pbtn success" data-action="call-ans">ANSWER</button><button class="pbtn ${spk?'primary':''}" data-action="call-spk">${spk?'SPEAKER ✓':'SPEAKER'}</button><button class="pbtn danger" data-action="call-dec">END</button></div>`
+          : `<div class="empty-box">Phone ya WhatsApp call aane par <b>Answer / Decline</b> aur uthane ke baad <b>Speaker / End Call</b> button yahan aur Dynamic Bar par aayenge!</div>`}`;
         break;
+      }
       case 'delivery':
         body = `${hdr('DELIVERY & RIDES')}
           ${st.delivery ? `<div class="exp-title">${esc(st.delivery.app)}</div><div class="exp-muted">${esc(st.delivery.title)}<br>${esc(st.delivery.text)}</div>${st.delivery.progress>=0?`<div class="ptrack"><div class="pfill g" style="width:${st.delivery.progress}%"></div></div>`:''}<div class="exp-btns"><button class="pbtn primary" data-action="open-del">Open App</button></div>`
@@ -1349,6 +1432,7 @@
       case 'm-open': if (B && st.media.pkg) B.openAppByPackage(st.media.pkg); break;
       case 'm-test-bar': if (B && B.testMusicOverlay) B.testMusicOverlay(); break;
       case 'call-ans': if (B && st.call) B.answerCall(st.call.key); break;
+      case 'call-spk': if (B && B.toggleSpeakerphone) B.toggleSpeakerphone(); break;
       case 'call-dec': if (B && st.call) B.declineCall(st.call.key); break;
       case 'call-open': if (B && st.call) B.openNotif(st.call.key); break;
       case 'open-del': if (B && st.delivery) B.openNotif(st.delivery.key); break;
@@ -1432,10 +1516,32 @@
   });
   document.getElementById('nothingTopBtn').addEventListener('click', () => {
     settings.nothingMode = !settings.nothingMode;
+    if (settings.nothingMode) settings.iphoneMode = false;
     vib(12);
     applySettings();
     saveSettings();
     renderAll();
+  });
+  document.getElementById('masterPowerBtn').addEventListener('click', () => {
+    settings.barEnabled = !settings.barEnabled;
+    vib(14);
+    if (B && B.setBarEnabled) B.setBarEnabled(settings.barEnabled);
+    applySettings();
+    saveSettings();
+    setTimeout(window.syncNativeStatus, 300);
+  });
+  document.querySelectorAll('[data-style-pick]').forEach(btn => btn.addEventListener('click', () => {
+    const p = btn.dataset.stylePick;
+    settings.nothingMode = (p === 'nothing');
+    settings.iphoneMode = (p === 'iphone');
+    vib(10);
+    applySettings();
+    saveSettings();
+    renderAll();
+  }));
+  document.getElementById('testTorchBtn').addEventListener('click', () => {
+    vib(10);
+    if (B && B.testTorchOverlay) B.testTorchOverlay();
   });
 
   // DEDICATED LOCK & UNLOCK ANIMATIONS STUDIO PAGE
@@ -1748,6 +1854,8 @@
   if (B && B.isShowLyrics) { try { settings.showLyrics = !!B.isShowLyrics(); } catch {} }
   if (B && B.isPopupScroll) { try { settings.popupScroll = !!B.isPopupScroll(); } catch {} }
   if (B && B.isNothingMode) { try { settings.nothingMode = !!B.isNothingMode(); } catch {} }
+  if (B && B.isIphoneMode) { try { settings.iphoneMode = !!B.isIphoneMode(); } catch {} }
+  if (B && B.isBarEnabled) { try { settings.barEnabled = !!B.isBarEnabled(); } catch {} }
   applySettings();
   window.syncNativeStatus();
 })();
