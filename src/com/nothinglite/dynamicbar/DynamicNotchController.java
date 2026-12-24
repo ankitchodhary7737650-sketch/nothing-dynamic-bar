@@ -66,7 +66,7 @@ public class DynamicNotchController {
 
     public static volatile DynamicNotchController active = null;
 
-    public enum Mode { HIDDEN, POPUP_NOTIF, CONTROLS, MEDIA, MAP, TIMER, TORCH, ALIGN, FACE_UNLOCK }
+    public enum Mode { HIDDEN, POPUP_NOTIF, CONTROLS, MEDIA, MAP, TIMER, TORCH, AI_VOICE, ALIGN, FACE_UNLOCK }
 
     private final Context ctx;
     private final int windowType;
@@ -74,20 +74,25 @@ public class DynamicNotchController {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout touchWrapper;
-    private LinearLayout pillRoot, scrollInner, notifBox, controlsBox, mediaBox, mapBox, timerBox, torchBox, alignBox, faceBox;
+    private LinearLayout pillRoot, scrollInner, notifBox, controlsBox, mediaBox, mapBox, timerBox, torchBox, aiBox, alignBox, faceBox;
     private ScrollView contentScroll;
     private TextView scrollHint;
     private FaceUnlockView faceRing;
-    private DotMatrixTextView faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle, torchTitle;
+    private DotMatrixTextView faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle, torchTitle, aiTitle;
     private TextView faceSub, nText, nBtnOpen, nBtnClear, nBtnClose;
     private ImageView nAppIcon, mArtThumb, mArtBg, mapPin;
     private MiniMapView miniMapView;
     private TextView mapSub, mapPill, mapOpenBtn, mapExitBtn;
     private ProgressBar mapRouteBar;
     private RingTimerView ringTimer;
-    private TextView timerSub, timerClose;
+    private TimerRulerView timerRuler;
+    private TextView timerSub, timerStartBtn, timerClose;
     private TorchSwitchView torchSwitchView;
     private TextView torchSub, torchToggleBtn, torchCloseBtn;
+    private SiriDropView siriDropView;
+    private TextView aiSub, aiCloseBtn;
+    private String lastAiPkg = "";
+    private int rulerMinutes = 15;
     private DotMatrixTextView.DotGridDrawable nothingBgDrawable;
     private LayerDrawable glassLayer;
     private String lastNavTitle = "", lastNavText = "", lastNavPkg = "com.google.android.apps.maps";
@@ -365,8 +370,13 @@ public class DynamicNotchController {
         String shortLbl = remSec >= 60 ? (remSec / 60 + "m") : String.format(Locale.US, "%02d", remSec);
         boolean nothing = Prefs.isNothingMode(ctx);
         ringTimer.setState(frac, endMs > 0 ? shortLbl : "ON", Color.parseColor("#5FE2FF"), nothing);
-        if (timerTitle != null) timerTitle.setText(endMs > 0 ? "LIVE TIMER" : "TIMER READY");
-        if (timerSub != null) timerSub.setText(endMs > 0 ? ("Remaining · " + fmtSec(remSec)) : "Start timer inside app");
+        if (timerTitle != null) timerTitle.setText(endMs > 0 ? "Timer" : "Start Timer");
+        if (timerSub != null) timerSub.setText(endMs > 0 ? fmtSec(remSec) : (rulerMinutes + ":00"));
+        if (timerStartBtn != null) timerStartBtn.setText(endMs > 0 ? "Stop" : "Start");
+        if (timerRuler != null) {
+            timerRuler.setVisibility(endMs > 0 ? View.GONE : View.VISIBLE);
+            timerRuler.setNothingMode(nothing);
+        }
     }
 
     public void setMasterEnabled(boolean enabled) {
@@ -398,11 +408,28 @@ public class DynamicNotchController {
             syncControlsUi();
             torchSwitchView.setNothingMode(Prefs.isNothingMode(ctx));
             torchSwitchView.setTorchOn(on, true);
-            if (torchTitle != null) torchTitle.setText(on ? "TORCH ON" : "TORCH OFF");
-            if (torchSub != null) torchSub.setText(on ? "Switch UP · Red LED Active" : "Switch DOWN · Flash Off");
-            if (torchToggleBtn != null) torchToggleBtn.setText(on ? "TURN OFF" : "TURN ON");
+            if (torchTitle != null) torchTitle.setText(on ? "Flashlight On" : "Flashlight Off");
+            if (torchSub != null) torchSub.setText(on ? "Tap to turn off" : "Tap to turn on");
+            if (torchToggleBtn != null) torchToggleBtn.setText(on ? "Off" : "On");
             hideAtMs = System.currentTimeMillis() + 3400L;
             switchMode(Mode.TORCH, true);
+        });
+    }
+
+    /** Natural iOS 27 Water-Drop AI Voice Pop-up (triggered by Gemini Live / OK Google / ChatGPT!). */
+    public void showAiVoicePopup(String label, String pkg) {
+        handler.post(() -> {
+            if (!Prefs.isBarEnabled(ctx) || touchWrapper == null || siriDropView == null) return;
+            if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            LockBarActivity.dismissInstant();
+            lastAiPkg = pkg == null ? "" : pkg;
+            String title = (label == null || label.isEmpty()) ? "Gemini Live" : label;
+            aiTitle.setText(title);
+            aiSub.setText("Listening");
+            siriDropView.setNothingMode(Prefs.isNothingMode(ctx));
+            siriDropView.triggerDrop();
+            hideAtMs = System.currentTimeMillis() + 4500L;
+            switchMode(Mode.AI_VOICE, true);
         });
     }
 
@@ -539,7 +566,7 @@ public class DynamicNotchController {
             long now = System.currentTimeMillis();
             if (curMode == Mode.ALIGN && now >= hideAtMs) {
                 hideToBlankCamera();
-            } else if ((curMode == Mode.POPUP_NOTIF || curMode == Mode.FACE_UNLOCK || curMode == Mode.TORCH) && hideAtMs > 0 && now >= hideAtMs) {
+            } else if ((curMode == Mode.POPUP_NOTIF || curMode == Mode.FACE_UNLOCK || curMode == Mode.TORCH || curMode == Mode.AI_VOICE) && hideAtMs > 0 && now >= hideAtMs) {
                 popupApp = ""; popupTitle = ""; popupText = ""; activeKey = "";
                 hideToBlankCamera();
             } else if (curMode == Mode.POPUP_NOTIF && isActiveCall && activeCallStartMs > 0L) {
@@ -1102,7 +1129,7 @@ public class DynamicNotchController {
         cTop.setOrientation(LinearLayout.HORIZONTAL);
         cTop.setGravity(Gravity.CENTER_VERTICAL);
         cLbl = new DotMatrixTextView(ctx);
-        cLbl.setText("● QUICK CONTROLS");
+        cLbl.setText("Quick Controls");
         cLbl.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         cLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
         cLbl.setTextColor(Color.parseColor("#5FE2FF"));
@@ -1217,7 +1244,7 @@ public class DynamicNotchController {
         LinearLayout mTextStack = new LinearLayout(ctx);
         mTextStack.setOrientation(LinearLayout.VERTICAL);
         mKick = new DotMatrixTextView(ctx);
-        mKick.setText("● NOW PLAYING");
+        mKick.setText("Now Playing");
         mKick.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         mKick.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.2f);
         mKick.setTextColor(Color.parseColor("#5FE2FF"));
@@ -1492,36 +1519,77 @@ public class DynamicNotchController {
         mapBox.addView(miniMapView, mmLp);
         scrollInner.addView(mapBox);
 
-        // 6) iOS-STYLE LIVE TIMER / ACTIVITY RING CARD (Matches Image 6!)
+        // 6) iOS 27 LIVE TIMER + DRAGGABLE TICK-RULER SCRUBBER (Matches v2_grid.jpg Frames 2, 3 & Image 6!)
         timerBox = new LinearLayout(ctx);
-        timerBox.setOrientation(LinearLayout.HORIZONTAL);
-        timerBox.setGravity(Gravity.CENTER_VERTICAL);
+        timerBox.setOrientation(LinearLayout.VERTICAL);
         timerBox.setVisibility(View.GONE);
+
+        LinearLayout tTopRow = new LinearLayout(ctx);
+        tTopRow.setOrientation(LinearLayout.HORIZONTAL);
+        tTopRow.setGravity(Gravity.CENTER_VERTICAL);
 
         LinearLayout tLeft = new LinearLayout(ctx);
         tLeft.setOrientation(LinearLayout.VERTICAL);
         timerTitle = new DotMatrixTextView(ctx);
-        timerTitle.setText("LIVE TIMER");
-        timerTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        timerTitle.setText("Timer");
+        timerTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
         timerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         tLeft.addView(timerTitle);
 
         timerSub = new TextView(ctx);
-        timerSub.setText("Start timer inside app");
-        timerSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        timerSub.setText("Slide to set · 15:00");
+        timerSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
         tLeft.addView(timerSub);
 
-        timerClose = makeChip("Close");
+        LinearLayout tBtnRow = new LinearLayout(ctx);
+        tBtnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams tbrLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tbrLp.topMargin = dp(6);
+        timerStartBtn = makeChip("Start");
+        timerStartBtn.setOnClickListener(v -> {
+            long endMs = Prefs.get(ctx).getLong(Prefs.KEY_TIMER_END_MS, 0L);
+            if (endMs > 0L) {
+                Prefs.get(ctx).edit().putLong(Prefs.KEY_TIMER_END_MS, 0L).apply();
+            } else {
+                int sec = Math.max(60, rulerMinutes * 60);
+                Prefs.get(ctx).edit()
+                        .putLong(Prefs.KEY_TIMER_END_MS, System.currentTimeMillis() + sec * 1000L)
+                        .putInt(Prefs.KEY_TIMER_TOTAL_SEC, sec)
+                        .apply();
+            }
+            vib(10);
+            updateTimerUi();
+        });
+        tBtnRow.addView(timerStartBtn, new LinearLayout.LayoutParams(dp(64), dp(26)));
+
+        timerClose = makeChip("×");
+        timerClose.setPadding(0, 0, 0, 0);
         timerClose.setOnClickListener(v -> hideToBlankCamera());
-        LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams(dp(74), dp(28));
-        tcLp.topMargin = dp(8);
-        tLeft.addView(timerClose, tcLp);
-        timerBox.addView(tLeft, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams(dp(26), dp(26));
+        tcLp.setMarginStart(dp(6));
+        tBtnRow.addView(timerClose, tcLp);
+        tLeft.addView(tBtnRow, tbrLp);
+        tTopRow.addView(tLeft, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         ringTimer = new RingTimerView(ctx);
-        LinearLayout.LayoutParams rtLp = new LinearLayout.LayoutParams(dp(72), dp(72));
-        rtLp.setMarginStart(dp(12));
-        timerBox.addView(ringTimer, rtLp);
+        LinearLayout.LayoutParams rtLp = new LinearLayout.LayoutParams(dp(64), dp(64));
+        rtLp.setMarginStart(dp(10));
+        tTopRow.addView(ringTimer, rtLp);
+        timerBox.addView(tTopRow);
+
+        timerRuler = new TimerRulerView(ctx);
+        timerRuler.setMinutes(rulerMinutes);
+        timerRuler.setListener(mins -> {
+            rulerMinutes = mins;
+            vib(4);
+            if (timerSub != null) timerSub.setText(mins + ":00");
+            if (ringTimer != null) ringTimer.setState(mins / 60f, mins + "m", Color.parseColor("#FF9F0A"), Prefs.isNothingMode(ctx));
+        });
+        LinearLayout.LayoutParams trlLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(24));
+        trlLp.topMargin = dp(6);
+        timerBox.addView(timerRuler, trlLp);
         scrollInner.addView(timerBox);
 
         // 7) TACTILE PHYSICAL FLASHLIGHT SWITCH CARD (Button slides UP + RED LED glows + beam fans out!)
@@ -1567,6 +1635,37 @@ public class DynamicNotchController {
         tmLp.topMargin = dp(4);
         torchBox.addView(torchMeta, tmLp);
         scrollInner.addView(torchBox);
+
+        // 8) iOS 27 WATER-DROP AI VOICE POP-UP (Gemini Live / OK Google / ChatGPT!)
+        aiBox = new LinearLayout(ctx);
+        aiBox.setOrientation(LinearLayout.HORIZONTAL);
+        aiBox.setGravity(Gravity.CENTER_VERTICAL);
+        aiBox.setVisibility(View.GONE);
+
+        siriDropView = new SiriDropView(ctx);
+        LinearLayout.LayoutParams sdLp = new LinearLayout.LayoutParams(dp(58), dp(58));
+        sdLp.setMarginEnd(dp(10));
+        aiBox.addView(siriDropView, sdLp);
+
+        LinearLayout aiTxtCol = new LinearLayout(ctx);
+        aiTxtCol.setOrientation(LinearLayout.VERTICAL);
+        aiTitle = new DotMatrixTextView(ctx);
+        aiTitle.setText("Gemini Live");
+        aiTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        aiTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        aiTxtCol.addView(aiTitle);
+
+        aiSub = new TextView(ctx);
+        aiSub.setText("Listening");
+        aiSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        aiTxtCol.addView(aiSub);
+        aiBox.addView(aiTxtCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        aiCloseBtn = makeChip("×");
+        aiCloseBtn.setPadding(0, 0, 0, 0);
+        aiCloseBtn.setOnClickListener(v -> hideToBlankCamera());
+        aiBox.addView(aiCloseBtn, new LinearLayout.LayoutParams(dp(26), dp(26)));
+        scrollInner.addView(aiBox);
 
         // Subtle glowing "▾" scroll indicator pill shown ONLY when buttons overflow below!
         scrollHint = new TextView(ctx);
@@ -1886,7 +1985,7 @@ public class DynamicNotchController {
         if (touchWrapper == null || lp == null) return;
         resetDragVisuals();
         curMode = next;
-        boolean showScroll = (next == Mode.POPUP_NOTIF || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER || next == Mode.TORCH);
+        boolean showScroll = (next == Mode.POPUP_NOTIF || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER || next == Mode.TORCH || next == Mode.AI_VOICE);
         if (contentScroll != null) {
             contentScroll.setVisibility(showScroll ? View.VISIBLE : View.GONE);
             contentScroll.scrollTo(0, 0);
@@ -1898,6 +1997,8 @@ public class DynamicNotchController {
         if (mapBox != null) mapBox.setVisibility(next == Mode.MAP ? View.VISIBLE : View.GONE);
         if (timerBox != null) timerBox.setVisibility(next == Mode.TIMER ? View.VISIBLE : View.GONE);
         if (torchBox != null) torchBox.setVisibility(next == Mode.TORCH ? View.VISIBLE : View.GONE);
+        if (aiBox != null) aiBox.setVisibility(next == Mode.AI_VOICE ? View.VISIBLE : View.GONE);
+        if (siriDropView != null && next != Mode.AI_VOICE) siriDropView.stopAnim();
         if (mArtBg != null) mArtBg.setVisibility(!Prefs.isNothingMode(ctx) && !Prefs.isIphoneMode(ctx) && next == Mode.MEDIA && mArtBg.getDrawable() != null ? View.VISIBLE : View.GONE);
         alignBox.setVisibility(next == Mode.ALIGN ? View.VISIBLE : View.GONE);
         faceBox.setVisibility(next == Mode.FACE_UNLOCK ? View.VISIBLE : View.GONE);
@@ -1929,7 +2030,7 @@ public class DynamicNotchController {
 
         // Apply user's chosen Pop-up Animation Style (iPhone / Android / Bottom Rise / Liquid Bloom / Side Glide / Nothing Flip)!
         String animStyle = Prefs.getPopupAnim(ctx);
-        if (next == Mode.POPUP_NOTIF || next == Mode.FACE_UNLOCK || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER || next == Mode.TORCH) {
+        if (next == Mode.POPUP_NOTIF || next == Mode.FACE_UNLOCK || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER || next == Mode.TORCH || next == Mode.AI_VOICE) {
             pillRoot.animate().cancel();
             pillRoot.setTranslationX(0f);
             pillRoot.setTranslationY(0f);
@@ -2086,7 +2187,7 @@ public class DynamicNotchController {
         boolean glow = !iphoneMode && Prefs.isGlyphEnabled(ctx);
         String bs = Prefs.getBorderStyle(ctx);
         boolean neonTheme = !nothingMode && !iphoneMode && "neon_liquid".equals(bs);
-        int radDp = curMode == Mode.POPUP_NOTIF || curMode == Mode.MEDIA || curMode == Mode.CONTROLS || curMode == Mode.MAP || curMode == Mode.TIMER || curMode == Mode.TORCH
+        int radDp = curMode == Mode.POPUP_NOTIF || curMode == Mode.MEDIA || curMode == Mode.CONTROLS || curMode == Mode.MAP || curMode == Mode.TIMER || curMode == Mode.TORCH || curMode == Mode.AI_VOICE
                 ? (iphoneMode ? Math.max(28, Prefs.getPopupRadiusDp(ctx)) : Prefs.getPopupRadiusDp(ctx)) : Prefs.getRadiusDp(ctx);
         int rad = dp(radDp);
         outerGlow.setCornerRadius(rad + dp(4));
@@ -2124,12 +2225,13 @@ public class DynamicNotchController {
         }
 
         // Apply authentic 5x7 LED dot-matrix typography when NOTHING mode is ON!
-        DotMatrixTextView[] dotViews = { faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle, torchTitle };
+        DotMatrixTextView[] dotViews = { faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle, torchTitle, aiTitle };
         for (DotMatrixTextView dtv : dotViews) {
             if (dtv != null) dtv.setDotMode(nothingMode);
         }
         if (miniMapView != null) miniMapView.setNothingMode(nothingMode);
         if (torchSwitchView != null) torchSwitchView.setNothingMode(nothingMode);
+        if (siriDropView != null) siriDropView.setNothingMode(nothingMode);
         int baseBg;
         if (neonTheme && dark) {
             baseBg = 0xFF100A24;
@@ -2353,6 +2455,13 @@ public class DynamicNotchController {
         if (timerBox != null) {
             timerTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
             timerSub.setTextColor(nothingMode ? Color.parseColor("#555555") : muted);
+            if (timerStartBtn != null) {
+                GradientDrawable tsBg = new GradientDrawable();
+                tsBg.setCornerRadius(dp(14));
+                tsBg.setColor(nothingMode ? Color.parseColor("#D71921") : Color.parseColor("#FF9F0A"));
+                timerStartBtn.setBackground(tsBg);
+                timerStartBtn.setTextColor(nothingMode ? Color.WHITE : Color.BLACK);
+            }
             if (timerClose != null) {
                 GradientDrawable tcBg = new GradientDrawable();
                 tcBg.setCornerRadius(dp(14));
@@ -2361,6 +2470,17 @@ public class DynamicNotchController {
                 timerClose.setTextColor(nothingMode ? Color.parseColor("#111111") : Color.WHITE);
             }
             updateTimerUi();
+        }
+        if (aiBox != null) {
+            aiTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
+            aiSub.setTextColor(nothingMode ? Color.parseColor("#D71921") : (iphoneMode ? 0xFF9AC8FF : muted));
+            if (aiCloseBtn != null) {
+                GradientDrawable acBg = new GradientDrawable();
+                acBg.setCornerRadius(dp(14));
+                acBg.setColor(nothingMode ? 0x18111111 : 0x2EFFFFFF);
+                aiCloseBtn.setBackground(acBg);
+                aiCloseBtn.setTextColor(nothingMode ? Color.parseColor("#111111") : Color.WHITE);
+            }
         }
         if (torchBox != null) {
             torchTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);

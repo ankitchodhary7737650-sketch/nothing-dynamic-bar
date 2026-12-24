@@ -723,7 +723,20 @@ public class MainActivity extends Activity {
                 if (DynamicNotchController.active != null) {
                     DynamicNotchController.active.showTorchAnimPopup(torchOn);
                 } else {
-                    Toast.makeText(MainActivity.this, "Pehle Dynamic Bar ON karo", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Enable Dynamic Bar first", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void testAiVoiceOverlay(String label) {
+            runOnUiThread(() -> {
+                if (DynamicNotchController.active != null) {
+                    DynamicNotchController.active.showAiVoicePopup(
+                            (label == null || label.isEmpty()) ? "Gemini Live" : label,
+                            "com.google.android.apps.bard");
+                } else {
+                    Toast.makeText(MainActivity.this, "Enable Dynamic Bar first", Toast.LENGTH_SHORT).show();
                 }
             });
         }
