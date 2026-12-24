@@ -1,3 +1,2 @@
-# Replace pub-0000000000000000 with your real Google AdMob Publisher ID!
-# Host this file at: https://<your-github-username>.github.io/app-ads.txt
-google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
+# Host this file at: https://ankitchodhary7737650-sketch.github.io/app-ads.txt
+google.com, pub-5052905272597489, DIRECT, f08c47fec0942fa0

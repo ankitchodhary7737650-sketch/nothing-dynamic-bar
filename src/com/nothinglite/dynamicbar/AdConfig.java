@@ -21,7 +21,8 @@ public final class AdConfig {
     public static final boolean ENABLE_REAL_ADMOB = false;
 
     /** Google official TEST IDs — replace with your real AdMob IDs before publishing! */
-    public static final String ADMOB_APP_ID = "ca-app-pub-3940256099942544~3347511713";
+    public static final String ADMOB_APP_ID = "ca-app-pub-5052905272597489~1915144363";
+    // Replace the 3 unit IDs below once created in AdMob -> Ad units:
     public static final String BANNER_UNIT_ID = "ca-app-pub-3940256099942544/6300978111";
     public static final String REWARDED_UNIT_ID = "ca-app-pub-3940256099942544/5224354917";
     public static final String INTERSTITIAL_UNIT_ID = "ca-app-pub-3940256099942544/1033173712";

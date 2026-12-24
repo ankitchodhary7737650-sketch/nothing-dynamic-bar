@@ -15,7 +15,7 @@ android {
         versionCode 22
         versionName '1.0'
         manifestPlaceholders = [
-            admobAppId: 'ca-app-pub-3940256099942544~3347511713' // Replace with real AdMob App ID
+            admobAppId: 'ca-app-pub-5052905272597489~1915144363'
         ]
     }
 
