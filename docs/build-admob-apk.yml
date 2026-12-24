@@ -1,5 +1,3 @@
-# Copy this file to .github/workflows/build-admob-apk.yml on GitHub (requires 'workflow' permission)
-# Builds Nothing Dynamic Bar with official Google AdMob SDK (Banner + Rewarded + Interstitial)!
 name: Build AdMob APK
 
 on:
@@ -16,14 +14,15 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Build Debug/Release APK with AdMob SDK
-        run: gradle assembleRelease
-      - name: Upload APK Artifact
+      - name: Accept Android SDK Licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Build Signed AdMob APK
+        run: gradle assembleDebug
+      - name: Upload AdMob APK
         uses: actions/upload-artifact@v4
         with:
           name: NothingDynamicBar-AdMob-v1.0
-          path: build/outputs/apk/release/*.apk
+          path: build/outputs/apk/debug/*.apk
