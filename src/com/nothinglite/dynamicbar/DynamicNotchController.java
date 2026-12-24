@@ -8,7 +8,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
+import android.database.ContentObserver;
+import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.net.Uri;
+import android.os.BatteryManager;
 import android.graphics.Outline;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
@@ -66,7 +71,7 @@ public class DynamicNotchController {
 
     public static volatile DynamicNotchController active = null;
 
-    public enum Mode { HIDDEN, POPUP_NOTIF, CONTROLS, MEDIA, MAP, TIMER, TORCH, AI_VOICE, ALIGN, FACE_UNLOCK }
+    public enum Mode { HIDDEN, POPUP_NOTIF, CONTROLS, MEDIA, MAP, TIMER, TORCH, AI_VOICE, BT_DEVICE, CHARGE, SCREENSHOT, ALIGN, FACE_UNLOCK }
 
     private final Context ctx;
     private final int windowType;
@@ -74,13 +79,19 @@ public class DynamicNotchController {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout touchWrapper;
-    private LinearLayout pillRoot, scrollInner, notifBox, controlsBox, mediaBox, mapBox, timerBox, torchBox, aiBox, alignBox, faceBox;
+    private LinearLayout pillRoot, scrollInner, notifBox, nReplyRow, controlsBox, mediaBox, mapBox, timerBox, torchBox, aiBox, btBox, chargeBox, shotBox, alignBox, faceBox;
     private ScrollView contentScroll;
     private TextView scrollHint;
     private FaceUnlockView faceRing;
-    private DotMatrixTextView faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle, torchTitle, aiTitle;
+    private DotMatrixTextView faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle, torchTitle, aiTitle, btTitle, chargeTitle, shotTitle;
     private TextView faceSub, nText, nBtnOpen, nBtnClear, nBtnClose;
-    private ImageView nAppIcon, mArtThumb, mArtBg, mapPin;
+    private ImageView nAppIcon, mArtThumb, mArtBg, mapPin, shotThumb;
+    private EarbudsView earbudsView;
+    private TextView btSub, chargeSub, shotShareBtn, shotDelBtn, shotCloseBtn;
+    private ProgressBar chargeBar;
+    private Uri lastShotUri = null;
+    private long lastShotId = -1L;
+    private ContentObserver shotObserver;
     private MiniMapView miniMapView;
     private TextView mapSub, mapPill, mapOpenBtn, mapExitBtn;
     private ProgressBar mapRouteBar;
@@ -218,11 +229,26 @@ public class DynamicNotchController {
                 }
             } else if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(act) && Prefs.isBtPopup(ctx)) {
                 BluetoothDevice dev = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-                String name = "Bluetooth Device";
-                try { if (dev != null && dev.getName() != null) name = dev.getName(); } catch (SecurityException ignored) {}
-                showNotifPopup("com.android.bluetooth", "BLUETOOTH", name, "Connected", "", "#52A8FF");
+                String name = "Bluetooth Audio";
+                int bat = -1;
+                try {
+                    if (dev != null && dev.getName() != null) name = dev.getName();
+                    if (dev != null) {
+                        Object res = dev.getClass().getMethod("getBatteryLevel").invoke(dev);
+                        if (res instanceof Integer) bat = (Integer) res;
+                    }
+                } catch (Throwable ignored) {}
+                showBtConnectPopup(name, bat);
             } else if (Intent.ACTION_POWER_CONNECTED.equals(act) && Prefs.isChargeAnim(ctx)) {
-                showNotifPopup(ctx.getPackageName(), "CHARGING", "Power Connected", "Fast charging active", "", "#38D96C");
+                String src = "Charging";
+                try {
+                    Intent bs = ctx.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                    int plug = bs != null ? bs.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) : -1;
+                    if (plug == BatteryManager.BATTERY_PLUGGED_AC) src = "Fast Charging";
+                    else if (plug == BatteryManager.BATTERY_PLUGGED_USB) src = "USB Charging";
+                    else if (plug == BatteryManager.BATTERY_PLUGGED_WIRELESS) src = "Wireless Charging";
+                } catch (Throwable ignored) {}
+                showChargingPopup(src);
             } else if (Intent.ACTION_USER_PRESENT.equals(act) && Prefs.isFaceUnlockAnim(ctx)) {
                 // ONLY Unlock effect plays (Lock-screen "Scanning..." effect removed as requested!)
                 LockBarActivity.dismissInstant();
@@ -416,6 +442,75 @@ public class DynamicNotchController {
         });
     }
 
+    public void showBtConnectPopup(String deviceName, int batteryPct) {
+        handler.post(() -> {
+            if (!Prefs.isBarEnabled(ctx) || touchWrapper == null || btBox == null) return;
+            if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            LockBarActivity.dismissInstant();
+            btTitle.setText(deviceName == null || deviceName.isEmpty() ? "Wireless Earbuds" : deviceName);
+            btSub.setText(batteryPct >= 0 && batteryPct <= 100 ? ("Connected · " + batteryPct + "%") : "Connected");
+            earbudsView.setNothingMode(Prefs.isNothingMode(ctx));
+            earbudsView.startSpin();
+            hideAtMs = System.currentTimeMillis() + 4200L;
+            switchMode(Mode.BT_DEVICE, true);
+        });
+    }
+
+    public void showChargingPopup(String sourceLabel) {
+        handler.post(() -> {
+            if (!Prefs.isBarEnabled(ctx) || touchWrapper == null || chargeBox == null) return;
+            if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            LockBarActivity.dismissInstant();
+            chargeTitle.setText(sourceLabel == null || sourceLabel.isEmpty() ? "Charging" : sourceLabel);
+            chargeSub.setText("Power connected");
+            if (chargeBar != null) {
+                chargeBar.setIndeterminate(true);
+            }
+            hideAtMs = System.currentTimeMillis() + 3600L;
+            switchMode(Mode.CHARGE, true);
+        });
+    }
+
+    private void checkLatestScreenshot() {
+        if (!Prefs.isBarEnabled(ctx)) return;
+        try {
+            String[] proj = {
+                    MediaStore.Images.Media._ID,
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    MediaStore.Images.Media.DATE_ADDED
+            };
+            long nowSec = System.currentTimeMillis() / 1000L;
+            try (Cursor c = ctx.getContentResolver().query(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    proj, null, null,
+                    MediaStore.Images.Media.DATE_ADDED + " DESC")) {
+                if (c != null && c.moveToFirst()) {
+                    long id = c.getLong(0);
+                    String name = c.getString(1);
+                    long added = c.getLong(2);
+                    if (id == lastShotId || Math.abs(nowSec - added) > 10L) return;
+                    if (name == null || !name.toLowerCase(Locale.US).contains("screenshot")) return;
+                    lastShotId = id;
+                    Uri uri = Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, String.valueOf(id));
+                    lastShotUri = uri;
+                    Bitmap thumb = null;
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        thumb = ctx.getContentResolver().loadThumbnail(uri, new android.util.Size(160, 160), null);
+                    }
+                    final Bitmap fThumb = thumb;
+                    handler.post(() -> {
+                        if (touchWrapper == null || shotBox == null) return;
+                        if (fThumb != null) shotThumb.setImageBitmap(fThumb);
+                        else shotThumb.setImageURI(uri);
+                        shotTitle.setText("Screenshot");
+                        hideAtMs = System.currentTimeMillis() + 6500L;
+                        switchMode(Mode.SCREENSHOT, true);
+                    });
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
     /** Natural iOS 27 Water-Drop AI Voice Pop-up (triggered by Gemini Live / OK Google / ChatGPT!). */
     public void showAiVoicePopup(String label, String pkg) {
         handler.post(() -> {
@@ -465,6 +560,7 @@ public class DynamicNotchController {
             nBtnClear.setText("END CALL");
             nBtnOpen.setVisibility(View.VISIBLE);
             nBtnClear.setVisibility(View.VISIBLE);
+            if (nReplyRow != null) nReplyRow.setVisibility(View.GONE);
             applyCallButtonColors();
             switchMode(Mode.POPUP_NOTIF, true);
         });
@@ -566,7 +662,7 @@ public class DynamicNotchController {
             long now = System.currentTimeMillis();
             if (curMode == Mode.ALIGN && now >= hideAtMs) {
                 hideToBlankCamera();
-            } else if ((curMode == Mode.POPUP_NOTIF || curMode == Mode.FACE_UNLOCK || curMode == Mode.TORCH || curMode == Mode.AI_VOICE) && hideAtMs > 0 && now >= hideAtMs) {
+            } else if ((curMode == Mode.POPUP_NOTIF || curMode == Mode.FACE_UNLOCK || curMode == Mode.TORCH || curMode == Mode.AI_VOICE || curMode == Mode.BT_DEVICE || curMode == Mode.CHARGE || curMode == Mode.SCREENSHOT) && hideAtMs > 0 && now >= hideAtMs) {
                 popupApp = ""; popupTitle = ""; popupText = ""; activeKey = "";
                 hideToBlankCamera();
             } else if (curMode == Mode.POPUP_NOTIF && isActiveCall && activeCallStartMs > 0L) {
@@ -637,6 +733,17 @@ public class DynamicNotchController {
             else ctx.registerReceiver(sysRx, f);
         } catch (Throwable ignored) {}
 
+        // Lightweight real Screenshot observer (fires only when a new screenshot is saved!)
+        try {
+            shotObserver = new ContentObserver(handler) {
+                @Override public void onChange(boolean selfChange) {
+                    new Thread(() -> checkLatestScreenshot()).start();
+                }
+            };
+            ctx.getContentResolver().registerContentObserver(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, shotObserver);
+        } catch (Throwable ignored) {}
+
         startGlowBreath();
         handler.post(ticker);
     }
@@ -646,6 +753,7 @@ public class DynamicNotchController {
         handler.removeCallbacksAndMessages(null);
         if (glowAnim != null) glowAnim.cancel();
         if (widthAnim != null) widthAnim.cancel();
+        try { if (shotObserver != null) ctx.getContentResolver().unregisterContentObserver(shotObserver); } catch (Throwable ignored) {}
         try { ctx.unregisterReceiver(sysRx); } catch (Throwable ignored) {}
         try { if (touchWrapper != null && wm != null) wm.removeView(touchWrapper); } catch (Throwable ignored) {}
         touchWrapper = null;
@@ -683,6 +791,7 @@ public class DynamicNotchController {
             nBtnClear.setText("DECLINE");
             nBtnOpen.setVisibility(View.VISIBLE);
             nBtnClear.setVisibility(View.VISIBLE);
+            if (nReplyRow != null) nReplyRow.setVisibility(View.GONE);
             applyCallButtonColors();
             switchMode(Mode.POPUP_NOTIF, true);
         });
@@ -757,6 +866,9 @@ public class DynamicNotchController {
             boolean small = "small".equals(Prefs.getNotifStyle(ctx));
             nBtnOpen.setVisibility(small ? View.GONE : View.VISIBLE);
             nBtnClear.setVisibility(small ? View.GONE : View.VISIBLE);
+            if (nReplyRow != null) {
+                nReplyRow.setVisibility(!small && DynamicNotifService.hasQuickReply(activeKey) ? View.VISIBLE : View.GONE);
+            }
             switchMode(Mode.POPUP_NOTIF, true);
         });
     }
@@ -1118,6 +1230,31 @@ public class DynamicNotchController {
         nActsRow.addView(nBtnOpen, nlp1);
         nActsRow.addView(nBtnClear, nlp2);
         notifBox.addView(nActsRow, actWrapLp);
+
+        // 1-tap Real RemoteInput Quick Reply Chips (for WhatsApp / Messages / Telegram!)
+        nReplyRow = new LinearLayout(ctx);
+        nReplyRow.setOrientation(LinearLayout.HORIZONTAL);
+        nReplyRow.setVisibility(View.GONE);
+        String[] qReplies = { "OK", "Busy", "Call back" };
+        for (int i = 0; i < qReplies.length; i++) {
+            final String qr = qReplies[i];
+            TextView chip = makeChip(qr);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f);
+            chip.setPadding(dp(4), dp(3), dp(4), dp(3));
+            chip.setOnClickListener(v -> {
+                boolean sent = DynamicNotifService.sendQuickReply(ctx, activeKey, qr);
+                vib(sent ? 14 : 6);
+                android.widget.Toast.makeText(ctx, sent ? ("Sent: " + qr) : "Open app to reply", android.widget.Toast.LENGTH_SHORT).show();
+                hideToBlankCamera();
+            });
+            LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(0, dp(26), 1f);
+            if (i > 0) qlp.setMarginStart(dp(5));
+            nReplyRow.addView(chip, qlp);
+        }
+        LinearLayout.LayoutParams rrlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rrlp.topMargin = dp(5);
+        notifBox.addView(nReplyRow, rrlp);
         scrollInner.addView(notifBox);
 
         // 3) QUICK CONTROLS PANEL — EXACT NOTHING OS × LIQUID GLASS SQUIRCLE ICON TILES!
@@ -1667,6 +1804,137 @@ public class DynamicNotchController {
         aiBox.addView(aiCloseBtn, new LinearLayout.LayoutParams(dp(26), dp(26)));
         scrollInner.addView(aiBox);
 
+        // 9) EARBUDS / BLUETOOTH 3D-STYLE CONNECT PILL
+        btBox = new LinearLayout(ctx);
+        btBox.setOrientation(LinearLayout.HORIZONTAL);
+        btBox.setGravity(Gravity.CENTER_VERTICAL);
+        btBox.setVisibility(View.GONE);
+        earbudsView = new EarbudsView(ctx);
+        LinearLayout.LayoutParams ebLp = new LinearLayout.LayoutParams(dp(56), dp(56));
+        ebLp.setMarginEnd(dp(10));
+        btBox.addView(earbudsView, ebLp);
+        LinearLayout btTxt = new LinearLayout(ctx);
+        btTxt.setOrientation(LinearLayout.VERTICAL);
+        btTitle = new DotMatrixTextView(ctx);
+        btTitle.setText("Wireless Earbuds");
+        btTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        btTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        btTitle.setSingleLine(true);
+        btTitle.setEllipsize(TextUtils.TruncateAt.END);
+        btTxt.addView(btTitle);
+        btSub = new TextView(ctx);
+        btSub.setText("Connected");
+        btSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        btTxt.addView(btSub);
+        btBox.addView(btTxt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView btX = makeChip("×");
+        btX.setPadding(0, 0, 0, 0);
+        btX.setOnClickListener(v -> hideToBlankCamera());
+        btBox.addView(btX, new LinearLayout.LayoutParams(dp(26), dp(26)));
+        scrollInner.addView(btBox);
+
+        // 10) LIVE CHARGING / FAST-CHARGE RIPPLE BAR
+        chargeBox = new LinearLayout(ctx);
+        chargeBox.setOrientation(LinearLayout.VERTICAL);
+        chargeBox.setVisibility(View.GONE);
+        LinearLayout chTop = new LinearLayout(ctx);
+        chTop.setOrientation(LinearLayout.HORIZONTAL);
+        chTop.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView chBolt = new ImageView(ctx);
+        chBolt.setImageResource(R.drawable.ic_lg_torch);
+        chBolt.setColorFilter(Color.parseColor("#38D96C"));
+        LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(dp(28), dp(28));
+        cbLp.setMarginEnd(dp(10));
+        chTop.addView(chBolt, cbLp);
+        LinearLayout chTxt = new LinearLayout(ctx);
+        chTxt.setOrientation(LinearLayout.VERTICAL);
+        chargeTitle = new DotMatrixTextView(ctx);
+        chargeTitle.setText("Fast Charging");
+        chargeTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        chargeTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        chTxt.addView(chargeTitle);
+        chargeSub = new TextView(ctx);
+        chargeSub.setText("Power connected");
+        chargeSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        chTxt.addView(chargeSub);
+        chTop.addView(chTxt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        chargeBox.addView(chTop);
+        chargeBar = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
+        chargeBar.setIndeterminate(true);
+        LinearLayout.LayoutParams chbLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4));
+        chbLp.topMargin = dp(8);
+        chargeBox.addView(chargeBar, chbLp);
+        scrollInner.addView(chargeBox);
+
+        // 11) QUICK SCREENSHOT ACTION BAR (Real Thumbnail + Share + Delete!)
+        shotBox = new LinearLayout(ctx);
+        shotBox.setOrientation(LinearLayout.HORIZONTAL);
+        shotBox.setGravity(Gravity.CENTER_VERTICAL);
+        shotBox.setVisibility(View.GONE);
+        shotThumb = new ImageView(ctx);
+        shotThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        shotThumb.setBackgroundResource(R.drawable.lg_icon_frame);
+        shotThumb.setClipToOutline(true);
+        shotThumb.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(10));
+            }
+        });
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(dp(46), dp(58));
+        stLp.setMarginEnd(dp(10));
+        shotBox.addView(shotThumb, stLp);
+        LinearLayout shotCol = new LinearLayout(ctx);
+        shotCol.setOrientation(LinearLayout.VERTICAL);
+        shotTitle = new DotMatrixTextView(ctx);
+        shotTitle.setText("Screenshot");
+        shotTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        shotTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        shotCol.addView(shotTitle);
+        LinearLayout shotActs = new LinearLayout(ctx);
+        shotActs.setOrientation(LinearLayout.HORIZONTAL);
+        shotShareBtn = makeChip("Share");
+        shotShareBtn.setOnClickListener(v -> {
+            if (lastShotUri != null) {
+                try {
+                    Intent sh = new Intent(Intent.ACTION_SEND);
+                    sh.setType("image/*");
+                    sh.putExtra(Intent.EXTRA_STREAM, lastShotUri);
+                    sh.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    Intent ch = Intent.createChooser(sh, "Share Screenshot");
+                    ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(ch);
+                } catch (Throwable ignored) {}
+            }
+            hideToBlankCamera();
+        });
+        shotDelBtn = makeChip("Delete");
+        shotDelBtn.setOnClickListener(v -> {
+            if (lastShotUri != null) {
+                try {
+                    ctx.getContentResolver().delete(lastShotUri, null, null);
+                    android.widget.Toast.makeText(ctx, "Screenshot deleted", android.widget.Toast.LENGTH_SHORT).show();
+                } catch (Throwable ignored) {
+                    android.widget.Toast.makeText(ctx, "Open Photos to delete", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            }
+            hideToBlankCamera();
+        });
+        shotCloseBtn = makeChip("×");
+        shotCloseBtn.setPadding(0, 0, 0, 0);
+        shotCloseBtn.setOnClickListener(v -> hideToBlankCamera());
+        shotActs.addView(shotShareBtn, new LinearLayout.LayoutParams(0, dp(28), 1f));
+        LinearLayout.LayoutParams sdBtnLp = new LinearLayout.LayoutParams(0, dp(28), 1f);
+        sdBtnLp.setMarginStart(dp(6));
+        shotActs.addView(shotDelBtn, sdBtnLp);
+        LinearLayout.LayoutParams sxLp = new LinearLayout.LayoutParams(dp(28), dp(28));
+        sxLp.setMarginStart(dp(6));
+        shotActs.addView(shotCloseBtn, sxLp);
+        LinearLayout.LayoutParams saWrap = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        saWrap.topMargin = dp(6);
+        shotCol.addView(shotActs, saWrap);
+        shotBox.addView(shotCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        scrollInner.addView(shotBox);
+
         // Subtle glowing "▾" scroll indicator pill shown ONLY when buttons overflow below!
         scrollHint = new TextView(ctx);
         scrollHint.setText("▾ SCROLL");
@@ -1970,7 +2238,7 @@ public class DynamicNotchController {
     private void updateScrollHint() {
         if (scrollHint == null || contentScroll == null) return;
         boolean show = Prefs.isPopupScroll(ctx)
-                && (curMode == Mode.POPUP_NOTIF || curMode == Mode.CONTROLS || curMode == Mode.MEDIA || curMode == Mode.MAP || curMode == Mode.TIMER || curMode == Mode.TORCH)
+                && (curMode == Mode.POPUP_NOTIF || curMode == Mode.CONTROLS || curMode == Mode.MEDIA || curMode == Mode.MAP || curMode == Mode.TIMER || curMode == Mode.TORCH || curMode == Mode.AI_VOICE || curMode == Mode.BT_DEVICE || curMode == Mode.CHARGE || curMode == Mode.SCREENSHOT)
                 && contentScroll.getVisibility() == View.VISIBLE
                 && contentScroll.canScrollVertically(1);
         scrollHint.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -1985,7 +2253,7 @@ public class DynamicNotchController {
         if (touchWrapper == null || lp == null) return;
         resetDragVisuals();
         curMode = next;
-        boolean showScroll = (next == Mode.POPUP_NOTIF || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER || next == Mode.TORCH || next == Mode.AI_VOICE);
+        boolean showScroll = (next == Mode.POPUP_NOTIF || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER || next == Mode.TORCH || next == Mode.AI_VOICE || next == Mode.BT_DEVICE || next == Mode.CHARGE || next == Mode.SCREENSHOT);
         if (contentScroll != null) {
             contentScroll.setVisibility(showScroll ? View.VISIBLE : View.GONE);
             contentScroll.scrollTo(0, 0);
@@ -1998,7 +2266,11 @@ public class DynamicNotchController {
         if (timerBox != null) timerBox.setVisibility(next == Mode.TIMER ? View.VISIBLE : View.GONE);
         if (torchBox != null) torchBox.setVisibility(next == Mode.TORCH ? View.VISIBLE : View.GONE);
         if (aiBox != null) aiBox.setVisibility(next == Mode.AI_VOICE ? View.VISIBLE : View.GONE);
+        if (btBox != null) btBox.setVisibility(next == Mode.BT_DEVICE ? View.VISIBLE : View.GONE);
+        if (chargeBox != null) chargeBox.setVisibility(next == Mode.CHARGE ? View.VISIBLE : View.GONE);
+        if (shotBox != null) shotBox.setVisibility(next == Mode.SCREENSHOT ? View.VISIBLE : View.GONE);
         if (siriDropView != null && next != Mode.AI_VOICE) siriDropView.stopAnim();
+        if (earbudsView != null && next != Mode.BT_DEVICE) earbudsView.stopSpin();
         if (mArtBg != null) mArtBg.setVisibility(!Prefs.isNothingMode(ctx) && !Prefs.isIphoneMode(ctx) && next == Mode.MEDIA && mArtBg.getDrawable() != null ? View.VISIBLE : View.GONE);
         alignBox.setVisibility(next == Mode.ALIGN ? View.VISIBLE : View.GONE);
         faceBox.setVisibility(next == Mode.FACE_UNLOCK ? View.VISIBLE : View.GONE);
@@ -2030,7 +2302,7 @@ public class DynamicNotchController {
 
         // Apply user's chosen Pop-up Animation Style (iPhone / Android / Bottom Rise / Liquid Bloom / Side Glide / Nothing Flip)!
         String animStyle = Prefs.getPopupAnim(ctx);
-        if (next == Mode.POPUP_NOTIF || next == Mode.FACE_UNLOCK || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER || next == Mode.TORCH || next == Mode.AI_VOICE) {
+        if (next == Mode.POPUP_NOTIF || next == Mode.FACE_UNLOCK || next == Mode.CONTROLS || next == Mode.MEDIA || next == Mode.MAP || next == Mode.TIMER || next == Mode.TORCH || next == Mode.AI_VOICE || next == Mode.BT_DEVICE || next == Mode.CHARGE || next == Mode.SCREENSHOT) {
             pillRoot.animate().cancel();
             pillRoot.setTranslationX(0f);
             pillRoot.setTranslationY(0f);
@@ -2187,7 +2459,7 @@ public class DynamicNotchController {
         boolean glow = !iphoneMode && Prefs.isGlyphEnabled(ctx);
         String bs = Prefs.getBorderStyle(ctx);
         boolean neonTheme = !nothingMode && !iphoneMode && "neon_liquid".equals(bs);
-        int radDp = curMode == Mode.POPUP_NOTIF || curMode == Mode.MEDIA || curMode == Mode.CONTROLS || curMode == Mode.MAP || curMode == Mode.TIMER || curMode == Mode.TORCH || curMode == Mode.AI_VOICE
+        int radDp = curMode == Mode.POPUP_NOTIF || curMode == Mode.MEDIA || curMode == Mode.CONTROLS || curMode == Mode.MAP || curMode == Mode.TIMER || curMode == Mode.TORCH || curMode == Mode.AI_VOICE || curMode == Mode.BT_DEVICE || curMode == Mode.CHARGE || curMode == Mode.SCREENSHOT
                 ? (iphoneMode ? Math.max(28, Prefs.getPopupRadiusDp(ctx)) : Prefs.getPopupRadiusDp(ctx)) : Prefs.getRadiusDp(ctx);
         int rad = dp(radDp);
         outerGlow.setCornerRadius(rad + dp(4));
@@ -2225,13 +2497,14 @@ public class DynamicNotchController {
         }
 
         // Apply authentic 5x7 LED dot-matrix typography when NOTHING mode is ON!
-        DotMatrixTextView[] dotViews = { faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle, torchTitle, aiTitle };
+        DotMatrixTextView[] dotViews = { faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle, torchTitle, aiTitle, btTitle, chargeTitle, shotTitle };
         for (DotMatrixTextView dtv : dotViews) {
             if (dtv != null) dtv.setDotMode(nothingMode);
         }
         if (miniMapView != null) miniMapView.setNothingMode(nothingMode);
         if (torchSwitchView != null) torchSwitchView.setNothingMode(nothingMode);
         if (siriDropView != null) siriDropView.setNothingMode(nothingMode);
+        if (earbudsView != null) earbudsView.setNothingMode(nothingMode);
         int baseBg;
         if (neonTheme && dark) {
             baseBg = 0xFF100A24;
@@ -2478,9 +2751,31 @@ public class DynamicNotchController {
                 GradientDrawable acBg = new GradientDrawable();
                 acBg.setCornerRadius(dp(14));
                 acBg.setColor(nothingMode ? 0x18111111 : 0x2EFFFFFF);
+                acBg.setStroke(dp(1), nothingMode ? 0x22111111 : 0x33FFFFFF);
                 aiCloseBtn.setBackground(acBg);
                 aiCloseBtn.setTextColor(nothingMode ? Color.parseColor("#111111") : Color.WHITE);
             }
+        }
+        if (btBox != null) {
+            btTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
+            btSub.setTextColor(nothingMode ? Color.parseColor("#555555") : Color.parseColor("#52A8FF"));
+        }
+        if (chargeBox != null) {
+            chargeTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
+            chargeSub.setTextColor(nothingMode ? Color.parseColor("#555555") : Color.parseColor("#38D96C"));
+        }
+        if (shotBox != null) {
+            shotTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
+            GradientDrawable sb = new GradientDrawable();
+            sb.setCornerRadius(dp(14));
+            sb.setColor(nothingMode ? Color.parseColor("#111111") : 0x3352A8FF);
+            shotShareBtn.setBackground(sb);
+            shotShareBtn.setTextColor(Color.WHITE);
+            GradientDrawable db = new GradientDrawable();
+            db.setCornerRadius(dp(14));
+            db.setColor(Color.parseColor("#D71921"));
+            shotDelBtn.setBackground(db);
+            shotDelBtn.setTextColor(Color.WHITE);
         }
         if (torchBox != null) {
             torchTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);

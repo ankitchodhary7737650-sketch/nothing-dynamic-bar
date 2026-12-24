@@ -4,6 +4,7 @@ import android.app.ActivityOptions;
 import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.PendingIntent;
+import android.app.RemoteInput;
 import android.os.Build;
 import android.content.ComponentName;
 import android.content.Context;
@@ -39,6 +40,7 @@ public class DynamicNotifService extends NotificationListenerService {
     public static final Map<String, PendingIntent> pendingIntents = new ConcurrentHashMap<>();
     public static final Map<String, PendingIntent> actionAnswer = new ConcurrentHashMap<>();
     public static final Map<String, PendingIntent> actionDecline = new ConcurrentHashMap<>();
+    public static final Map<String, Notification.Action> replyActions = new ConcurrentHashMap<>();
 
     // Deduplication: prevent old/repeated/ongoing notification popup spam!
     private static final Map<String, String> lastSignature = new ConcurrentHashMap<>();
@@ -149,6 +151,9 @@ public class DynamicNotifService extends NotificationListenerService {
                         || lbl.contains("end") || lbl.contains("dismiss") || lbl.contains("cut")
                         || lbl.contains("cancel") || lbl.contains("काट") || lbl.contains("बंद")) {
                     actionDecline.put(key, a.actionIntent);
+                }
+                if (a.getRemoteInputs() != null && a.getRemoteInputs().length > 0) {
+                    replyActions.put(key, a);
                 }
             }
         }
@@ -308,6 +313,7 @@ public class DynamicNotifService extends NotificationListenerService {
         pendingIntents.remove(key);
         actionAnswer.remove(key);
         actionDecline.remove(key);
+        replyActions.remove(key);
         lastSignature.remove(key);
         lastPopupTime.remove(key);
 
@@ -515,6 +521,38 @@ public class DynamicNotifService extends NotificationListenerService {
                 am.setSpeakerphoneOn(wantSpeaker);
                 return am.isSpeakerphoneOn() == wantSpeaker;
             }
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static boolean hasQuickReply(String key) {
+        return key != null && !key.isEmpty() && replyActions.containsKey(key);
+    }
+
+    /** Sends a real 1-tap RemoteInput Quick Reply directly to WhatsApp/Messages/Telegram without opening the app! */
+    public static boolean sendQuickReply(Context ctx, String key, String replyText) {
+        if (key == null || key.isEmpty() || replyText == null || replyText.trim().isEmpty()) return false;
+        Notification.Action act = replyActions.get(key);
+        if (act == null || act.actionIntent == null) return false;
+        RemoteInput[] ris = act.getRemoteInputs();
+        if (ris == null || ris.length == 0) return false;
+        try {
+            Intent fill = new Intent();
+            Bundle bundle = new Bundle();
+            for (RemoteInput ri : ris) {
+                bundle.putCharSequence(ri.getResultKey(), replyText.trim());
+            }
+            RemoteInput.addResultsToIntent(ris, fill, bundle);
+            if (Build.VERSION.SDK_INT >= 34) {
+                ActivityOptions ao = ActivityOptions.makeBasic();
+                ao.setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                act.actionIntent.send(ctx, 0, fill, null, null, null, ao.toBundle());
+            } else {
+                act.actionIntent.send(ctx, 0, fill);
+            }
+            return true;
         } catch (Throwable ignored) {
             return false;
         }

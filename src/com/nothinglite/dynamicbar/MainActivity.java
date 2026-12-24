@@ -174,6 +174,9 @@ public class MainActivity extends Activity {
         if (requestCode == 204 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, "Anytime Background Weather Location ON ✓", Toast.LENGTH_SHORT).show();
         }
+        if (requestCode == 205 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Screenshot Action Bar ON ✓", Toast.LENGTH_SHORT).show();
+        }
         if (webView != null) {
             webView.evaluateJavascript("window.syncNativeStatus && window.syncNativeStatus();", null);
         }
@@ -722,6 +725,76 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (DynamicNotchController.active != null) {
                     DynamicNotchController.active.showTorchAnimPopup(torchOn);
+                } else {
+                    Toast.makeText(MainActivity.this, "Enable Dynamic Bar first", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean hasMediaPerm() {
+            if (Build.VERSION.SDK_INT >= 33) {
+                return checkSelfPermission("android.permission.READ_MEDIA_IMAGES") == PackageManager.PERMISSION_GRANTED;
+            }
+            return checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE") == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void requestMediaPerm() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    requestPermissions(new String[]{"android.permission.READ_MEDIA_IMAGES"}, 205);
+                } else {
+                    requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE"}, 205);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String getInstalledAppsJson() {
+            JSONArray arr = new JSONArray();
+            try {
+                PackageManager pm = getPackageManager();
+                Intent main = new Intent(Intent.ACTION_MAIN, null);
+                main.addCategory(Intent.CATEGORY_LAUNCHER);
+                java.util.List<android.content.pm.ResolveInfo> ris = pm.queryIntentActivities(main, 0);
+                java.util.Map<String, String> uniq = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+                for (android.content.pm.ResolveInfo ri : ris) {
+                    if (ri.activityInfo == null) continue;
+                    String pkg = ri.activityInfo.packageName;
+                    if (pkg.equals(getPackageName())) continue;
+                    CharSequence lbl = ri.loadLabel(pm);
+                    String name = (lbl != null && lbl.length() > 0) ? lbl.toString() : pkg;
+                    uniq.put(name + "||" + pkg, pkg);
+                }
+                for (java.util.Map.Entry<String, String> e : uniq.entrySet()) {
+                    String name = e.getKey().split("\\|\\|")[0];
+                    JSONObject o = new JSONObject();
+                    o.put("name", name);
+                    o.put("pkg", e.getValue());
+                    arr.put(o);
+                    if (arr.length() >= 120) break;
+                }
+            } catch (Throwable ignored) {}
+            return arr.toString();
+        }
+
+        @JavascriptInterface
+        public void testBtOverlay() {
+            runOnUiThread(() -> {
+                if (DynamicNotchController.active != null) {
+                    DynamicNotchController.active.showBtConnectPopup("Wireless Earbuds", -1);
+                } else {
+                    Toast.makeText(MainActivity.this, "Enable Dynamic Bar first", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void testChargeOverlay() {
+            runOnUiThread(() -> {
+                if (DynamicNotchController.active != null) {
+                    DynamicNotchController.active.showChargingPopup("Fast Charging");
                 } else {
                     Toast.makeText(MainActivity.this, "Enable Dynamic Bar first", Toast.LENGTH_SHORT).show();
                 }
