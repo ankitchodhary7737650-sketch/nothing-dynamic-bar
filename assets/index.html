@@ -1670,7 +1670,10 @@
     renderAppsList(document.getElementById('appsSearchInput').value);
     appsPage.classList.add('open');
   });
-  document.getElementById('closeAppsPageBtn').addEventListener('click', () => appsPage.classList.remove('open'));
+  document.getElementById('closeAppsPageBtn').addEventListener('click', () => {
+    appsPage.classList.remove('open');
+    if (B && B.showInterstitialAd) B.showInterstitialAd();
+  });
   document.getElementById('appsSearchInput').addEventListener('input', e => renderAppsList(e.target.value));
   document.getElementById('appsListBox').addEventListener('click', e => {
     const sw = e.target.closest('[data-app-pkg]');
@@ -1795,7 +1798,10 @@
   function openPopupPage() { loadPopupStudio(); renderPopupStudio(); popupPage.classList.add('open'); }
   document.getElementById('openPopupPageBtn').addEventListener('click', openPopupPage);
   document.getElementById('openPopupPageFromSet').addEventListener('click', openPopupPage);
-  document.getElementById('closePopupPageBtn').addEventListener('click', () => popupPage.classList.remove('open'));
+  document.getElementById('closePopupPageBtn').addEventListener('click', () => {
+    popupPage.classList.remove('open');
+    if (B && B.showInterstitialAd) B.showInterstitialAd();
+  });
   document.getElementById('popupTestTopBtn').addEventListener('click', () => { vib(10); pushPopupStudio(true); });
   document.querySelectorAll('[data-ps-pos]').forEach(b => b.addEventListener('click', () => {
     ps.pos = b.dataset.psPos;
@@ -1829,7 +1835,10 @@
     const card = e.target.closest('[data-ps-anim]');
     if (card) { ps.anim = card.dataset.psAnim; vib(10); pushPopupStudio(true); }
   });
-  document.getElementById('closeAnimPageBtn').addEventListener('click', () => animPage.classList.remove('open'));
+  document.getElementById('closeAnimPageBtn').addEventListener('click', () => {
+    animPage.classList.remove('open');
+    if (B && B.showInterstitialAd) B.showInterstitialAd();
+  });
   animPage.addEventListener('click', (e) => {
     const pv = e.target.closest('[data-prev-style]');
     if (pv) {

@@ -33,6 +33,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -83,7 +84,17 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient());
         webView.addJavascriptInterface(new NativeBridge(), "AndroidBridge");
         webView.loadUrl("file:///android_asset/index.html");
-        setContentView(webView);
+        FrameLayout rootFrame = new FrameLayout(this);
+        rootFrame.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(rootFrame);
+
+        // Reflection-safe Google AdMob SDK bootstrap (auto-active in Gradle/GitHub Actions builds!)
+        try {
+            Class<?> adCls = Class.forName("com.nothinglite.dynamicbar.AdManager");
+            adCls.getMethod("init", Activity.class, FrameLayout.class).invoke(null, this, rootFrame);
+        } catch (Throwable ignored) {}
 
         if (Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
@@ -1311,6 +1322,28 @@ public class MainActivity extends Activity {
         }
 
         // REAL IN-APP GITHUB AUTO-UPDATER (NO BROWSER NEEDED!)
+        @JavascriptInterface
+        public void showInterstitialAd() {
+            runOnUiThread(() -> {
+                try {
+                    Class<?> adCls = Class.forName("com.nothinglite.dynamicbar.AdManager");
+                    adCls.getMethod("showInterstitialIfReady", Activity.class).invoke(null, MainActivity.this);
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void showRewardedAd() {
+            runOnUiThread(() -> {
+                try {
+                    Class<?> adCls = Class.forName("com.nothinglite.dynamicbar.AdManager");
+                    adCls.getMethod("showRewardedInterstitial", Activity.class, Runnable.class)
+                            .invoke(null, MainActivity.this, (Runnable) () ->
+                                    evalJs("window.onAdRewarded && window.onAdRewarded();"));
+                } catch (Throwable ignored) {}
+            });
+        }
+
         @JavascriptInterface
         public String getAppVersion() {
             return getInstalledVersionName();

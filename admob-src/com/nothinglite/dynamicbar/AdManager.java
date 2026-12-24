@@ -43,6 +43,19 @@ public final class AdManager {
         AdView adView = new AdView(activity);
         adView.setAdSize(AdSize.BANNER);
         adView.setAdUnitId(AdConfig.BANNER_UNIT_ID);
+        adView.setAdListener(new com.google.android.gms.ads.AdListener() {
+            @Override
+            public void onAdLoaded() {
+                if (container.getChildCount() > 0) {
+                    android.view.View first = container.getChildAt(0);
+                    if (first.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                        FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) first.getLayoutParams();
+                        flp.bottomMargin = Math.round(54f * activity.getResources().getDisplayMetrics().density);
+                        first.setLayoutParams(flp);
+                    }
+                }
+            }
+        });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
