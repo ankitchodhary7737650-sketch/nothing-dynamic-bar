@@ -7,12 +7,13 @@
 
 > **Important Rule:** Floating Dynamic Bar overlay par (doosre apps ke upar) **kabhi ads mat lagana** — AdMob aur Google Play account **ban** kar dete hain.
 
-## Real AdMob Live Karne Ke 4 Steps
-1. https://apps.admob.com/ par apni Gmail se free account banao.
-2. Naya Android App add karo (`Nothing Dynamic Bar`) aur 4 IDs copy karo:
-   - **App ID** (`ca-app-pub-...~...`)
-   - **Banner Ad Unit ID**
-   - **Rewarded Ad Unit ID**
-   - **Interstitial Ad Unit ID**
-3. [AdConfig.java](../src/com/nothinglite/dynamicbar/AdConfig.java) aur [build.gradle](../build.gradle) me apni real IDs paste karo aur `ENABLE_REAL_ADMOB = true` set karo.
-4. `docs/app-ads.txt` me apna `pub-XXXXXXXXXXXXXXXX` daal kar GitHub Pages par publish karo, aur `docs/build-admob-apk.yml` (Gradle cloud build) ya Android Studio se APK build karo!
+## Configured Real AdMob IDs (AB Studio)
+- **Publisher ID:** `pub-5052905272597489` (`docs/app-ads.txt`)
+- **App ID:** `ca-app-pub-5052905272597489~1915144363`
+- **Banner Unit:** `ca-app-pub-5052905272597489/1481641890`
+- **Interstitial Unit:** `ca-app-pub-5052905272597489/7432806721`
+- **Rewarded Interstitial Unit:** `ca-app-pub-5052905272597489/5671159184`
+
+## Cloud Build (Google Mobile Ads SDK APK)
+- Copy `docs/build-admob-apk.yml` into `.github/workflows/build-admob-apk.yml` on GitHub (or open this repo in Android Studio and run `gradle assembleRelease`).
+- `admob-src/com/nothinglite/dynamicbar/AdManager.java` automatically loads Banner + Interstitial + Rewarded Interstitial inside `MainActivity` (never on top of the floating Dynamic Bar overlay!).

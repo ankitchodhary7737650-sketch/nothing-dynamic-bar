@@ -17,15 +17,17 @@ public final class AdConfig {
 
     private AdConfig() {}
 
-    /** Flip to true when building with Gradle (play-services-ads SDK included). */
-    public static final boolean ENABLE_REAL_ADMOB = false;
+    /** Flip to true inside Gradle/GitHub Actions builds that bundle play-services-ads SDK. */
+    public static final boolean ENABLE_REAL_ADMOB = true;
 
-    /** Google official TEST IDs — replace with your real AdMob IDs before publishing! */
+    /** Real AdMob IDs for Nothing Dynamic Bar (pub-5052905272597489 — AB Studio). */
+    public static final String PUBLISHER_ID = "pub-5052905272597489";
     public static final String ADMOB_APP_ID = "ca-app-pub-5052905272597489~1915144363";
-    // Replace the 3 unit IDs below once created in AdMob -> Ad units:
-    public static final String BANNER_UNIT_ID = "ca-app-pub-3940256099942544/6300978111";
-    public static final String REWARDED_UNIT_ID = "ca-app-pub-3940256099942544/5224354917";
-    public static final String INTERSTITIAL_UNIT_ID = "ca-app-pub-3940256099942544/1033173712";
+    public static final String BANNER_UNIT_ID = "ca-app-pub-5052905272597489/1481641890";
+    public static final String INTERSTITIAL_UNIT_ID = "ca-app-pub-5052905272597489/7432806721";
+    /** Rewarded Interstitial unit ID (highest payout!). */
+    public static final String REWARDED_UNIT_ID = "ca-app-pub-5052905272597489/5671159184";
+    public static final boolean IS_REWARDED_INTERSTITIAL = true;
 
     /** Highest-paying frequency rules (prevents annoying users & AdMob penalties): */
     public static final long INTERSTITIAL_COOLDOWN_MS = 180_000L; // Max 1 every 3 minutes

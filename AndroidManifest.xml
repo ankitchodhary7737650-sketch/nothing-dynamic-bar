@@ -53,6 +53,11 @@
         android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true">
 
+        <!-- Real Google AdMob App ID (pub-5052905272597489 — AB Studio) -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-5052905272597489~1915144363" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
