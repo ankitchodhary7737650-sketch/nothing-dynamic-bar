@@ -1,0 +1,47 @@
+// Official Gradle build file for Google AdMob SDK integration (Nothing Dynamic Bar — AB Studio)
+// Use this with Android Studio or GitHub Actions cloud build (docs/build-admob-apk.yml).
+plugins {
+    id 'com.android.application' version '8.5.2'
+}
+
+android {
+    namespace 'com.nothinglite.dynamicbar'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.nothinglite.dynamicbar'
+        minSdk 26
+        targetSdk 34
+        versionCode 22
+        versionName '1.0'
+        manifestPlaceholders = [
+            admobAppId: 'ca-app-pub-3940256099942544~3347511713' // Replace with real AdMob App ID
+        ]
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+        }
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    // Official Google Mobile Ads SDK (Banner + Rewarded Video + Interstitial)
+    implementation 'com.google.android.gms:play-services-ads:23.5.0'
+}
