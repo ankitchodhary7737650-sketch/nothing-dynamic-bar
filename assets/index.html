@@ -614,6 +614,175 @@
   @keyframes eqBounce { 0% { height:4px;} 100% { height:13px;} }
   @keyframes liquidFlow { 0% { background-position:0% 50%;} 50% { background-position:100% 50%;} 100% { background-position:0% 50%;} }
   @keyframes ambientFloat { from { transform:translate(0,0) scale(1);} to { transform:translate(16px,20px) scale(1.12);} }
+
+  /* === 5 SEPARATE DEDICATED PAGES (zero Home bleeding!) === */
+  .app { padding-bottom: 102px !important; }
+  .tab-page { display: none; flex-direction: column; gap: 11px; animation: pageFade 0.2s ease; }
+  .tab-page.active { display: flex; }
+  @keyframes pageFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* === DEEP-EMERALD LIQUID GLASS WHOLE-APP UI (Matches Video-26636.mp4!) === */
+  :root {
+    --menu-accent: #4de8d0;
+    --menu-accent-soft: rgba(77, 232, 208, 0.24);
+    --menu-bg: rgba(14, 26, 26, 0.80);
+    --menu-border: rgba(255, 255, 255, 0.16);
+    --menu-fg: #eaf7f5;
+    --menu-muted: rgba(234, 247, 245, 0.56);
+    --menu-orb-fg: #051816;
+  }
+  [data-emerald="on"] {
+    --bg: #051311;
+    --surface: rgba(16, 42, 39, 0.62);
+    --surface-2: rgba(77, 232, 208, 0.10);
+    --border: rgba(120, 240, 220, 0.20);
+    --text: #eefcf9;
+    --muted: #93bab4;
+    --cyan: #4de8d0;
+    --menu-accent: #4de8d0;
+    --menu-accent-soft: rgba(77, 232, 208, 0.26);
+    --menu-bg: rgba(12, 36, 33, 0.78);
+    --menu-border: rgba(140, 250, 230, 0.26);
+  }
+  [data-emerald="on"] body {
+    background: radial-gradient(circle at 20% 10%, #0e3d36, #051513 58%, #020807) !important;
+  }
+  [data-emerald="on"] .glass-card,
+  [data-emerald="on"] .stage,
+  [data-emerald="on"] .mode-card {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(160, 255, 240, 0.22) !important;
+    backdrop-filter: blur(22px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
+  }
+  [data-iphone="on"] {
+    --menu-accent: #0a84ff;
+    --menu-accent-soft: rgba(10, 132, 255, 0.26);
+    --menu-bg: rgba(20, 20, 22, 0.88);
+    --menu-border: rgba(255, 255, 255, 0.18);
+    --menu-fg: #ffffff;
+    --menu-muted: rgba(255, 255, 255, 0.56);
+    --menu-orb-fg: #ffffff;
+  }
+  [data-nothing="on"] {
+    --menu-accent: #d71921;
+    --menu-accent-soft: rgba(215, 25, 33, 0.18);
+    --menu-bg: rgba(244, 244, 240, 0.94);
+    --menu-border: rgba(17, 17, 17, 0.24);
+    --menu-fg: #111111;
+    --menu-muted: rgba(17, 17, 17, 0.55);
+    --menu-orb-fg: #ffffff;
+  }
+
+  /* === PERMANENT 6-STYLE GLASS BOTTOM NAVIGATION DOCK === */
+  .glass-nav-dock {
+    position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+    width: calc(100% - 24px); max-width: 416px; height: 64px;
+    border-radius: 32px; z-index: 80;
+    background: var(--menu-bg);
+    border: 1px solid var(--menu-border);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    box-shadow: 0 14px 36px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.22);
+    display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+    padding: 0 6px; overflow: visible;
+  }
+  [data-nothing="on"] .glass-nav-dock {
+    background-image: radial-gradient(rgba(17,17,17,0.12) 0.9px, transparent 0.9px);
+    background-size: 7px 7px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+  }
+  .nav-indicator {
+    position: absolute; pointer-events: none; z-index: 1;
+    transition: left 0.34s cubic-bezier(0.32, 1.25, 0.5, 1), width 0.3s ease, opacity 0.2s;
+  }
+  .nav-tab {
+    position: relative; z-index: 2;
+    border: none; background: transparent; color: var(--menu-muted);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; height: 100%; cursor: pointer; padding: 0;
+    font-family: var(--font-ui); font-size: 9.5px; font-weight: 600;
+    transition: transform 0.28s cubic-bezier(0.32, 1.32, 0.5, 1), color 0.2s;
+  }
+  [data-nothing="on"] .nav-tab { font-family: var(--font-dot); letter-spacing: 0.06em; text-transform: uppercase; font-size: 8.5px; }
+  .nav-tab.active { color: var(--menu-fg); }
+  .nav-tab svg { width: 20px; height: 20px; transition: transform 0.28s; }
+
+  /* MENU 1: LIQUID GLASS (Translucent frosted circular lens glides smoothly) */
+  .glass-nav-dock[data-menu="1"] .nav-indicator {
+    top: 7px; height: 50px; width: 18%; border-radius: 99px;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.34), var(--menu-accent-soft) 72%);
+    border: 1px solid rgba(255,255,255,0.38);
+    box-shadow: 0 4px 18px var(--menu-accent-soft), inset 0 1px 0 rgba(255,255,255,0.45);
+  }
+  /* MENU 2: DARK NEON LENS (Solid glowing neon pill behind active tab) */
+  .glass-nav-dock[data-menu="2"] .nav-indicator {
+    top: 8px; height: 48px; width: 18%; border-radius: 18px;
+    background: linear-gradient(135deg, var(--menu-accent-soft), rgba(255,255,255,0.08));
+    border: 1.5px solid var(--menu-accent);
+    box-shadow: 0 0 18px var(--menu-accent-soft);
+  }
+  /* MENU 3: BOUNCE (Active tab lifts UP into a floating orb + dot beneath!) */
+  .glass-nav-dock[data-menu="3"] .nav-indicator {
+    top: -18px; height: 46px; width: 46px; margin-left: -23px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffffff55, var(--menu-accent) 78%);
+    box-shadow: 0 8px 24px var(--menu-accent-soft);
+    border: 2px solid var(--menu-bg);
+  }
+  .glass-nav-dock[data-menu="3"] .nav-tab.active {
+    transform: translateY(-22px); color: var(--menu-orb-fg);
+  }
+  .glass-nav-dock[data-menu="3"] .nav-tab.active span {
+    transform: translateY(20px); color: var(--menu-fg); font-weight: 700;
+  }
+  /* MENU 4: NEON WAVE (Luminous glowing top wave arch above active tab) */
+  .glass-nav-dock[data-menu="4"] .nav-indicator {
+    top: -2px; height: 4px; width: 16%; border-radius: 99px;
+    background: var(--menu-accent);
+    box-shadow: 0 0 14px var(--menu-accent), 0 6px 20px var(--menu-accent-soft);
+  }
+  .glass-nav-dock[data-menu="4"] .nav-tab.active svg { color: var(--menu-accent); transform: scale(1.1); }
+  /* MENU 5: SPOTLIGHT (Soft vertical light cone shining down on active tab) */
+  .glass-nav-dock[data-menu="5"] .nav-indicator {
+    top: 0; height: 100%; width: 19%; border-radius: 16px;
+    background: linear-gradient(180deg, var(--menu-accent) 0%, var(--menu-accent-soft) 28%, transparent 100%);
+    clip-path: polygon(28% 0, 72% 0, 100% 100%, 0 100%);
+    opacity: 0.72;
+  }
+  .glass-nav-dock[data-menu="5"] .nav-tab.active svg { color: var(--menu-accent); }
+  /* MENU 6: FLOATING BUTTON (DEFAULT PERMANENT — Elevated glowing center orb button!) */
+  .glass-nav-dock[data-menu="6"] .nav-indicator { display: none; }
+  .glass-nav-dock[data-menu="6"] .nav-tab[data-nav="studio"] {
+    transform: translateY(-20px);
+  }
+  .glass-nav-dock[data-menu="6"] .nav-tab[data-nav="studio"] .nav-ico-wrap {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45), var(--menu-accent) 72%);
+    color: var(--menu-orb-fg);
+    border: 2.5px solid var(--menu-bg);
+    box-shadow: 0 10px 26px var(--menu-accent-soft), 0 0 18px var(--menu-accent-soft);
+    display: grid; place-items: center;
+  }
+  .glass-nav-dock[data-menu="6"] .nav-tab[data-nav="studio"] span {
+    margin-top: 2px; color: var(--menu-fg); font-weight: 700;
+  }
+  .glass-nav-dock[data-menu="6"] .nav-tab.active:not([data-nav="studio"]) svg {
+    color: var(--menu-accent); transform: scale(1.12);
+  }
+  .menu-picker-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .menu-pick-card {
+    padding: 10px 5px; border-radius: 15px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); text-align: center;
+    font-size: 10.5px; font-weight: 600; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .menu-pick-card.active {
+    border-color: var(--menu-accent); background: var(--menu-accent-soft);
+    color: var(--text); box-shadow: 0 0 14px var(--menu-accent-soft);
+  }
+  .menu-mini-num {
+    width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--menu-accent); color: var(--menu-orb-fg); font-size: 11px; font-weight: 800;
+  }
 </style>
 </head>
 <body>
@@ -639,40 +808,150 @@
     </div>
   </div>
 
-  <!-- Master ON/OFF Switch + Flagship 3-Style Switcher -->
-  <div class="glass-card" style="padding:10px 12px;gap:8px">
-    <div class="master-row">
-      <div>
-        <div style="font-family:var(--font-dot);font-size:11px;font-weight:700;letter-spacing:0.08em">DYNAMIC BAR POWER</div>
-        <div id="masterSubTxt" style="font-size:10px;color:var(--muted)">Active · Screen OFF me display nahi jalega</div>
+  <!-- === PAGE 1: HOME (Dedicated Clean Home Page!) === -->
+  <div class="tab-page active" id="pageHome">
+    <!-- Master ON/OFF Switch + Flagship 4-Style Switcher (Liquid / Emerald / iPhone / Nothing) -->
+    <div class="glass-card" style="padding:10px 12px;gap:8px">
+      <div class="master-row">
+        <div>
+          <div style="font-size:13px;font-weight:700">Dynamic Bar Power</div>
+          <div id="masterSubTxt" style="font-size:10.5px;color:var(--muted)">Active · Screen OFF me display nahi jalega</div>
+        </div>
+        <button class="master-btn on" id="masterPowerBtn">ON</button>
       </div>
-      <button class="master-btn on" id="masterPowerBtn">ON</button>
+      <div class="style-strip" style="grid-template-columns:repeat(4,1fr)">
+        <button class="style-chip" data-style-pick="emerald">Emerald</button>
+        <button class="style-chip" data-style-pick="liquid">Liquid</button>
+        <button class="style-chip" data-style-pick="iphone">iPhone</button>
+        <button class="style-chip" data-style-pick="nothing">NOTHING</button>
+      </div>
     </div>
-    <div class="style-strip">
-      <button class="style-chip" data-style-pick="liquid">Liquid Glass</button>
-      <button class="style-chip" data-style-pick="iphone">iPhone Bar</button>
-      <button class="style-chip" data-style-pick="nothing">NOTHING</button>
-    </div>
-  </div>
 
-  <!-- Live Liquid Glass Stage (NO Clock, NO Battery %!) -->
-  <div class="stage">
-    <div class="bg-net-layer" id="bgNetSpeed">↓↑ 0 KB/s</div>
-    <div class="island-wrap">
-      <div class="pill-shell">
-        <div class="liquid-halo" id="liquidHalo"></div>
-        <div class="pill hidden-cam" id="dynamicPill">
-          <div class="cam-hole"></div>
-          <div class="compact-view" id="compactView"></div>
-          <div class="expanded-view" id="expandedView"></div>
+    <!-- Live Liquid Glass Stage (shared across Home & Features via JS move!) -->
+    <div class="stage" id="liveStageCard">
+      <div class="bg-net-layer" id="bgNetSpeed">↓↑ 0 KB/s</div>
+      <div class="island-wrap">
+        <div class="pill-shell">
+          <div class="liquid-halo" id="liquidHalo"></div>
+          <div class="pill hidden-cam" id="dynamicPill">
+            <div class="cam-hole"></div>
+            <div class="compact-view" id="compactView"></div>
+            <div class="expanded-view" id="expandedView"></div>
+          </div>
         </div>
       </div>
     </div>
+
+    <!-- In-App Direct Update Banner -->
+    <div class="glass-card" id="updateCard" style="display:none;border-color:rgba(95,226,255,0.55)">
+      <div class="native-head">
+        <span id="updateTitle">App Update</span>
+        <button class="mini-act" id="closeUpdateBtn">×</button>
+      </div>
+      <div id="updateStatusMsg" style="font-size:12px;color:var(--text);line-height:1.4">Checking GitHub for updates...</div>
+      <div id="updateNotesBox" style="display:none;font-size:10.5px;color:var(--muted);background:var(--surface-2);padding:8px 10px;border-radius:12px;white-space:pre-wrap;max-height:100px;overflow-y:auto"></div>
+      <div id="updateProgWrap" style="display:none">
+        <div class="ptrack" style="margin-top:2px"><div class="pfill" id="updateProgFill" style="width:0%"></div></div>
+        <div id="updateProgTxt" style="font-family:var(--font-dot);font-size:10px;color:var(--cyan);margin-top:4px">0%</div>
+      </div>
+      <div class="native-grid">
+        <button class="n-btn primary" id="installUpdateBtn" style="display:none">Download &amp; Update</button>
+        <button class="n-btn" id="recheckUpdateBtn">Check Now</button>
+      </div>
+    </div>
+
+    <!-- Permissions & Setup Card -->
+    <div class="glass-card">
+      <div class="native-head"><span>Permissions &amp; Setup</span><span id="overlayStatusTxt" style="color:var(--muted)">Off</span></div>
+      <div class="native-grid">
+        <button class="n-btn primary" id="a11yBtn">Display Above Icons</button>
+        <button class="n-btn" id="notifPermBtn">Notification Access</button>
+        <button class="n-btn" id="callPermBtn">Phone Call Control</button>
+        <button class="n-btn" id="locAlwaysBtn">Location (Always)</button>
+      </div>
+      <div class="native-grid">
+        <button class="n-btn" id="mediaPermBtn">Screenshot Access</button>
+        <button class="n-btn" id="openAppsPageBtn">App Alerts Filter</button>
+      </div>
+      <div class="native-grid">
+        <button class="n-btn" id="overlayToggleBtn">Fallback Overlay</button>
+        <button class="n-btn" id="pinWidgetBtn">Home Widget</button>
+      </div>
+    </div>
   </div>
 
-  <!-- Settings Sheet (Instant Zero-Lag Camera Alignment + Video Features!) -->
-  <div class="glass-card settings-sheet" id="settingsSheet">
-    <div class="section-label" style="padding:0"><span>QUICK CAMERA ALIGN &amp; SETTINGS</span><button class="mini-act" id="closeSettingsBtn">Done</button></div>
+  <!-- === PAGE 2: FEATURES (12 Live Functions — Completely Separate Page!) === -->
+  <div class="tab-page" id="pageFeatures">
+    <div id="featuresStageHost"></div>
+    <div class="section-label"><span>All Live Features</span><span id="activeModeLabel">Ready</span></div>
+    <div class="mode-grid" id="modeGrid"></div>
+  </div>
+
+  <!-- === PAGE 3: STUDIO (Center Floating Button! Previews + 6 Glass Menu Picker!) === -->
+  <div class="tab-page" id="pageStudio">
+    <div class="glass-card">
+      <div class="native-head"><span>Bottom Menu Style (1 – 6)</span><span id="menuStyleLabel" style="color:var(--menu-accent)">#6 Floating</span></div>
+      <div class="menu-picker-grid" id="menuPickerStudio">
+        <button class="menu-pick-card" data-menu-pick="1"><span class="menu-mini-num">1</span>Liquid Glass</button>
+        <button class="menu-pick-card" data-menu-pick="2"><span class="menu-mini-num">2</span>Neon Lens</button>
+        <button class="menu-pick-card" data-menu-pick="3"><span class="menu-mini-num">3</span>Bounce</button>
+        <button class="menu-pick-card" data-menu-pick="4"><span class="menu-mini-num">4</span>Neon Wave</button>
+        <button class="menu-pick-card" data-menu-pick="5"><span class="menu-mini-num">5</span>Spotlight</button>
+        <button class="menu-pick-card active" data-menu-pick="6"><span class="menu-mini-num">6</span>Floating</button>
+      </div>
+    </div>
+    <div class="glass-card">
+      <div class="native-head"><span>Customize &amp; Live Previews</span></div>
+      <div class="native-grid">
+        <button class="n-btn primary" id="openPopupPageBtn">Pop-up Studio</button>
+        <button class="n-btn" id="openAnimPageBtn">Unlock Styles</button>
+        <button class="n-btn" id="testPopupBtn">Alert Preview</button>
+        <button class="n-btn" id="testFaceBtn">Unlock Preview</button>
+        <button class="n-btn" id="testMusicBtn">Music Player</button>
+        <button class="n-btn" id="testMapBtn">Live Map</button>
+        <button class="n-btn" id="testTorchBtn">Flashlight Switch</button>
+        <button class="n-btn" id="testAiBtn">Gemini Live Drop</button>
+        <button class="n-btn" id="testBtBtn">Earbuds Pop-up</button>
+        <button class="n-btn" id="testChargeBtn">Charging Pop-up</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- === PAGE 4: APPS (Dedicated Per-App Alerts Filter Tab!) === -->
+  <div class="tab-page" id="pageApps">
+    <div class="glass-card" style="gap:8px">
+      <div class="native-head"><span>App Alerts Filter</span><span>Real Installed Apps</span></div>
+      <input class="city-input" id="appsSearchInput" placeholder="Search apps (WhatsApp, Instagram...)">
+      <div style="font-size:11px;color:var(--muted)">Turn ON apps allowed to pop up on Dynamic Bar.</div>
+    </div>
+    <div class="glass-card" id="appsListBox" style="gap:6px;max-height:60vh;overflow-y:auto"></div>
+  </div>
+
+  <!-- === PAGE 5: SETTINGS (100% Separate Settings Page — ZERO Home cards visible!) === -->
+  <div class="tab-page" id="pageSettings">
+    <!-- Full-App Liquid Glass UI Switch Card -->
+    <div class="glass-card">
+      <div class="native-head"><span>App Interface Style</span></div>
+      <div class="style-strip" style="grid-template-columns:repeat(4,1fr)">
+        <button class="style-chip" data-style-pick="emerald">Emerald</button>
+        <button class="style-chip" data-style-pick="liquid">Liquid</button>
+        <button class="style-chip" data-style-pick="iphone">iPhone</button>
+        <button class="style-chip" data-style-pick="nothing">NOTHING</button>
+      </div>
+      <div class="native-head" style="margin-top:4px"><span>Permanent Menu Style (1 – 6)</span></div>
+      <div class="menu-picker-grid" id="menuPickerSettings">
+        <button class="menu-pick-card" data-menu-pick="1"><span class="menu-mini-num">1</span>Liquid Glass</button>
+        <button class="menu-pick-card" data-menu-pick="2"><span class="menu-mini-num">2</span>Neon Lens</button>
+        <button class="menu-pick-card" data-menu-pick="3"><span class="menu-mini-num">3</span>Bounce</button>
+        <button class="menu-pick-card" data-menu-pick="4"><span class="menu-mini-num">4</span>Neon Wave</button>
+        <button class="menu-pick-card" data-menu-pick="5"><span class="menu-mini-num">5</span>Spotlight</button>
+        <button class="menu-pick-card active" data-menu-pick="6"><span class="menu-mini-num">6</span>Floating</button>
+      </div>
+    </div>
+
+    <!-- Settings Sheet (ALWAYS visible inside Settings page!) -->
+    <div class="glass-card settings-sheet open" id="settingsSheet" style="display:flex">
+      <div class="section-label" style="padding:0"><span>Camera Align &amp; Settings</span><button class="mini-act" id="closeSettingsBtn">Home</button></div>
     <div class="sgroup">
       <div class="shead"><span>Compact Width</span><span class="sval" id="widthVal">118dp</span></div>
       <div class="ctrl-row"><button class="step-btn" data-step="width" data-d="-4">−</button><input type="range" id="widthSlider" min="40" max="320" value="118"><button class="step-btn" data-step="width" data-d="4">+</button></div>
@@ -781,84 +1060,40 @@
       </div>
     </div>
     <button class="mini-act" id="resetBtn" style="width:100%;padding:9px">Reset Defaults</button>
-  </div>
-
-  <!-- In-App Direct Update Banner (shown automatically when clicked or when new release exists!) -->
-  <div class="glass-card" id="updateCard" style="display:none;border-color:rgba(95,226,255,0.55)">
-    <div class="native-head">
-      <span id="updateTitle">APP UPDATE</span>
-      <button class="mini-act" id="closeUpdateBtn">×</button>
     </div>
-    <div id="updateStatusMsg" style="font-size:12px;color:var(--text);line-height:1.4">Checking GitHub for updates...</div>
-    <div id="updateNotesBox" style="display:none;font-size:10.5px;color:var(--muted);background:var(--surface-2);padding:8px 10px;border-radius:12px;white-space:pre-wrap;max-height:100px;overflow-y:auto"></div>
-    <div id="updateProgWrap" style="display:none">
-      <div class="ptrack" style="margin-top:2px"><div class="pfill" id="updateProgFill" style="width:0%"></div></div>
-      <div id="updateProgTxt" style="font-family:var(--font-dot);font-size:10px;color:var(--cyan);margin-top:4px">0%</div>
+    <div class="footer-note" style="font-size:11px;letter-spacing:0.12em;padding:10px 0 2px;opacity:0.78">
+      Designed by AB Studio
     </div>
-    <div class="native-grid">
-      <button class="n-btn primary" id="installUpdateBtn" style="display:none">Download &amp; Update</button>
-      <button class="n-btn" id="recheckUpdateBtn">Check Now</button>
-    </div>
-  </div>
-
-  <!-- Phone Setup Controls (Clean Natural Grouped Layout) -->
-  <div class="glass-card">
-    <div class="native-head"><span>Permissions &amp; Setup</span><span id="overlayStatusTxt" style="color:var(--muted)">Off</span></div>
-    <div class="native-grid">
-      <button class="n-btn primary" id="a11yBtn">Display Above Icons</button>
-      <button class="n-btn" id="notifPermBtn">Notification Access</button>
-      <button class="n-btn" id="callPermBtn">Phone Call Control</button>
-      <button class="n-btn" id="locAlwaysBtn">Location (Always)</button>
-    </div>
-    <div class="native-grid">
-      <button class="n-btn" id="mediaPermBtn">Screenshot Access</button>
-      <button class="n-btn" id="openAppsPageBtn">App Alerts Filter</button>
-    </div>
-    <div class="native-grid">
-      <button class="n-btn" id="overlayToggleBtn">Fallback Overlay</button>
-      <button class="n-btn" id="pinWidgetBtn">Home Widget</button>
-    </div>
-  </div>
-
-  <div class="glass-card">
-    <div class="native-head"><span>Customize &amp; Live Previews</span></div>
-    <div class="native-grid">
-      <button class="n-btn" id="openPopupPageBtn">Pop-up Studio</button>
-      <button class="n-btn" id="openAnimPageBtn">Unlock Styles</button>
-      <button class="n-btn" id="testPopupBtn">Alert Preview</button>
-      <button class="n-btn" id="testFaceBtn">Unlock Preview</button>
-      <button class="n-btn" id="testMusicBtn">Music Player</button>
-      <button class="n-btn" id="testMapBtn">Live Map</button>
-      <button class="n-btn" id="testTorchBtn">Flashlight Switch</button>
-      <button class="n-btn" id="testAiBtn">Gemini Live Drop</button>
-      <button class="n-btn" id="testBtBtn">Earbuds Pop-up</button>
-      <button class="n-btn" id="testChargeBtn">Charging Pop-up</button>
-    </div>
-  </div>
-
-  <div class="section-label"><span>Features</span><span id="activeModeLabel">Ready</span></div>
-  <div class="mode-grid" id="modeGrid"></div>
-
-  <div class="footer-note" style="font-size:11px;letter-spacing:0.12em;padding:10px 0 2px;opacity:0.78">
-    Designed by AB Studio
   </div>
 </div>
 
-<!-- Dedicated Per-App Notification Filter Page -->
-<div class="anim-page" id="appsPage">
-  <div class="anim-inner">
-    <div class="anim-hdr">
-      <button class="mini-act" id="closeAppsPageBtn">← Back</button>
-      <div style="font-size:13px;font-weight:700">App Alerts Filter</div>
-      <div style="width:54px"></div>
-    </div>
-    <div class="glass-card" style="gap:8px">
-      <input class="city-input" id="appsSearchInput" placeholder="Search apps (WhatsApp, Instagram...)">
-      <div style="font-size:11px;color:var(--muted)">Turn ON apps allowed to pop up on Dynamic Bar.</div>
-    </div>
-    <div class="glass-card" id="appsListBox" style="gap:6px;max-height:68vh;overflow-y:auto"></div>
-  </div>
-</div>
+<!-- PERMANENT 6-STYLE LIQUID GLASS BOTTOM NAVIGATION DOCK (Default = #6 Floating Button!) -->
+<nav class="glass-nav-dock" id="glassNavDock" data-menu="6">
+  <div class="nav-indicator" id="navIndicator"></div>
+  <button class="nav-tab active" data-nav="home">
+    <span class="nav-ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg></span>
+    <span>Home</span>
+  </button>
+  <button class="nav-tab" data-nav="features">
+    <span class="nav-ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span>
+    <span>Features</span>
+  </button>
+  <button class="nav-tab" data-nav="studio">
+    <span class="nav-ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
+    <span>Studio</span>
+  </button>
+  <button class="nav-tab" data-nav="apps">
+    <span class="nav-ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+    <span>Alerts</span>
+  </button>
+  <button class="nav-tab" data-nav="settings">
+    <span class="nav-ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+    <span>Settings</span>
+  </button>
+</nav>
+
+<!-- Kept hidden anchor stub for legacy back-button close listeners -->
+<div id="appsPage" style="display:none"><button id="closeAppsPageBtn"></button></div>
 
 <!-- Dedicated Lock & Unlock Animations Studio Page -->
 <div class="anim-page" id="animPage">
@@ -1012,7 +1247,7 @@
     theme:'dark', pillStyle:'obsidian', bgHex:'#06080D', borderStyle:'neon_liquid', notifStyle:'expanded',
     titleSp:15, subSp:11,
     glow:true, faceUnlock:true, hideIdle:true, lockBar:true, landscape:false, swipeDismiss:true, hideSensitive:false,
-    musicFf:true, showLyrics:true, popupScroll:true, nothingMode:false, iphoneMode:false, barEnabled:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
+    musicFf:true, showLyrics:true, popupScroll:true, nothingMode:false, iphoneMode:false, emeraldGlass:true, menuStyle:6, barEnabled:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
   };
   let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v43_set')||'{}')) }; } catch { return { ...DEF }; } })();
   const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], popupDrop:[8,90], radius:[8,44], hideSec:[2,10], titleSp:[11,22], subSp:[9,16] };
@@ -1088,6 +1323,7 @@
     root.setAttribute('data-theme', settings.nothingMode ? 'light' : (settings.iphoneMode ? 'dark' : eff));
     root.setAttribute('data-nothing', settings.nothingMode ? 'on' : 'off');
     root.setAttribute('data-iphone', !settings.nothingMode && settings.iphoneMode ? 'on' : 'off');
+    root.setAttribute('data-emerald', !settings.nothingMode && !settings.iphoneMode && settings.emeraldGlass ? 'on' : 'off');
     const mp = document.getElementById('masterPowerBtn');
     const ms = document.getElementById('masterSubTxt');
     if (mp) {
@@ -1099,8 +1335,17 @@
         ? 'Active · Screen OFF me display nahi jalega'
         : 'Dynamic Bar poori tarah BAND hai';
     }
-    const activeStyle = settings.nothingMode ? 'nothing' : (settings.iphoneMode ? 'iphone' : 'liquid');
+    const activeStyle = settings.nothingMode ? 'nothing' : (settings.iphoneMode ? 'iphone' : (settings.emeraldGlass ? 'emerald' : 'liquid'));
     document.querySelectorAll('[data-style-pick]').forEach(b => b.classList.toggle('active', b.dataset.stylePick === activeStyle));
+    // Permanent 6-style Glass Menu (stays anchored across EVERY theme!)
+    const msVal = Math.max(1, Math.min(6, +(settings.menuStyle || 6)));
+    const dock = document.getElementById('glassNavDock');
+    if (dock) dock.setAttribute('data-menu', String(msVal));
+    const MENU_NAMES = {1:'#1 Liquid Glass',2:'#2 Neon Lens',3:'#3 Bounce',4:'#4 Neon Wave',5:'#5 Spotlight',6:'#6 Floating'};
+    const ml = document.getElementById('menuStyleLabel');
+    if (ml) ml.textContent = MENU_NAMES[msVal] || '#6 Floating';
+    document.querySelectorAll('[data-menu-pick]').forEach(c => c.classList.toggle('active', +c.dataset.menuPick === msVal));
+    if (typeof updateNavIndicator === 'function') setTimeout(updateNavIndicator, 20);
     root.setAttribute('data-pill-style', settings.pillStyle);
     root.setAttribute('data-border-mode', settings.borderStyle || 'liquid');
     root.style.setProperty('--bar-width', `${Math.max(150, settings.width)}px`);
@@ -1567,17 +1812,17 @@
     saveSettings();
     vib(10);
     if (B && B.testMusicOverlay) B.testMusicOverlay();
-    st.mode = 'music'; st.expanded = true; renderAll();
+    st.mode = 'music'; st.expanded = true; switchTab('features'); renderAll();
   });
   document.getElementById('testMapBtn').addEventListener('click', () => {
     saveSettings();
     vib(10);
     if (B && B.testMapOverlay) B.testMapOverlay();
-    st.mode = 'map'; st.expanded = true; renderAll();
+    st.mode = 'map'; st.expanded = true; switchTab('features'); renderAll();
   });
   document.getElementById('nothingTopBtn').addEventListener('click', () => {
     settings.nothingMode = !settings.nothingMode;
-    if (settings.nothingMode) settings.iphoneMode = false;
+    if (settings.nothingMode) { settings.iphoneMode = false; settings.emeraldGlass = false; }
     vib(12);
     applySettings();
     saveSettings();
@@ -1595,11 +1840,79 @@
     const p = btn.dataset.stylePick;
     settings.nothingMode = (p === 'nothing');
     settings.iphoneMode = (p === 'iphone');
+    settings.emeraldGlass = (p === 'emerald');
     vib(10);
     applySettings();
     saveSettings();
     renderAll();
   }));
+  // === 5 SEPARATE DEDICATED PAGES + PERMANENT 6-STYLE GLASS BOTTOM MENU ===
+  const NAV_PAGES = {
+    home: 'pageHome',
+    features: 'pageFeatures',
+    studio: 'pageStudio',
+    apps: 'pageApps',
+    settings: 'pageSettings'
+  };
+  let activeTab = 'home';
+  function updateNavIndicator() {
+    const dock = document.getElementById('glassNavDock');
+    const ind = document.getElementById('navIndicator');
+    if (!dock || !ind) return;
+    const msVal = +(dock.getAttribute('data-menu') || 6);
+    if (msVal === 6) { ind.style.opacity = '0'; return; }
+    const activeBtn = dock.querySelector('.nav-tab.active');
+    if (!activeBtn) return;
+    const dr = dock.getBoundingClientRect();
+    const br = activeBtn.getBoundingClientRect();
+    ind.style.opacity = '1';
+    if (msVal === 3) {
+      ind.style.left = `${(br.left - dr.left) + br.width * 0.5}px`;
+    } else {
+      const iw = ind.offsetWidth || (br.width * 0.88);
+      ind.style.left = `${(br.left - dr.left) + (br.width - iw) * 0.5}px`;
+    }
+  }
+  function switchTab(tab) {
+    if (!NAV_PAGES[tab]) tab = 'home';
+    activeTab = tab;
+    Object.entries(NAV_PAGES).forEach(([k, id]) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('active', k === tab);
+    });
+    document.querySelectorAll('#glassNavDock .nav-tab').forEach(b => b.classList.toggle('active', b.dataset.nav === tab));
+    // Move live Dynamic Bar stage cleanly between Home and Features ONLY (never leaks onto Settings/Studio/Apps!)
+    const stageCard = document.getElementById('liveStageCard');
+    if (stageCard) {
+      if (tab === 'features') {
+        const fh = document.getElementById('featuresStageHost');
+        if (fh && stageCard.parentElement !== fh) fh.appendChild(stageCard);
+      } else if (tab === 'home') {
+        const ph = document.getElementById('pageHome');
+        if (ph && stageCard.parentElement !== ph) ph.insertBefore(stageCard, ph.children[1] || null);
+      }
+    }
+    if (tab === 'apps') {
+      loadBlockedSet();
+      if (!allApps.length && B && B.getInstalledAppsJson) {
+        try { allApps = JSON.parse(B.getInstalledAppsJson() || '[]'); } catch { allApps = []; }
+      }
+      renderAppsList(document.getElementById('appsSearchInput').value);
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    setTimeout(updateNavIndicator, 15);
+  }
+  document.querySelectorAll('#glassNavDock .nav-tab').forEach(b => b.addEventListener('click', () => {
+    vib(8);
+    switchTab(b.dataset.nav);
+  }));
+  document.querySelectorAll('[data-menu-pick]').forEach(c => c.addEventListener('click', () => {
+    settings.menuStyle = +c.dataset.menuPick;
+    vib(10);
+    applySettings();
+    saveSettings();
+  }));
+  window.addEventListener('resize', updateNavIndicator);
   document.getElementById('testTorchBtn').addEventListener('click', () => {
     vib(10);
     if (B && B.testTorchOverlay) B.testTorchOverlay();
@@ -1663,12 +1976,7 @@
     }).join('');
   }
   document.getElementById('openAppsPageBtn').addEventListener('click', () => {
-    loadBlockedSet();
-    if (!allApps.length && B && B.getInstalledAppsJson) {
-      try { allApps = JSON.parse(B.getInstalledAppsJson() || '[]'); } catch { allApps = []; }
-    }
-    renderAppsList(document.getElementById('appsSearchInput').value);
-    appsPage.classList.add('open');
+    switchTab('apps');
   });
   document.getElementById('closeAppsPageBtn').addEventListener('click', () => {
     appsPage.classList.remove('open');
@@ -1864,12 +2172,13 @@
   document.getElementById('pinWidgetBtn').addEventListener('click', () => { if (B) B.pinWidget(); });
   const sBtn = document.getElementById('settingsBtn');
   sBtn.addEventListener('click', () => {
-    const open = settingsSheet.classList.toggle('open');
-    sBtn.classList.toggle('active', open);
-    if (open) st.expanded = false;
-    renderAll();
+    vib(8);
+    switchTab(activeTab === 'settings' ? 'home' : 'settings');
   });
-  document.getElementById('closeSettingsBtn').addEventListener('click', () => { settingsSheet.classList.remove('open'); sBtn.classList.remove('active'); });
+  document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+    vib(8);
+    switchTab('home');
+  });
   function setVal(key, val) {
     const [mn, mx] = LIMITS[key];
     settings[key] = Math.max(mn, Math.min(mx, val));

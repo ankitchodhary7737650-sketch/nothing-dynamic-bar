@@ -12,7 +12,7 @@ android {
         applicationId 'com.nothinglite.dynamicbar'
         minSdk 26
         targetSdk 34
-        versionCode 22
+        versionCode 23
         versionName '1.0'
         manifestPlaceholders = [
             admobAppId: 'ca-app-pub-5052905272597489~1915144363'
