@@ -2488,7 +2488,7 @@ public class DynamicNotchController {
         if (pillRoot == null) return;
         boolean nothingMode = Prefs.isNothingMode(ctx);
         boolean iphoneMode = !nothingMode && Prefs.isIphoneMode(ctx);
-        boolean dark = nothingMode ? false : (iphoneMode ? true : Prefs.isDarkPill(ctx));
+        boolean dark = nothingMode ? true : (iphoneMode ? true : Prefs.isDarkPill(ctx));
         boolean glow = !iphoneMode && Prefs.isGlyphEnabled(ctx);
         String bs = Prefs.getBorderStyle(ctx);
         boolean neonTheme = !nothingMode && !iphoneMode && "neon_liquid".equals(bs);
@@ -2501,13 +2501,15 @@ public class DynamicNotchController {
         sheenLayer.setCornerRadius(rad);
 
         int alpha = Math.round((Math.max(35, Math.min(95, Prefs.getGlassOpacityPct(ctx))) / 100f) * 255f);
-        if (nothingMode && nothingBgDrawable != null) {
-            // SIGNATURE NOTHING OS OFF-WHITE DOT-MATRIX GRID BACKGROUND!
-            nothingBgDrawable.setCornerRadius(rad);
-            nothingBgDrawable.setAlphaPct(Math.max(220, alpha));
-            nothingBgDrawable.setShowRedDot(curMode != Mode.HIDDEN);
-            pillRoot.setBackground(nothingBgDrawable);
-            if (mArtBg != null) mArtBg.setVisibility(View.GONE);
+        if (nothingMode && glassLayer != null) {
+            // SIGNATURE NOTHING OS DARK OBSIDIAN GLASS + GLOWING RED GLYPH BORDER!
+            pillRoot.setBackground(glassLayer);
+            outerGlow.setColors(new int[] { 0x00D71921, 0xA8D71921, 0x00D71921 });
+            shimmerLayer.setColors(new int[] { 0x24D71921, 0x06FFFFFF, 0x18D71921 });
+            sheenLayer.setColors(new int[] { 0x36FFFFFF, 0x00FFFFFF });
+            glassBody.setColors(new int[] { Color.argb(Math.max(225, alpha), 20, 22, 28), Color.argb(Math.max(232, alpha), 6, 7, 10) });
+            glassBody.setStroke(dp(1.6f > 1f ? 2 : 1), Color.parseColor("#D71921"));
+            if (mArtBg != null) mArtBg.setVisibility(curMode == Mode.MEDIA && mArtBg.getDrawable() != null ? View.VISIBLE : View.GONE);
         } else if (iphoneMode && glassLayer != null) {
             // PURE PITCH-BLACK iPHONE DYNAMIC ISLAND CAPSULE!
             pillRoot.setBackground(glassLayer);
@@ -2525,7 +2527,12 @@ public class DynamicNotchController {
         if (auraWave != null) {
             auraWave.setCornerRadiusPx(rad + dp(2));
             auraWave.setNeonTheme(neonTheme);
-            boolean showAura = !nothingMode && !iphoneMode && glow && (curMode == Mode.MEDIA || (neonTheme && curMode != Mode.HIDDEN && curMode != Mode.ALIGN));
+            if (nothingMode) {
+                auraWave.setPalette(0xFFD71921, 0xFFFFFFFF, 0xFFFF4550);
+            } else {
+                auraWave.resetNeonPalette();
+            }
+            boolean showAura = !iphoneMode && (nothingMode ? (curMode == Mode.MEDIA || curMode == Mode.POPUP_NOTIF || curMode == Mode.SCREENSHOT) : (glow && (curMode == Mode.MEDIA || (neonTheme && curMode != Mode.HIDDEN && curMode != Mode.ALIGN))));
             auraWave.setVisibility(showAura ? View.VISIBLE : View.GONE);
         }
 
@@ -2553,6 +2560,10 @@ public class DynamicNotchController {
             glassBody.setColors(new int[] { 0xFF000000, 0xFF000000 });
             glassBody.setStroke(dp(1), 0x38FFFFFF);
             sheenLayer.setColors(new int[] { 0x16FFFFFF, 0x00FFFFFF });
+        } else if (nothingMode) {
+            glassBody.setColors(new int[] { Color.argb(Math.max(225, alpha), 20, 22, 28), Color.argb(Math.max(232, alpha), 6, 7, 10) });
+            glassBody.setStroke(dp(2), alignGuide ? Color.parseColor("#FFFFFF") : Color.parseColor("#D71921"));
+            sheenLayer.setColors(new int[] { 0x36FFFFFF, 0x00FFFFFF });
         } else if (alignGuide) {
             glassBody.setColors(new int[] { topBg, botBg });
             glassBody.setStroke(dp(2), Color.parseColor("#5FE2FF"));
@@ -2725,32 +2736,33 @@ public class DynamicNotchController {
         for (TextView tv : chips) {
             if (tv == null) continue;
             GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    neonTheme && dark ? new int[] { 0x429C4DFF, 0x225FE2FF }
-                            : (dark ? new int[] { 0x3AFFFFFF, 0x1AFFFFFF } : new int[] { 0x28000000, 0x12000000 }));
+                    nothingMode ? new int[] { 0xFF1F222A, 0xFF111318 }
+                            : (neonTheme && dark ? new int[] { 0x429C4DFF, 0x225FE2FF }
+                            : (dark ? new int[] { 0x3AFFFFFF, 0x1AFFFFFF } : new int[] { 0x28000000, 0x12000000 })));
             bg.setCornerRadius(dp(14));
-            bg.setStroke(dp(1), neonTheme ? 0x66C77DFF : (dark ? 0x45FFFFFF : 0x22000000));
+            bg.setStroke(dp(1), nothingMode ? 0x66D71921 : (neonTheme ? 0x66C77DFF : (dark ? 0x45FFFFFF : 0x22000000)));
             tv.setBackground(bg);
             tv.setTextColor(fg);
         }
-        // Special glowing circular Neon Ring for Play/Pause button (matching the uploaded reference image!)
+        // Special glowing circular ring for Play/Pause button (Red Glyph in NOTHING mode, Neon in Liquid!)
         if (mPlay != null) {
             GradientDrawable playRing = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    new int[] { 0x559C4DFF, 0x44FF4FD8 });
+                    nothingMode ? new int[] { 0xFFD71921, 0xFF8E0F15 } : new int[] { 0x559C4DFF, 0x44FF4FD8 });
             playRing.setCornerRadius(dp(24));
-            playRing.setStroke(dp(2), Color.parseColor("#5FE2FF"));
+            playRing.setStroke(dp(2), nothingMode ? 0xFFFFFFFF : Color.parseColor("#5FE2FF"));
             mPlay.setBackground(playRing);
             mPlay.setTextColor(Color.WHITE);
         }
         if (mapBox != null) {
-            mapTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
-            mapSub.setTextColor(nothingMode ? Color.parseColor("#555555") : muted);
+            mapTitle.setTextColor(fg);
+            mapSub.setTextColor(muted);
             if (mapOpenBtn != null) {
                 GradientDrawable moBg = new GradientDrawable();
                 moBg.setCornerRadius(dp(14));
-                moBg.setColor(nothingMode ? 0x18111111 : 0x33FFFFFF);
-                moBg.setStroke(dp(1), nothingMode ? 0x33111111 : 0x45FFFFFF);
+                moBg.setColor(nothingMode ? 0xFFD71921 : 0x33FFFFFF);
+                moBg.setStroke(dp(1), nothingMode ? 0x88FFFFFF : 0x45FFFFFF);
                 mapOpenBtn.setBackground(moBg);
-                mapOpenBtn.setTextColor(nothingMode ? Color.parseColor("#111111") : Color.WHITE);
+                mapOpenBtn.setTextColor(Color.WHITE);
             }
             if (miniMapView != null && miniMapView.getLayoutParams() instanceof LinearLayout.LayoutParams) {
                 int ms = dp(ultraShort ? 48 : (shortMode ? 62 : Math.round(Math.max(66, Math.min(92, 82 * wScale)))));
@@ -2759,8 +2771,8 @@ public class DynamicNotchController {
             }
         }
         if (timerBox != null) {
-            timerTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
-            timerSub.setTextColor(nothingMode ? Color.parseColor("#555555") : muted);
+            timerTitle.setTextColor(fg);
+            timerSub.setTextColor(muted);
             if (timerStartBtn != null) {
                 GradientDrawable tsBg = new GradientDrawable();
                 tsBg.setCornerRadius(dp(14));
@@ -2771,37 +2783,38 @@ public class DynamicNotchController {
             if (timerClose != null) {
                 GradientDrawable tcBg = new GradientDrawable();
                 tcBg.setCornerRadius(dp(14));
-                tcBg.setColor(nothingMode ? 0x18111111 : 0x33FFFFFF);
+                tcBg.setColor(nothingMode ? 0xFF1F222A : 0x33FFFFFF);
                 timerClose.setBackground(tcBg);
-                timerClose.setTextColor(nothingMode ? Color.parseColor("#111111") : Color.WHITE);
+                timerClose.setTextColor(Color.WHITE);
             }
             updateTimerUi();
         }
         if (aiBox != null) {
-            aiTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
-            aiSub.setTextColor(nothingMode ? Color.parseColor("#D71921") : (iphoneMode ? 0xFF9AC8FF : muted));
+            aiTitle.setTextColor(fg);
+            aiSub.setTextColor(nothingMode ? Color.parseColor("#FF4550") : (iphoneMode ? 0xFF9AC8FF : muted));
             if (aiCloseBtn != null) {
                 GradientDrawable acBg = new GradientDrawable();
                 acBg.setCornerRadius(dp(14));
-                acBg.setColor(nothingMode ? 0x18111111 : 0x2EFFFFFF);
-                acBg.setStroke(dp(1), nothingMode ? 0x22111111 : 0x33FFFFFF);
+                acBg.setColor(nothingMode ? 0xFF1F222A : 0x2EFFFFFF);
+                acBg.setStroke(dp(1), nothingMode ? 0x55D71921 : 0x33FFFFFF);
                 aiCloseBtn.setBackground(acBg);
-                aiCloseBtn.setTextColor(nothingMode ? Color.parseColor("#111111") : Color.WHITE);
+                aiCloseBtn.setTextColor(Color.WHITE);
             }
         }
         if (btBox != null) {
-            btTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
-            btSub.setTextColor(nothingMode ? Color.parseColor("#555555") : Color.parseColor("#52A8FF"));
+            btTitle.setTextColor(fg);
+            btSub.setTextColor(nothingMode ? Color.parseColor("#FF4550") : Color.parseColor("#52A8FF"));
         }
         if (chargeBox != null) {
-            chargeTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
-            chargeSub.setTextColor(nothingMode ? Color.parseColor("#555555") : Color.parseColor("#38D96C"));
+            chargeTitle.setTextColor(fg);
+            chargeSub.setTextColor(nothingMode ? Color.parseColor("#FF4550") : Color.parseColor("#38D96C"));
         }
         if (shotBox != null) {
-            shotTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
+            shotTitle.setTextColor(fg);
             GradientDrawable sb = new GradientDrawable();
             sb.setCornerRadius(dp(14));
-            sb.setColor(nothingMode ? Color.parseColor("#111111") : 0x3352A8FF);
+            sb.setColor(nothingMode ? 0xFF1F222A : 0x3352A8FF);
+            if (nothingMode) sb.setStroke(dp(1), 0x88FFFFFF);
             shotShareBtn.setBackground(sb);
             shotShareBtn.setTextColor(Color.WHITE);
             GradientDrawable db = new GradientDrawable();
@@ -2811,24 +2824,25 @@ public class DynamicNotchController {
             shotDelBtn.setTextColor(Color.WHITE);
         }
         if (torchBox != null) {
-            torchTitle.setTextColor(nothingMode ? Color.parseColor("#111111") : fg);
-            torchSub.setTextColor(nothingMode ? Color.parseColor("#555555") : muted);
+            torchTitle.setTextColor(fg);
+            torchSub.setTextColor(muted);
             if (torchToggleBtn != null) {
                 GradientDrawable tbBg = new GradientDrawable();
                 tbBg.setCornerRadius(dp(16));
-                tbBg.setColor(torchOn ? Color.parseColor("#D71921") : (nothingMode ? 0xFF111111 : 0x33FFFFFF));
+                tbBg.setColor(torchOn ? Color.parseColor("#D71921") : (nothingMode ? 0xFF1F222A : 0x33FFFFFF));
+                if (nothingMode && !torchOn) tbBg.setStroke(dp(1), 0x66FFFFFF);
                 torchToggleBtn.setBackground(tbBg);
                 torchToggleBtn.setTextColor(Color.WHITE);
             }
             if (torchCloseBtn != null) {
                 GradientDrawable txBg = new GradientDrawable();
                 txBg.setCornerRadius(dp(14));
-                txBg.setColor(nothingMode ? 0x18111111 : 0x2EFFFFFF);
+                txBg.setColor(nothingMode ? 0xFF1F222A : 0x2EFFFFFF);
                 torchCloseBtn.setBackground(txBg);
-                torchCloseBtn.setTextColor(nothingMode ? Color.parseColor("#111111") : Color.WHITE);
+                torchCloseBtn.setTextColor(Color.WHITE);
             }
         }
-        // Razor-sharp Quick Controls icon tinting & sizing (fixes white-on-white in NOTHING mode!)
+        // Razor-sharp Quick Controls icon tinting & sizing (Obsidian Smoked Glass + Red Glyph active!)
         int tileIconSz = dp(shortMode ? 18 : 22);
         for (int i = 0; i < tileIconViews.size(); i++) {
             ImageView iv = tileIconViews.get(i);
@@ -2840,18 +2854,18 @@ public class DynamicNotchController {
                     iv.getLayoutParams().width = tileIconSz;
                     iv.getLayoutParams().height = tileIconSz;
                 }
-                iv.setColorFilter(nothingMode && !isActiveTile ? Color.parseColor("#111111") : Color.WHITE);
+                iv.setColorFilter(Color.WHITE);
             }
             if (tv != null) {
-                tv.setTextColor(nothingMode && !isActiveTile ? Color.parseColor("#111111") : Color.WHITE);
+                tv.setTextColor(Color.WHITE);
                 tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, shortMode ? 7.8f : 9f);
             }
             if (tf != null) {
                 if (nothingMode) {
-                    GradientDrawable nt = new GradientDrawable();
+                    GradientDrawable nt = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                            isActiveTile ? new int[] { 0xFFD71921, 0xFF8C0E14 } : new int[] { 0xFF1B1D24, 0xFF0E1014 });
                     nt.setCornerRadius(dp(16));
-                    nt.setColor(isActiveTile ? Color.parseColor("#D71921") : 0xFFEAEAE5);
-                    nt.setStroke(dp(1), isActiveTile ? Color.parseColor("#D71921") : 0x30111111);
+                    nt.setStroke(dp(1), isActiveTile ? 0xFFFFFFFF : 0x38FFFFFF);
                     tf.setBackground(nt);
                 } else if (iphoneMode) {
                     GradientDrawable it = new GradientDrawable();

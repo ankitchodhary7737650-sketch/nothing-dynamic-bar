@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Nothing Dynamic Bar — AB Studio v1.4</title>
+<title>Nothing Dynamic Bar — AB Studio v1.5</title>
 <style>
   :root {
     --bg: #050608;
@@ -101,65 +101,194 @@
   .time-row { display: flex; justify-content: space-between; font-family: var(--font-dot); font-size: 8.5px; color: var(--pill-muted); margin-top: 2px; }
   .pfill.neon { background: linear-gradient(90deg, #5fe2ff, #9c4dff, #ff4fd8); }
 
-  /* AUTHENTIC SIGNATURE NOTHING DOT-MATRIX WHITE MODE */
+  /* AUTHENTIC SIGNATURE NOTHING OBSIDIAN + RED GLYPH GLASS MODE (Matches Mockup!) */
   [data-nothing="on"] {
-    --bg: #f4f4f0;
-    --surface: rgba(255, 255, 255, 0.86);
-    --surface-2: rgba(17, 17, 17, 0.06);
-    --border: rgba(17, 17, 17, 0.16);
-    --text: #111111;
-    --muted: #555555;
+    --bg: #050608;
+    --surface: rgba(18, 20, 26, 0.88);
+    --surface-2: rgba(255, 255, 255, 0.06);
+    --border: rgba(255, 255, 255, 0.16);
+    --text: #f6f7fa;
+    --muted: #a2a8b4;
     --cyan: #d71921;
-    --pill-glass-top: rgba(247, 247, 244, 0.96);
-    --pill-glass-bot: rgba(238, 238, 234, 0.96);
-    --pill-fg: #111111;
-    --pill-muted: #525252;
-    --pill-border: rgba(17, 17, 17, 0.24);
-    --pill-chip: rgba(17, 17, 17, 0.08);
-    --glow-c1: rgba(215, 25, 33, 0.28);
-    --glow-c2: rgba(17, 17, 17, 0.12);
-    --glow-c3: rgba(215, 25, 33, 0.20);
+    --red: #d71921;
+    --green: #38d96c;
+    --pill-glass-top: rgba(20, 22, 28, 0.96);
+    --pill-glass-bot: rgba(6, 7, 10, 0.98);
+    --pill-fg: #ffffff;
+    --pill-muted: #b5bcc7;
+    --pill-border: #d71921;
+    --pill-chip: rgba(255, 255, 255, 0.09);
+    --glow-c1: rgba(215, 25, 33, 0.72);
+    --glow-c2: rgba(255, 255, 255, 0.25);
+    --glow-c3: rgba(215, 25, 33, 0.58);
+    --menu-accent: #d71921;
+    --menu-accent-soft: rgba(215, 25, 33, 0.30);
+    --menu-bg: rgba(12, 13, 17, 0.90);
+    --menu-border: rgba(255, 255, 255, 0.22);
+    --menu-fg: #ffffff;
+    --menu-muted: rgba(255, 255, 255, 0.60);
+    --menu-orb-fg: #0b0c10;
   }
   [data-nothing="on"] body {
-    background-color: #f4f4f0;
-    background-image: radial-gradient(rgba(17, 17, 17, 0.18) 1px, transparent 1px);
-    background-size: 10px 10px;
+    background-color: #050608;
+    background-image:
+      radial-gradient(ellipse 90% 42% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 65%),
+      radial-gradient(circle at 0% 88%, rgba(215, 25, 33, 0.26), transparent 40%),
+      radial-gradient(circle at 100% 90%, rgba(215, 25, 33, 0.22), transparent 40%),
+      radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 16px 16px;
   }
   [data-nothing="on"] body::before,
   [data-nothing="on"] body::after { display: none; }
-  [data-nothing="on"] .brand-title,
-  [data-nothing="on"] .exp-title,
-  [data-nothing="on"] .c-txt,
-  [data-nothing="on"] .mode-name,
-  [data-nothing="on"] .n-btn,
-  [data-nothing="on"] .shead,
-  [data-nothing="on"] .section-label,
-  [data-nothing="on"] .native-head {
-    font-family: 'Roboto Mono', ui-monospace, monospace !important;
-    letter-spacing: 0.12em !important;
-    text-transform: uppercase;
-  }
   [data-nothing="on"] .glass-card,
   [data-nothing="on"] .stage,
   [data-nothing="on"] .mode-card,
+  [data-nothing="on"] .menu-pick-card,
+  [data-nothing="on"] .anim-card {
+    background: linear-gradient(180deg, rgba(24, 26, 32, 0.90), rgba(10, 11, 15, 0.92)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+  }
+  /* Sweeping red horizontal light wave behind live Nothing Pill! */
+  [data-nothing="on"] .stage {
+    background:
+      radial-gradient(ellipse 68% 48% at 50% 50%, rgba(215, 25, 33, 0.34), transparent 72%),
+      linear-gradient(180deg, rgba(22, 24, 30, 0.92), rgba(10, 11, 15, 0.94)) !important;
+    position: relative;
+    overflow: hidden;
+  }
+  [data-nothing="on"] .stage::after {
+    content: ''; position: absolute; left: 8%; right: 8%; top: 50%; height: 2px;
+    transform: translateY(-50%);
+    background: linear-gradient(90deg, transparent, rgba(215, 25, 33, 0.72), rgba(255, 75, 85, 0.95), rgba(215, 25, 33, 0.72), transparent);
+    pointer-events: none; z-index: 1;
+  }
   [data-nothing="on"] .pill {
-    background-image: radial-gradient(rgba(17, 17, 17, 0.11) 0.9px, transparent 0.9px) !important;
-    background-size: 7px 7px !important;
-    box-shadow: none !important;
+    background: #060709 !important;
+    border: 1.6px solid #d71921 !important;
+    box-shadow: 0 0 18px rgba(215, 25, 33, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    color: #ffffff !important;
   }
-  [data-nothing="on"] .n-btn.primary,
-  [data-nothing="on"] .pbtn.primary,
-  [data-nothing="on"] .seg-btn.active {
-    background: #111111 !important;
-    color: #f4f4f0 !important;
-    border-color: #111111 !important;
+  [data-nothing="on"] .pill.hidden-cam {
+    width: 82px !important; height: 38px !important; min-height: 38px !important;
+    border-radius: 99px !important;
   }
-  [data-nothing="on"] .liquid-halo { display: none; }
-  [data-nothing="on"] #nothingTopBtn {
-    background: #111111 !important;
-    color: #f4f4f0 !important;
+  [data-nothing="on"] .pill.hidden-cam .compact-view { opacity: 1 !important; pointer-events: auto !important; height: 38px !important; padding: 0 12px !important; }
+  [data-nothing="on"] .pill.hidden-cam .cam-hole { opacity: 0 !important; }
+  [data-nothing="on"] .pill::before { display: none; }
+  [data-nothing="on"] .liquid-halo {
+    opacity: 0.78 !important;
+    background: radial-gradient(circle, rgba(215, 25, 33, 0.72), transparent 72%) !important;
+  }
+  [data-nothing="on"] .brand-title,
+  [data-nothing="on"] .exp-title,
+  [data-nothing="on"] .c-txt,
+  [data-nothing="on"] .sval {
+    font-family: 'Roboto Mono', ui-monospace, monospace !important;
+    letter-spacing: 0.04em;
+  }
+  [data-nothing="on"] .n-btn {
+    background: linear-gradient(180deg, rgba(26, 29, 36, 0.94), rgba(14, 16, 20, 0.96)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    color: #f3f5f8 !important;
+    border-radius: 99px !important;
+  }
+  [data-nothing="on"] .n-btn.primary {
+    background: linear-gradient(180deg, #ffffff 0%, #f4dce0 65%, #e8a7b0 100%) !important;
+    border: 1.5px solid #ff4550 !important;
+    color: #111111 !important;
+    box-shadow: 0 0 18px rgba(215, 25, 33, 0.65), inset 0 1px 0 #ffffff !important;
+    font-weight: 700 !important;
+  }
+  [data-nothing="on"] .n-btn.on {
+    background: linear-gradient(180deg, #d71921, #9c0f15) !important;
+    border: 1px solid rgba(255, 255, 255, 0.55) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 14px rgba(215, 25, 33, 0.45) !important;
+  }
+  [data-nothing="on"] .mode-card.active,
+  [data-nothing="on"] .menu-pick-card.active,
+  [data-nothing="on"] .anim-card.selected {
     border-color: #d71921 !important;
+    box-shadow: 0 0 16px rgba(215, 25, 33, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
   }
+  [data-nothing="on"] .seg-btn.active,
+  [data-nothing="on"] .sec-btn.active,
+  [data-nothing="on"] .pbtn.primary,
+  [data-nothing="on"] .switch.on {
+    background: #d71921 !important;
+    color: #ffffff !important;
+    border-color: #ff4550 !important;
+    box-shadow: 0 0 12px rgba(215, 25, 33, 0.45) !important;
+  }
+  [data-nothing="on"] .switch.on::after { background: #ffffff !important; }
+  [data-nothing="on"] input[type="range"] { accent-color: #d71921 !important; }
+  [data-nothing="on"] .master-btn.on {
+    background: linear-gradient(180deg, #ef232c, #c5121a) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+    box-shadow: 0 0 18px rgba(215, 25, 33, 0.65) !important;
+    padding: 4px 10px 4px 14px !important;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  [data-nothing="on"] .master-btn.on::after {
+    content: ''; width: 20px; height: 20px; border-radius: 50%;
+    background: #ffffff; display: inline-block; box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  }
+  [data-nothing="on"] .style-chip {
+    border-radius: 99px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    color: #e4e7ee !important;
+  }
+  [data-nothing="on"] .style-chip.active {
+    background: rgba(215, 25, 33, 0.16) !important;
+    color: #ffffff !important;
+    border: 1.5px solid #ff3a45 !important;
+    box-shadow: 0 0 14px rgba(215, 25, 33, 0.45) !important;
+  }
+  [data-nothing="on"] #nothingTopBtn {
+    background: rgba(215, 25, 33, 0.16) !important;
+    color: #ffffff !important;
+    border: 1px solid #d71921 !important;
+    box-shadow: 0 0 12px rgba(215, 25, 33, 0.38) !important;
+  }
+  [data-nothing="on"] .glass-nav-dock {
+    background: linear-gradient(180deg, rgba(22, 23, 28, 0.94), rgba(8, 9, 12, 0.96)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65), 0 0 22px rgba(215, 25, 33, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+  }
+  [data-nothing="on"] .glass-nav-dock .nav-tab.active:not([data-nav="studio"]) {
+    color: #ff303c !important;
+  }
+  [data-nothing="on"] .glass-nav-dock .nav-tab.active:not([data-nav="studio"]) svg {
+    color: #ff303c !important;
+  }
+  [data-nothing="on"] .glass-nav-dock[data-menu="6"] .nav-tab[data-nav="studio"] .nav-ico-wrap {
+    background: radial-gradient(circle at 35% 28%, #ffffff, #e4e7ee 68%, #bfc5d0) !important;
+    color: #111111 !important;
+    border: 2px solid rgba(255, 255, 255, 0.9) !important;
+    box-shadow: 0 0 28px rgba(255, 255, 255, 0.58), 0 8px 22px rgba(0, 0, 0, 0.55) !important;
+  }
+  [data-nothing="on"] .glyph-arcs { display: block !important; }
+  [data-nothing="on"] .nothing-wordmark { display: flex !important; }
+  .glyph-arcs {
+    display: none; position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+  }
+  .nothing-wordmark {
+    display: none; justify-content: center; align-items: center;
+    padding: 8px 0 4px; opacity: 0.78; pointer-events: none;
+  }
+  .app-logo-svg {
+    width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  }
+  .n-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 0 10px;
+  }
+  .n-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+  .n-btn .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dot-txt-badge {
     display: inline-block; width: 6px; height: 6px; border-radius: 50%;
     background: #d71921; flex-shrink: 0;
@@ -207,18 +336,19 @@
   .brand-title { font-family: var(--font-ui); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
   .brand-sub { font-family: var(--font-ui); font-size: 10.5px; letter-spacing: 0; }
 
-  /* Razor-sharp NOTHING White Mode tile icons (fixes white-on-white!) */
+  /* Razor-sharp NOTHING Obsidian Mode tile icons */
   [data-nothing="on"] .tile {
-    background: #eaeae5 !important;
-    border: 1px solid rgba(17,17,17,0.18) !important;
-    color: #111111 !important;
+    background: linear-gradient(180deg, #1b1d24, #0f1014) !important;
+    border: 1px solid rgba(255,255,255,0.20) !important;
+    color: #ffffff !important;
     box-shadow: none !important;
   }
   [data-nothing="on"] .tile::before { display: none; }
   [data-nothing="on"] .tile.on {
-    background: #d71921 !important;
-    border-color: #d71921 !important;
+    background: linear-gradient(180deg, #d71921, #8e0f15) !important;
+    border-color: #ffffff !important;
     color: #ffffff !important;
+    box-shadow: 0 0 14px rgba(215,25,33,0.55) !important;
   }
 
   /* Master ON/OFF Card + 3-Style Switcher */
@@ -238,7 +368,6 @@
     font-family: var(--font-dot); font-size: 10px; font-weight: 700; cursor: pointer; text-align: center;
   }
   .style-chip.active { background: var(--cyan); color: #05070d; border-color: transparent; }
-  [data-nothing="on"] .style-chip.active { background: #111111; color: #f4f4f0; }
   [data-iphone="on"] .style-chip[data-style-pick="iphone"].active { background: #000000; color: #ffffff; border-color: #ffffff; }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -705,9 +834,7 @@
     will-change: transform;
   }
   [data-nothing="on"] .glass-nav-dock {
-    background-image: radial-gradient(rgba(17,17,17,0.12) 0.9px, transparent 0.9px);
-    background-size: 7px 7px;
-    box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+    box-shadow: 0 12px 28px rgba(0,0,0,0.62);
   }
   .nav-indicator {
     position: absolute; pointer-events: none; z-index: 1;
@@ -806,12 +933,32 @@
 </style>
 </head>
 <body>
+<!-- Sweeping Nothing Glyph Red/White Arcs Backdrop (visible only in NOTHING mode) -->
+<svg class="glyph-arcs" viewBox="0 0 400 860" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <filter id="nglow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <path d="M-20 650 Q90 660 120 790" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2" filter="url(#nglow)"/>
+  <path d="M-20 688 Q68 700 92 820" fill="none" stroke="#d71921" stroke-width="3" filter="url(#nglow)"/>
+  <path d="M420 640 Q310 662 280 795" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="2.2" filter="url(#nglow)"/>
+  <path d="M420 682 Q335 702 310 822" fill="none" stroke="#d71921" stroke-width="3" filter="url(#nglow)"/>
+</svg>
 <div class="app glow-on" id="appRoot">
   <div class="topbar">
     <div class="brand">
-      <div class="brand-dot"></div>
+      <svg class="app-logo-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="2" y="2" width="60" height="60" rx="16" fill="#060709" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+        <rect x="11" y="21" width="42" height="22" rx="11" fill="#050608" stroke="#ffffff" stroke-width="3"/>
+        <circle cx="23" cy="32" r="6" fill="#d71921"/>
+        <rect x="34" y="27.5" width="3" height="9" rx="1.5" fill="#fff"/>
+        <rect x="39.5" y="24" width="3" height="16" rx="1.5" fill="#fff"/>
+        <rect x="45" y="27.5" width="3" height="9" rx="1.5" fill="#fff"/>
+      </svg>
       <div>
-        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.4</span></div>
+        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.5</span></div>
         <div class="brand-sub">by AB Studio</div>
       </div>
     </div>
@@ -880,23 +1027,28 @@
       </div>
     </div>
 
-    <!-- Permissions & Setup Card -->
+    <!-- Permissions & Setup Card (All 8 Working Buttons with Crisp Vector Icons!) -->
     <div class="glass-card">
-      <div class="native-head"><span>Permissions &amp; Setup</span><span id="overlayStatusTxt" style="color:var(--muted)">Off</span></div>
+      <div class="native-head"><span style="display:inline-flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Permissions &amp; Setup</span><span id="overlayStatusTxt" style="color:var(--muted)">Off</span></div>
       <div class="native-grid">
-        <button class="n-btn primary" id="a11yBtn">Display Above Icons</button>
-        <button class="n-btn" id="notifPermBtn">Notification Access</button>
-        <button class="n-btn" id="callPermBtn">Phone Call Control</button>
-        <button class="n-btn" id="locAlwaysBtn">Location (Always)</button>
+        <button class="n-btn primary" id="a11yBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="13" width="3" height="7" rx="1"/><rect x="10.5" y="8" width="3" height="12" rx="1"/><rect x="17" y="4" width="3" height="16" rx="1"/></svg><span class="lbl">Above Status Bar (Fix)</span></button>
+        <button class="n-btn" id="notifPermBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="lbl">Notification Access</span></button>
+        <button class="n-btn" id="callPermBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span class="lbl">Call Control Perm</span></button>
+        <button class="n-btn" id="locAlwaysBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7z"/><circle cx="12" cy="9" r="2.2"/></svg><span class="lbl">Location Access</span></button>
       </div>
       <div class="native-grid">
-        <button class="n-btn" id="mediaPermBtn">Screenshot Access</button>
-        <button class="n-btn" id="openAppsPageBtn">App Alerts Filter</button>
+        <button class="n-btn" id="mediaPermBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l3-3h10l3 3v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="lbl">Screenshot Access</span></button>
+        <button class="n-btn" id="openAppsPageBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">App Alerts Filter</span></button>
       </div>
       <div class="native-grid">
-        <button class="n-btn" id="overlayToggleBtn">Fallback Overlay</button>
-        <button class="n-btn" id="pinWidgetBtn">Home Widget</button>
+        <button class="n-btn" id="overlayToggleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span class="lbl">Start Fallback Bar</span></button>
+        <button class="n-btn" id="pinWidgetBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg><span class="lbl">Home Widget</span></button>
       </div>
+    </div>
+
+    <!-- Authentic Nothing Dot-Matrix Signature Emblem (visible in NOTHING mode) -->
+    <div class="nothing-wordmark" aria-hidden="true">
+      <div style="font-family:'Roboto Mono',ui-monospace,monospace;font-size:28px;font-weight:700;letter-spacing:0.42em;color:rgba(255,255,255,0.68);text-shadow:0 0 16px rgba(255,255,255,0.18)">NOTHING</div>
     </div>
   </div>
 
@@ -1063,7 +1215,7 @@
       <div class="trow"><span>Swipe Left/Right to Dismiss</span><div class="switch on" data-toggle="swipeDismiss"></div></div>
       <div class="trow"><span>Hide Sensitive Content</span><div class="switch" data-toggle="hideSensitive"></div></div>
       <div class="trow"><span>Music -10s / +10s Buttons</span><div class="switch on" data-toggle="musicFf"></div></div>
-      <div class="trow"><span>NOTHING Dot-Matrix White Mode</span><div class="switch" data-toggle="nothingMode"></div></div>
+      <div class="trow"><span>NOTHING Obsidian Red Mode</span><div class="switch" data-toggle="nothingMode"></div></div>
       <div class="trow"><span>Music Live Synced Lyrics</span><div class="switch on" data-toggle="showLyrics"></div></div>
       <div class="trow"><span>Scroll Buttons Inside Small Bar</span><div class="switch on" data-toggle="popupScroll"></div></div>
       <div class="trow"><span>Ring / Vibrate / Silent Popup</span><div class="switch on" data-toggle="sysRinger"></div></div>
@@ -1340,7 +1492,7 @@
   function applySettings() {
     const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const eff = settings.theme === 'auto' ? (sysDark ? 'dark' : 'light') : settings.theme;
-    root.setAttribute('data-theme', settings.nothingMode ? 'light' : (settings.iphoneMode ? 'dark' : eff));
+    root.setAttribute('data-theme', settings.nothingMode ? 'dark' : (settings.iphoneMode ? 'dark' : eff));
     root.setAttribute('data-nothing', settings.nothingMode ? 'on' : 'off');
     root.setAttribute('data-iphone', !settings.nothingMode && settings.iphoneMode ? 'on' : 'off');
     root.setAttribute('data-emerald', !settings.nothingMode && !settings.iphoneMode && settings.emeraldGlass ? 'on' : 'off');
@@ -1478,34 +1630,35 @@
     const a11yOk = B && B.isA11yConnected ? B.isA11yConnected() : false;
     const oTxt = document.getElementById('overlayStatusTxt');
     const oBtn = document.getElementById('overlayToggleBtn');
+    const setBtnLbl = (el, txt) => { if (!el) return; const s = el.querySelector('.lbl'); if (s) s.textContent = txt; else el.textContent = txt; };
     const ab = document.getElementById('a11yBtn');
-    ab.textContent = a11yOk ? 'Above Status Bar ✓' : 'Above Status Bar (Fix)';
+    setBtnLbl(ab, a11yOk ? 'Above Status Bar ✓' : 'Above Status Bar (Fix)');
     ab.classList.toggle('on', a11yOk);
     ab.classList.toggle('primary', !a11yOk);
     oTxt.textContent = a11yOk ? 'TOP LAYER ✓' : (st.overlayOn ? 'FALLBACK ON' : 'OFF');
     oTxt.style.color = (a11yOk || st.overlayOn) ? 'var(--green)' : 'var(--muted)';
-    oBtn.textContent = st.overlayOn && !a11yOk ? 'Stop Fallback Bar' : 'Start Fallback Bar';
+    setBtnLbl(oBtn, st.overlayOn && !a11yOk ? 'Stop Fallback Bar' : 'Start Fallback Bar');
     oBtn.classList.toggle('on', st.overlayOn && !a11yOk);
     const nb = document.getElementById('notifPermBtn');
-    nb.textContent = st.notifOk ? 'Notif Access ✓' : 'Notification Access';
+    setBtnLbl(nb, st.notifOk ? 'Notif Access ✓' : 'Notification Access');
     nb.classList.toggle('on', st.notifOk);
     const cb = document.getElementById('callPermBtn');
     if (cb && B && B.hasCallPerm) {
       const cOk = B.hasCallPerm();
-      cb.textContent = cOk ? 'Call Control ✓' : 'Call Control Perm';
+      setBtnLbl(cb, cOk ? 'Call Control ✓' : 'Call Control Perm');
       cb.classList.toggle('on', cOk);
     }
     const lb = document.getElementById('locAlwaysBtn');
     if (lb && B && B.hasLocationPerm) {
       const fgOk = B.hasLocationPerm();
       const bgOk = B.hasBgLocationPerm ? B.hasBgLocationPerm() : fgOk;
-      lb.textContent = bgOk ? 'Location Always ✓' : (fgOk ? 'Allow Always (GPS)' : 'Location Access');
+      setBtnLbl(lb, bgOk ? 'Location Always ✓' : (fgOk ? 'Allow Always (GPS)' : 'Location Access'));
       lb.classList.toggle('on', bgOk);
     }
     const mb = document.getElementById('mediaPermBtn');
     if (mb && B && B.hasMediaPerm) {
       const mOk = B.hasMediaPerm();
-      mb.textContent = mOk ? 'Screenshots ✓' : 'Screenshot Access';
+      setBtnLbl(mb, mOk ? 'Screenshots ✓' : 'Screenshot Access');
       mb.classList.toggle('on', mOk);
     }
     if (B && B.getBlockedAppsCsv) document.getElementById('blockedAppsInput').value = B.getBlockedAppsCsv();
@@ -1530,7 +1683,10 @@
 
   function renderCompact() {
     let l = '', r = '';
-    if (st.mode === 'music' && st.media.active) {
+    if (settings.nothingMode && !st.expanded && !hasAnyLive()) {
+      l = `<span style="width:11px;height:11px;border-radius:50%;background:#d71921;box-shadow:0 0 10px #d71921;display:inline-block;flex-shrink:0"></span>`;
+      r = `<div style="display:flex;align-items:center;gap:3px"><span style="width:3px;height:8px;border-radius:2px;background:#fff;display:inline-block"></span><span style="width:3px;height:15px;border-radius:2px;background:#fff;display:inline-block"></span><span style="width:3px;height:8px;border-radius:2px;background:#fff;display:inline-block"></span></div>`;
+    } else if (st.mode === 'music' && st.media.active) {
       l = `${eqHtml(!st.media.playing)}<span class="c-txt">${esc(st.media.title)}</span>`;
       r = `<span class="c-sub">♪</span>`;
     } else if (st.mode === 'call' && st.call) {
