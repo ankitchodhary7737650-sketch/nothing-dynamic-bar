@@ -97,6 +97,9 @@ public class MainActivity extends Activity {
             adCls.getMethod("init", Activity.class, FrameLayout.class).invoke(null, this, rootFrame);
         } catch (Throwable ignored) {}
 
+        // Anonymous daily active user / install counter (zero PII, background thread)
+        UsageCounter.ping(this);
+
         if (Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 101);
@@ -120,6 +123,7 @@ public class MainActivity extends Activity {
             Class<?> adCls = Class.forName("com.nothinglite.dynamicbar.AdManager");
             adCls.getMethod("onResume", Activity.class).invoke(null, this);
         } catch (Throwable ignored) {}
+        UsageCounter.ping(this);
     }
 
     @Override
