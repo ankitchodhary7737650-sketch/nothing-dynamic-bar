@@ -2684,25 +2684,40 @@ public class DynamicNotchController {
                 pillRoot.setLayoutParams(fp);
                 if (idlePillBox != null) {
                     idlePillBox.setVisibility(View.VISIBLE);
-                    boolean iphoneMode = !Prefs.isNothingMode(ctx) && Prefs.isIphoneMode(ctx);
-                    int dotSz = dp(Math.max(7, Math.min(13, Math.round(hDp * 0.28f))));
+                    boolean iphoneMode = !Prefs.isNothingMode(ctx) && !Prefs.isNothing2Mode(ctx) && Prefs.isIphoneMode(ctx);
+                    boolean showRedDot = !iphoneMode && Prefs.isPillRedDot(ctx);
+                    boolean showFace = !iphoneMode && Prefs.isPillFaceIcon(ctx);
+                    boolean showWave = !iphoneMode && Prefs.isPillWaveLines(ctx);
+                    int dotSz = dp(Math.max(8, Math.min(13, Math.round(hDp * 0.30f))));
+                    if (idleDot != null && idleDot.getLayoutParams() != null) {
+                        idleDot.getLayoutParams().width = dotSz;
+                        idleDot.getLayoutParams().height = dotSz;
+                        GradientDrawable dBg = new GradientDrawable();
+                        dBg.setShape(GradientDrawable.OVAL);
+                        dBg.setColor((Prefs.isNothingMode(ctx) || Prefs.isNothing2Mode(ctx)) ? Color.parseColor("#D71921") : Color.parseColor("#5FE2FF"));
+                        idleDot.setBackground(dBg);
+                        idleDot.setVisibility(!idleUnlockActive && showRedDot ? View.VISIBLE : View.GONE);
+                    }
                     if (idleFaceView != null && idleFaceView.getLayoutParams() != null) {
                         int fSz = dp(Math.max(16, Math.min(30, Math.round(hDp * 0.64f))));
-                        idleFaceView.getLayoutParams().width = fSz;
-                        idleFaceView.getLayoutParams().height = fSz;
-                        idleFaceView.setVisibility(iphoneMode ? View.INVISIBLE : View.VISIBLE);
+                        LinearLayout.LayoutParams flp = (LinearLayout.LayoutParams) idleFaceView.getLayoutParams();
+                        flp.width = fSz;
+                        flp.height = fSz;
+                        flp.setMarginStart((showRedDot && !idleUnlockActive) ? dp(5) : 0);
+                        idleFaceView.setLayoutParams(flp);
+                        idleFaceView.setVisibility((idleUnlockActive || showFace) ? View.VISIBLE : View.GONE);
                         if (!idleUnlockActive) {
-                            idleFaceView.setStyle(Prefs.isNothingMode(ctx) || Prefs.isNothing2Mode(ctx) ? "nothing_red" : "rgb_ring");
+                            idleFaceView.setStyle((Prefs.isNothingMode(ctx) || Prefs.isNothing2Mode(ctx)) ? "nothing_red" : "rgb_ring");
                             idleFaceView.setIdleStatic(true);
                         }
                     }
-                    if (idleDot != null) idleDot.setVisibility(View.GONE);
                     int barW = dp(Math.max(2, Math.min(4, Math.round(hDp * 0.085f))));
                     int barShort = dp(Math.max(5, Math.min(11, Math.round(hDp * 0.22f))));
                     int barTall = dp(Math.max(10, Math.min(20, Math.round(hDp * 0.42f))));
-                    if (idleBar1 != null) { idleBar1.getLayoutParams().width = barW; idleBar1.getLayoutParams().height = barShort; idleBar1.setVisibility(iphoneMode ? View.INVISIBLE : View.VISIBLE); }
-                    if (idleBar2 != null) { idleBar2.getLayoutParams().width = barW; idleBar2.getLayoutParams().height = barTall; idleBar2.setVisibility(iphoneMode ? View.INVISIBLE : View.VISIBLE); }
-                    if (idleBar3 != null) { idleBar3.getLayoutParams().width = barW; idleBar3.getLayoutParams().height = barShort; idleBar3.setVisibility(iphoneMode ? View.INVISIBLE : View.VISIBLE); }
+                    int waveVis = showWave ? View.VISIBLE : View.INVISIBLE;
+                    if (idleBar1 != null) { idleBar1.getLayoutParams().width = barW; idleBar1.getLayoutParams().height = barShort; idleBar1.setVisibility(waveVis); }
+                    if (idleBar2 != null) { idleBar2.getLayoutParams().width = barW; idleBar2.getLayoutParams().height = barTall; idleBar2.setVisibility(waveVis); }
+                    if (idleBar3 != null) { idleBar3.getLayoutParams().width = barW; idleBar3.getLayoutParams().height = barShort; idleBar3.setVisibility(waveVis); }
                     idlePillBox.requestLayout();
                 }
             } else {

@@ -730,6 +730,33 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean isPillRedDot() { return Prefs.isPillRedDot(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setPillRedDot(boolean enabled) {
+            Prefs.get(MainActivity.this).edit().putBoolean(Prefs.KEY_PILL_RED_DOT, enabled).apply();
+            if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);
+        }
+
+        @JavascriptInterface
+        public boolean isPillFaceIcon() { return Prefs.isPillFaceIcon(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setPillFaceIcon(boolean enabled) {
+            Prefs.get(MainActivity.this).edit().putBoolean(Prefs.KEY_PILL_FACE_ICON, enabled).apply();
+            if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);
+        }
+
+        @JavascriptInterface
+        public boolean isPillWaveLines() { return Prefs.isPillWaveLines(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setPillWaveLines(boolean enabled) {
+            Prefs.get(MainActivity.this).edit().putBoolean(Prefs.KEY_PILL_WAVE_LINES, enabled).apply();
+            if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);
+        }
+
+        @JavascriptInterface
         public void setNothingMode(boolean enabled) {
             Prefs.get(MainActivity.this).edit().putBoolean(Prefs.KEY_NOTHING_MODE, enabled).apply();
             if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);

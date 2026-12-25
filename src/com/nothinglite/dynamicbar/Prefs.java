@@ -27,6 +27,9 @@ public final class Prefs {
     public static final String KEY_GLYPH = "bar_liquid_glow";
     public static final String KEY_HIDE_IDLE = "bar_hide_idle";
     public static final String KEY_ALWAYS_PILL = "bar_always_pill";
+    public static final String KEY_PILL_RED_DOT = "bar_pill_red_dot";
+    public static final String KEY_PILL_FACE_ICON = "bar_pill_face_icon";
+    public static final String KEY_PILL_WAVE_LINES = "bar_pill_wave_lines";
     public static final String KEY_AUTO_HIDE_SEC = "bar_auto_hide_sec";
     public static final String KEY_LOCK_BAR = "bar_lock_screen";
 
@@ -95,6 +98,9 @@ public final class Prefs {
     public static boolean isGlyphEnabled(Context ctx) { return get(ctx).getBoolean(KEY_GLYPH, true); }
     public static boolean isHideIdle(Context ctx) { return get(ctx).getBoolean(KEY_HIDE_IDLE, true); }
     public static boolean isAlwaysPill(Context ctx) { return get(ctx).getBoolean(KEY_ALWAYS_PILL, false); }
+    public static boolean isPillRedDot(Context ctx) { return get(ctx).getBoolean(KEY_PILL_RED_DOT, false); }
+    public static boolean isPillFaceIcon(Context ctx) { return get(ctx).getBoolean(KEY_PILL_FACE_ICON, true); }
+    public static boolean isPillWaveLines(Context ctx) { return get(ctx).getBoolean(KEY_PILL_WAVE_LINES, true); }
     public static int getAutoHideSec(Context ctx) { return get(ctx).getInt(KEY_AUTO_HIDE_SEC, 3); }
     public static boolean isLockBarEnabled(Context ctx) { return get(ctx).getBoolean(KEY_LOCK_BAR, true); }
 

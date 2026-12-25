@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Nothing Dynamic Bar — AB Studio v1.9</title>
+<title>Nothing Dynamic Bar — AB Studio v1.10</title>
 <style>
   :root {
     --bg: #050608;
@@ -1085,7 +1085,7 @@
         <rect x="45" y="27.5" width="3" height="9" rx="1.5" fill="#fff"/>
       </svg>
       <div>
-        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.9</span></div>
+        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.10</span></div>
         <div class="brand-sub">by AB Studio</div>
       </div>
     </div>
@@ -1366,6 +1366,9 @@
       <div class="trow"><span>Music -10s / +10s Buttons</span><div class="switch on" data-toggle="musicFf"></div></div>
       <div class="trow"><span>NOTHING Obsidian Red Mode</span><div class="switch" data-toggle="nothingMode"></div></div>
       <div class="trow"><span>Nothing 2 (Clean OS UI)</span><div class="switch" data-toggle="nothing2Mode"></div></div>
+      <div class="trow"><span>Show Red Dot in Camera Pill</span><div class="switch" data-toggle="pillRedDot"></div></div>
+      <div class="trow"><span>Show Face ID Icon in Pill</span><div class="switch on" data-toggle="pillFaceIcon"></div></div>
+      <div class="trow"><span>Show 3 White Wave Lines</span><div class="switch on" data-toggle="pillWaveLines"></div></div>
       <div class="trow"><span>Music Live Synced Lyrics</span><div class="switch on" data-toggle="showLyrics"></div></div>
       <div class="trow"><span>Scroll Buttons Inside Small Bar</span><div class="switch on" data-toggle="popupScroll"></div></div>
       <div class="trow"><span>Ring / Vibrate / Silent Popup</span><div class="switch on" data-toggle="sysRinger"></div></div>
@@ -1569,7 +1572,7 @@
     theme:'dark', pillStyle:'obsidian', bgHex:'#06080D', borderStyle:'neon_liquid', notifStyle:'expanded',
     titleSp:15, subSp:11,
     glow:true, faceUnlock:true, hideIdle:true, lockBar:true, landscape:false, swipeDismiss:true, hideSensitive:false,
-    musicFf:true, showLyrics:true, popupScroll:true, nothingMode:false, nothing2Mode:false, iphoneMode:false, emeraldGlass:true, menuStyle:6, barEnabled:true, alwaysPill:false, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
+    musicFf:true, showLyrics:true, popupScroll:true, nothingMode:false, nothing2Mode:false, iphoneMode:false, emeraldGlass:true, menuStyle:6, barEnabled:true, alwaysPill:false, pillRedDot:false, pillFaceIcon:true, pillWaveLines:true, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
   };
   let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v43_set')||'{}')) }; } catch { return { ...DEF }; } })();
   const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], popupDrop:[8,90], radius:[8,44], hideSec:[2,10], titleSp:[11,22], subSp:[9,16] };
@@ -1582,6 +1585,9 @@
       if (B.setNothing2Mode) B.setNothing2Mode(!!settings.nothing2Mode);
       if (B.setIphoneMode) B.setIphoneMode(!!settings.iphoneMode);
       if (B.setAlwaysPill) B.setAlwaysPill(!!settings.alwaysPill);
+      if (B.setPillRedDot) B.setPillRedDot(!!settings.pillRedDot);
+      if (B.setPillFaceIcon) B.setPillFaceIcon(!!settings.pillFaceIcon);
+      if (B.setPillWaveLines) B.setPillWaveLines(!!settings.pillWaveLines);
       const darkPill = settings.nothingMode ? false : (settings.iphoneMode ? true : (settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark'));
       if (B.updateOverlayStyleV6) {
         B.updateOverlayStyleV6(
@@ -1849,8 +1855,10 @@
       } else {
         const dc = (settings.nothingMode || settings.nothing2Mode) ? '#ff3b47' : '#5fe2ff';
         const waveOn = (B && B.isIdleWaveAnimating) ? !!B.isIdleWaveAnimating() : (!!st.media.playing || !!st.recOn);
-        l = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${dc}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M4 8V6a2 2 0 0 1 2-2h2M20 8V6a2 2 0 0 0-2-2h-2M4 16v2a2 2 0 0 0 2 2h2M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M9 10v1M15 10v1M9 15c1.2 1.2 4.8 1.2 6 0"/></svg>`;
-        r = `<div class="iwave ${waveOn?'active':''}"><span></span><span></span><span></span></div>`;
+        const dotHtml = settings.pillRedDot ? `<span style="width:10px;height:10px;border-radius:50%;background:#d71921;box-shadow:0 0 8px #d71921;display:inline-block;flex-shrink:0"></span>` : '';
+        const faceHtml = settings.pillFaceIcon ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${dc}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M4 8V6a2 2 0 0 1 2-2h2M20 8V6a2 2 0 0 0-2-2h-2M4 16v2a2 2 0 0 0 2 2h2M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M9 10v1M15 10v1M9 15c1.2 1.2 4.8 1.2 6 0"/></svg>` : '';
+        l = `${dotHtml}${faceHtml}`;
+        r = settings.pillWaveLines ? `<div class="iwave ${waveOn?'active':''}"><span></span><span></span><span></span></div>` : '';
       }
     } else if (st.mode === 'music' && st.media.active) {
       l = `${eqHtml(!st.media.playing)}<span class="c-txt">${esc(st.media.title)}</span>`;
@@ -2728,6 +2736,9 @@
   if (pwInc) pwInc.addEventListener('click', () => { setVal('width', Math.min(240, settings.width + 10)); renderAll(true); vib(6); });
 
   if (B && B.isAlwaysPill) { try { settings.alwaysPill = !!B.isAlwaysPill(); } catch {} }
+  if (B && B.isPillRedDot) { try { settings.pillRedDot = !!B.isPillRedDot(); } catch {} }
+  if (B && B.isPillFaceIcon) { try { settings.pillFaceIcon = !!B.isPillFaceIcon(); } catch {} }
+  if (B && B.isPillWaveLines) { try { settings.pillWaveLines = !!B.isPillWaveLines(); } catch {} }
   if (B && B.isBarEnabled) { try { settings.barEnabled = !!B.isBarEnabled(); } catch {} }
   applySettings();
   window.syncNativeStatus();
