@@ -116,6 +116,19 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.evaluateJavascript("window.syncNativeStatus && window.syncNativeStatus();", null);
         }
+        try {
+            Class<?> adCls = Class.forName("com.nothinglite.dynamicbar.AdManager");
+            adCls.getMethod("onResume", Activity.class).invoke(null, this);
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    protected void onPause() {
+        try {
+            Class<?> adCls = Class.forName("com.nothinglite.dynamicbar.AdManager");
+            adCls.getMethod("onPause").invoke(null);
+        } catch (Throwable ignored) {}
+        super.onPause();
     }
 
     private String getInstalledVersionName() {
@@ -159,6 +172,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        try {
+            Class<?> adCls = Class.forName("com.nothinglite.dynamicbar.AdManager");
+            adCls.getMethod("onDestroy").invoke(null);
+        } catch (Throwable ignored) {}
         stopRecInternal();
         if (player != null) { try { player.release(); } catch (Throwable ignored) {} player = null; }
         super.onDestroy();

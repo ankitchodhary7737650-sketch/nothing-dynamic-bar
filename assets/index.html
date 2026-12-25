@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Nothing Dynamic Bar — AB Studio v1.2</title>
+<title>Nothing Dynamic Bar — AB Studio v1.3</title>
 <style>
   :root {
     --bg: #050608;
@@ -811,7 +811,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.2</span></div>
+        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.3</span></div>
         <div class="brand-sub">by AB Studio</div>
       </div>
     </div>
@@ -1078,10 +1078,6 @@
         <input class="city-input" id="blockedAppsInput" placeholder="e.g. com.instagram.android">
         <button class="mini-act" id="saveBlockedBtn">Save</button>
       </div>
-    </div>
-    <div class="sgroup">
-      <div class="shead"><span>Ad Status (Google AdMob)</span><button class="mini-act" id="reloadAdsBtn">Reload Ads</button></div>
-      <div id="adStatusTxt" style="font-family:var(--font-dot);font-size:10px;color:var(--muted);line-height:1.45;word-break:break-word">Checking AdMob SDK...</div>
     </div>
     <button class="mini-act" id="resetBtn" style="width:100%;padding:9px">Reset Defaults</button>
     </div>
@@ -1961,7 +1957,6 @@
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (tab === 'home' || tab === 'features') renderAll(false);
-    if (tab === 'settings' && B && B.getAdStatus) { try { window.onAdStatus(B.getAdStatus()); } catch {} }
     requestAnimationFrame(updateNavIndicator);
   }
   document.querySelectorAll('#glassNavDock .nav-tab').forEach(b => b.addEventListener('click', () => {
@@ -2348,22 +2343,6 @@
     installUpdateBtn.disabled = true;
     B.downloadAndInstallUpdate(latestUpdate.apkUrl);
   });
-
-  window.onAdStatus = (msg) => {
-    const el = document.getElementById('adStatusTxt');
-    if (el) el.textContent = msg || 'Unavailable';
-  };
-  const reloadAdsBtn = document.getElementById('reloadAdsBtn');
-  if (reloadAdsBtn) {
-    reloadAdsBtn.addEventListener('click', () => {
-      vib(8);
-      window.onAdStatus('Reloading Google AdMob...');
-      if (B && B.reloadAds) B.reloadAds();
-    });
-  }
-  if (B && B.getAdStatus) {
-    try { window.onAdStatus(B.getAdStatus()); } catch {}
-  }
 
   if (B && B.getAppVersion) {
     document.getElementById('appVerLabel').textContent = 'v' + B.getAppVersion();

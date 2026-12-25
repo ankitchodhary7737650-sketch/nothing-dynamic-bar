@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,23 +23,30 @@ import com.google.android.gms.ads.rewardedinterstitial.RewardedInterstitialAdLoa
 
 /**
  * Production Google Mobile Ads SDK manager (compiled by Gradle / GitHub Actions):
- *  - Bottom Banner inside MainActivity (NEVER on floating Dynamic Bar overlay!)
- *  - Interstitial (max 1 every 3 minutes!)
- *  - Rewarded Interstitial (highest payout!)
- *  - Real live status & error diagnostics reported to Settings -> Ad Status
+ *  - Full-width Anchored Adaptive Banner visible across all 5 tabs inside MainActivity
+ *    (Home, Features, Studio, Alerts, Settings) — NEVER on floating Dynamic Bar overlay!
+ *  - Policy-safe auto-reload on every app open/resume (>= 30s throttle)
+ *  - Interstitial (max 1 every 3 minutes)
+ *  - Rewarded Interstitial (highest payout)
+ *  - Zero debug text shown to end users (diagnostics go to Logcat only)
  */
 public final class AdManager {
 
+    private static final String TAG = "NothingAdMob";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final long RESUME_RELOAD_COOLDOWN_MS = 30_000L;
+
     private static InterstitialAd interstitialAd;
     private static RewardedInterstitialAd rewardedInterAd;
     private static AdView bannerView;
+    private static AdSize currentAdSize;
     private static FrameLayout rootRef;
     private static boolean sdkReady = false;
     private static boolean bannerRetryDone = false;
+    private static long lastBannerReqMs = 0L;
     private static long lastInterMs = 0L;
 
-    private static String bannerState = "Initializing...";
+    private static String bannerState = "Init";
     private static String interState = "Init";
     private static String rewardState = "Init";
 
@@ -50,29 +59,27 @@ public final class AdManager {
     private static String errLabel(LoadAdError err) {
         if (err == null) return "Failed";
         int code = err.getCode();
-        if (code == 3) return "No Fill (code 3)";
-        if (code == 2) return "Network Err (2)";
+        if (code == 3) return "No Fill (3)";
+        if (code == 2) return "Network (2)";
         if (code == 1) return "Invalid ID (1)";
-        if (code == 0) return "Internal Err (0)";
+        if (code == 0) return "Internal (0)";
         return "Err (" + code + ")";
     }
 
-    private static void pushStatus(Activity activity) {
-        String s = getStatus();
-        if (activity instanceof MainActivity) {
-            ((MainActivity) activity).onAdStatusChanged(s);
-        }
+    private static AdSize computeAdaptiveSize(Activity activity) {
+        DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+        int widthDp = Math.max(320, Math.round(dm.widthPixels / dm.density));
+        return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(activity, widthDp);
     }
 
-    private static void setWebBottomMargin(Activity activity, FrameLayout container, int dp) {
+    private static void setWebBottomMarginPx(FrameLayout container, int px) {
         if (container == null || container.getChildCount() == 0) return;
         MAIN.post(() -> {
             View first = container.getChildAt(0);
             if (first != null && first.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) first.getLayoutParams();
-                int target = Math.round(dp * activity.getResources().getDisplayMetrics().density);
-                if (flp.bottomMargin != target) {
-                    flp.bottomMargin = target;
+                if (flp.bottomMargin != px) {
+                    flp.bottomMargin = px;
                     first.setLayoutParams(flp);
                 }
             }
@@ -80,16 +87,11 @@ public final class AdManager {
     }
 
     public static void init(Activity activity, FrameLayout rootContainer) {
-        if (!AdConfig.ENABLE_REAL_ADMOB || activity == null) {
-            bannerState = "Disabled";
-            pushStatus(activity);
-            return;
-        }
+        if (!AdConfig.ENABLE_REAL_ADMOB || activity == null) return;
         rootRef = rootContainer;
-        bannerState = "Starting SDK...";
-        pushStatus(activity);
         MobileAds.initialize(activity, status -> {
             sdkReady = true;
+            Log.d(TAG, "MobileAds initialized");
             MAIN.post(() -> {
                 attachBottomBanner(activity, rootContainer);
                 preloadInterstitial(activity);
@@ -98,13 +100,54 @@ public final class AdManager {
         });
     }
 
+    public static void onResume(Activity activity) {
+        if (!AdConfig.ENABLE_REAL_ADMOB || activity == null) return;
+        MAIN.post(() -> {
+            if (bannerView != null) {
+                try { bannerView.resume(); } catch (Throwable ignored) {}
+            }
+            if (!sdkReady) return;
+            long now = System.currentTimeMillis();
+            if ((now - lastBannerReqMs) >= RESUME_RELOAD_COOLDOWN_MS) {
+                lastBannerReqMs = now;
+                bannerRetryDone = false;
+                if (bannerView != null) {
+                    Log.d(TAG, "Auto-reloading banner on app resume");
+                    bannerView.loadAd(new AdRequest.Builder().build());
+                } else if (rootRef != null) {
+                    attachBottomBanner(activity, rootRef);
+                }
+                if (interstitialAd == null) preloadInterstitial(activity);
+                if (rewardedInterAd == null) preloadRewardedInterstitial(activity);
+            }
+        });
+    }
+
+    public static void onPause() {
+        MAIN.post(() -> {
+            if (bannerView != null) {
+                try { bannerView.pause(); } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    public static void onDestroy() {
+        MAIN.post(() -> {
+            if (bannerView != null) {
+                try {
+                    if (rootRef != null) rootRef.removeView(bannerView);
+                    bannerView.destroy();
+                } catch (Throwable ignored) {}
+                bannerView = null;
+            }
+            rootRef = null;
+        });
+    }
+
     public static void reloadAds(Activity activity) {
         if (!AdConfig.ENABLE_REAL_ADMOB || activity == null) return;
         bannerRetryDone = false;
-        bannerState = "Loading...";
-        interState = "Loading";
-        rewardState = "Loading";
-        pushStatus(activity);
+        lastBannerReqMs = System.currentTimeMillis();
         if (!sdkReady) {
             init(activity, rootRef);
             return;
@@ -126,43 +169,48 @@ public final class AdManager {
             try { container.removeView(bannerView); bannerView.destroy(); } catch (Throwable ignored) {}
             bannerView = null;
         }
-        bannerState = "Loading...";
-        pushStatus(activity);
+        currentAdSize = computeAdaptiveSize(activity);
+        lastBannerReqMs = System.currentTimeMillis();
 
         AdView adView = new AdView(activity);
         bannerView = adView;
         adView.setBackgroundColor(Color.TRANSPARENT);
-        adView.setAdSize(AdSize.BANNER);
+        adView.setAdSize(currentAdSize);
         adView.setAdUnitId(AdConfig.BANNER_UNIT_ID);
         adView.setElevation(12f);
+        adView.setVisibility(View.GONE);
         adView.setAdListener(new com.google.android.gms.ads.AdListener() {
             @Override
             public void onAdLoaded() {
-                bannerState = "Loaded ✓";
+                bannerState = "Loaded";
+                Log.d(TAG, "Adaptive banner loaded");
                 adView.setVisibility(View.VISIBLE);
                 adView.bringToFront();
-                setWebBottomMargin(activity, container, 54);
-                pushStatus(activity);
+                int hPx = currentAdSize != null ? currentAdSize.getHeightInPixels(activity)
+                        : Math.round(54f * activity.getResources().getDisplayMetrics().density);
+                setWebBottomMarginPx(container, hPx);
             }
 
             @Override
             public void onAdFailedToLoad(LoadAdError err) {
                 bannerState = errLabel(err);
-                setWebBottomMargin(activity, container, 0);
-                pushStatus(activity);
+                Log.w(TAG, "Banner failed: " + bannerState + " — " + (err != null ? err.getMessage() : ""));
+                adView.setVisibility(View.GONE);
+                setWebBottomMarginPx(container, 0);
                 // One gentle retry only on transient network/internal errors (policy-safe)
                 if (!bannerRetryDone && err != null && (err.getCode() == 2 || err.getCode() == 0)) {
                     bannerRetryDone = true;
                     MAIN.postDelayed(() -> {
                         if (!activity.isFinishing() && bannerView == adView) {
+                            lastBannerReqMs = System.currentTimeMillis();
                             adView.loadAd(new AdRequest.Builder().build());
                         }
-                    }, 25000L);
+                    }, 25_000L);
                 }
             }
         });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         container.addView(adView, lp);
@@ -172,22 +220,20 @@ public final class AdManager {
 
     public static void preloadInterstitial(Activity activity) {
         if (activity == null || activity.isFinishing()) return;
-        interState = "Loading";
-        pushStatus(activity);
         InterstitialAd.load(activity, AdConfig.INTERSTITIAL_UNIT_ID, new AdRequest.Builder().build(),
                 new InterstitialAdLoadCallback() {
                     @Override
                     public void onAdLoaded(InterstitialAd ad) {
                         interstitialAd = ad;
-                        interState = "Ready ✓";
-                        pushStatus(activity);
+                        interState = "Ready";
+                        Log.d(TAG, "Interstitial loaded");
                     }
 
                     @Override
                     public void onAdFailedToLoad(LoadAdError err) {
                         interstitialAd = null;
                         interState = errLabel(err);
-                        pushStatus(activity);
+                        Log.w(TAG, "Interstitial failed: " + interState);
                     }
                 });
     }
@@ -204,22 +250,20 @@ public final class AdManager {
 
     public static void preloadRewardedInterstitial(Activity activity) {
         if (activity == null || activity.isFinishing()) return;
-        rewardState = "Loading";
-        pushStatus(activity);
         RewardedInterstitialAd.load(activity, AdConfig.REWARDED_UNIT_ID, new AdRequest.Builder().build(),
                 new RewardedInterstitialAdLoadCallback() {
                     @Override
                     public void onAdLoaded(RewardedInterstitialAd ad) {
                         rewardedInterAd = ad;
-                        rewardState = "Ready ✓";
-                        pushStatus(activity);
+                        rewardState = "Ready";
+                        Log.d(TAG, "Rewarded Interstitial loaded");
                     }
 
                     @Override
                     public void onAdFailedToLoad(LoadAdError err) {
                         rewardedInterAd = null;
                         rewardState = errLabel(err);
-                        pushStatus(activity);
+                        Log.w(TAG, "Rewarded failed: " + rewardState);
                     }
                 });
     }
