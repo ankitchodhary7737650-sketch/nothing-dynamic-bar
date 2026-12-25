@@ -982,6 +982,38 @@ public class DynamicNotchController {
     private void buildViews() {
         touchWrapper = new FrameLayout(ctx) {
             @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                if (pillRoot == null) {
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                    return;
+                }
+                int wMode = MeasureSpec.getMode(widthMeasureSpec);
+                int wSize = MeasureSpec.getSize(widthMeasureSpec);
+                int hMode = MeasureSpec.getMode(heightMeasureSpec);
+                int hSize = MeasureSpec.getSize(heightMeasureSpec);
+                if (hMode == MeasureSpec.EXACTLY && wMode == MeasureSpec.EXACTLY) {
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                    return;
+                }
+                // Measure pillRoot FIRST so overlay wraps tightly around popup (NEVER expands full-screen!)
+                int pWSpec = MeasureSpec.makeMeasureSpec(wSize, wMode == MeasureSpec.UNSPECIFIED ? MeasureSpec.UNSPECIFIED : wMode);
+                int pHSpec = MeasureSpec.makeMeasureSpec(hSize, hMode == MeasureSpec.EXACTLY ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST);
+                pillRoot.measure(pWSpec, pHSpec);
+                int pw = pillRoot.getMeasuredWidth();
+                int ph = pillRoot.getMeasuredHeight();
+                // Lock mArtBg & auraWave strictly to pillRoot exact pixel bounds (fixes screen-edge border line bug!)
+                int exactW = MeasureSpec.makeMeasureSpec(pw, MeasureSpec.EXACTLY);
+                int exactH = MeasureSpec.makeMeasureSpec(ph, MeasureSpec.EXACTLY);
+                if (mArtBg != null && mArtBg.getVisibility() != View.GONE) {
+                    mArtBg.measure(exactW, exactH);
+                }
+                if (auraWave != null && auraWave.getVisibility() != View.GONE) {
+                    auraWave.measure(exactW, exactH);
+                }
+                setMeasuredDimension(pw, ph);
+            }
+
+            @Override
             public boolean onInterceptTouchEvent(MotionEvent ev) {
                 if (!Prefs.isSwipeDismiss(ctx) || curMode == Mode.HIDDEN || curMode == Mode.ALIGN || seekBarTouching) {
                     return super.onInterceptTouchEvent(ev);
@@ -1970,16 +2002,16 @@ public class DynamicNotchController {
             }
         });
         touchWrapper.addView(mArtBg, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
-        // Neon Liquid Glass dancing wave border wrapping around the entire bar!
+        // Neon Liquid Glass dancing wave border wrapping strictly around the bar (sized by onMeasure)!
         auraWave = new DancingWaveView(ctx, DancingWaveView.MODE_AURA);
         auraWave.setVisibility(View.GONE);
         touchWrapper.addView(auraWave, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         touchWrapper.addView(pillRoot, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         touchWrapper.setOnTouchListener((v, ev) -> {
             switch (ev.getActionMasked()) {
@@ -2433,6 +2465,7 @@ public class DynamicNotchController {
             FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) pillRoot.getLayoutParams();
             fp.width = FrameLayout.LayoutParams.MATCH_PARENT;
             fp.height = hDp > 0 ? dp(hDp) : FrameLayout.LayoutParams.WRAP_CONTENT;
+            fp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
             pillRoot.setLayoutParams(fp);
             if (contentScroll != null && contentScroll.getLayoutParams() instanceof LinearLayout.LayoutParams) {
                 LinearLayout.LayoutParams cslp = (LinearLayout.LayoutParams) contentScroll.getLayoutParams();
