@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Nothing Dynamic Bar — AB Studio v1.6</title>
+<title>Nothing Dynamic Bar — AB Studio v1.7</title>
 <style>
   :root {
     --bg: #050608;
@@ -100,6 +100,141 @@
   }
   .time-row { display: flex; justify-content: space-between; font-family: var(--font-dot); font-size: 8.5px; color: var(--pill-muted); margin-top: 2px; }
   .pfill.neon { background: linear-gradient(90deg, #5fe2ff, #9c4dff, #ff4fd8); }
+
+  /* === NOTHING 2: AUTHENTIC CLEAN NOTHING OS 2.5 / 3.0 MONOCHROME CHALK UI === */
+  [data-nothing2="on"] {
+    --bg: #efefe9;
+    --surface: #f9f9f5;
+    --surface-2: rgba(17, 17, 17, 0.055);
+    --border: rgba(17, 17, 17, 0.13);
+    --text: #111111;
+    --muted: #5b5b56;
+    --cyan: #d71921;
+    --red: #d71921;
+    --green: #16a34a;
+    --pill-glass-top: #0e0f13;
+    --pill-glass-bot: #050608;
+    --pill-fg: #ffffff;
+    --pill-muted: #b5bcc7;
+    --pill-border: rgba(17, 17, 17, 0.24);
+    --pill-chip: rgba(255, 255, 255, 0.12);
+    --glow-c1: transparent;
+    --glow-c2: transparent;
+    --glow-c3: transparent;
+    --menu-accent: #d71921;
+    --menu-accent-soft: rgba(215, 25, 33, 0.12);
+    --menu-bg: rgba(250, 250, 246, 0.94);
+    --menu-border: rgba(17, 17, 17, 0.16);
+    --menu-fg: #111111;
+    --menu-muted: rgba(17, 17, 17, 0.56);
+    --menu-orb-fg: #ffffff;
+  }
+  [data-nothing2="on"] body {
+    background-color: #efefe9;
+    background-image: radial-gradient(rgba(17, 17, 17, 0.12) 0.9px, transparent 0.9px);
+    background-size: 12px 12px;
+  }
+  [data-nothing2="on"] body::before,
+  [data-nothing2="on"] body::after,
+  [data-nothing2="on"] .liquid-halo,
+  [data-nothing2="on"] .pill::before { display: none !important; }
+  [data-nothing2="on"] .glass-card,
+  [data-nothing2="on"] .stage,
+  [data-nothing2="on"] .mode-card,
+  [data-nothing2="on"] .menu-pick-card,
+  [data-nothing2="on"] .anim-card {
+    background: #ffffff !important;
+    border: 1px solid rgba(17, 17, 17, 0.12) !important;
+    box-shadow: 0 2px 10px rgba(17, 17, 17, 0.05) !important;
+  }
+  [data-nothing2="on"] .brand-title,
+  [data-nothing2="on"] .native-head,
+  [data-nothing2="on"] .section-label,
+  [data-nothing2="on"] .mode-name,
+  [data-nothing2="on"] .sval {
+    font-family: 'Roboto Mono', ui-monospace, monospace !important;
+    letter-spacing: 0.11em !important;
+    text-transform: uppercase;
+  }
+  [data-nothing2="on"] .pill {
+    background: #0c0d10 !important;
+    border: 1px solid rgba(17, 17, 17, 0.35) !important;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22) !important;
+    color: #ffffff !important;
+  }
+  [data-nothing2="on"] .pill.hidden-cam {
+    width: var(--bar-width) !important; height: 38px !important; min-height: 38px !important; border-radius: 99px !important;
+  }
+  [data-nothing2="on"] .pill.hidden-cam .compact-view { opacity: 1 !important; pointer-events: auto !important; height: 38px !important; padding: 0 12px !important; }
+  [data-nothing2="on"] .pill.hidden-cam .cam-hole { opacity: 0 !important; }
+  [data-nothing2="on"] .n-btn {
+    background: #f2f2ec !important;
+    border: 1px solid rgba(17, 17, 17, 0.14) !important;
+    color: #111111 !important;
+    border-radius: 99px !important;
+  }
+  [data-nothing2="on"] .n-btn.primary,
+  [data-nothing2="on"] .seg-btn.active,
+  [data-nothing2="on"] .sec-btn.active,
+  [data-nothing2="on"] .pbtn.primary,
+  [data-nothing2="on"] .master-btn.on {
+    background: #111111 !important;
+    color: #ffffff !important;
+    border-color: #111111 !important;
+    box-shadow: none !important;
+  }
+  [data-nothing2="on"] .n-btn.on {
+    background: #d71921 !important;
+    border-color: #d71921 !important;
+    color: #ffffff !important;
+  }
+  [data-nothing2="on"] .style-chip {
+    border-radius: 99px !important;
+    background: #f0f0ea !important;
+    border: 1px solid rgba(17, 17, 17, 0.14) !important;
+    color: #111111 !important;
+    font-size: 9px !important;
+  }
+  [data-nothing2="on"] .style-chip.active {
+    background: #111111 !important;
+    color: #ffffff !important;
+    border-color: #111111 !important;
+  }
+  [data-nothing2="on"] .switch.on { background: #d71921 !important; border-color: #d71921 !important; }
+  [data-nothing2="on"] .switch.on::after { background: #ffffff !important; }
+  [data-nothing2="on"] .mode-card.active,
+  [data-nothing2="on"] .menu-pick-card.active,
+  [data-nothing2="on"] .anim-card.selected {
+    border-color: #d71921 !important;
+    box-shadow: none !important;
+  }
+  [data-nothing2="on"] .glass-nav-dock {
+    background: rgba(250, 250, 246, 0.96) !important;
+    border: 1px solid rgba(17, 17, 17, 0.16) !important;
+    box-shadow: 0 10px 26px rgba(17, 17, 17, 0.12) !important;
+  }
+  [data-nothing2="on"] .glass-nav-dock[data-menu="6"] .nav-tab[data-nav="studio"] .nav-ico-wrap {
+    background: #111111 !important;
+    color: #ffffff !important;
+    border: 2px solid #efefe9 !important;
+    box-shadow: 0 8px 20px rgba(17, 17, 17, 0.25) !important;
+  }
+  [data-nothing2="on"] .glass-nav-dock .nav-tab.active:not([data-nav="studio"]),
+  [data-nothing2="on"] .glass-nav-dock .nav-tab.active:not([data-nav="studio"]) svg {
+    color: #d71921 !important;
+  }
+  [data-nothing2="on"] input[type="range"] { accent-color: #d71921 !important; }
+  [data-nothing2="on"] .nothing2-wm { display: flex !important; }
+  .nothing2-wm { display: none; justify-content: center; padding: 6px 0 2px; }
+
+  /* Live 3-bar Audio-Reactive Wave Animation (only dances on Music / Voice Note / AI Speaking!) */
+  .iwave { display: inline-flex; align-items: center; gap: 3px; height: 18px; }
+  .iwave span { width: 3px; border-radius: 2px; background: #fff; display: inline-block; height: 7px; transition: height 0.15s; }
+  .iwave span:nth-child(2) { height: 14px; }
+  .iwave.active span { animation: idleBounce 0.72s infinite ease-in-out alternate; }
+  .iwave.active span:nth-child(2) { animation-delay: 0.18s; }
+  .iwave.active span:nth-child(3) { animation-delay: 0.36s; }
+  @keyframes idleBounce { 0% { height: 4px; } 100% { height: 17px; } }
 
   /* AUTHENTIC SIGNATURE NOTHING OBSIDIAN + RED GLYPH GLASS MODE (Matches Mockup!) */
   [data-nothing="on"] {
@@ -950,7 +1085,7 @@
         <rect x="45" y="27.5" width="3" height="9" rx="1.5" fill="#fff"/>
       </svg>
       <div>
-        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.6</span></div>
+        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.7</span></div>
         <div class="brand-sub">by AB Studio</div>
       </div>
     </div>
@@ -996,11 +1131,12 @@
         </div>
         <button class="master-btn on" id="masterPowerBtn">ON</button>
       </div>
-      <div class="style-strip" style="grid-template-columns:repeat(4,1fr)">
-        <button class="style-chip" data-style-pick="emerald">Emerald</button>
-        <button class="style-chip" data-style-pick="liquid">Liquid</button>
-        <button class="style-chip" data-style-pick="iphone">iPhone</button>
-        <button class="style-chip" data-style-pick="nothing">NOTHING</button>
+      <div class="style-strip" style="grid-template-columns:repeat(5,1fr);gap:4px">
+        <button class="style-chip" data-style-pick="emerald" style="font-size:9px;padding:7px 2px">Emerald</button>
+        <button class="style-chip" data-style-pick="liquid" style="font-size:9px;padding:7px 2px">Liquid</button>
+        <button class="style-chip" data-style-pick="iphone" style="font-size:9px;padding:7px 2px">iPhone</button>
+        <button class="style-chip" data-style-pick="nothing" style="font-size:9px;padding:7px 2px">Nothing</button>
+        <button class="style-chip" data-style-pick="nothing2" style="font-size:9px;padding:7px 2px">Nothing 2</button>
       </div>
     </div>
 
@@ -1058,6 +1194,9 @@
     <div class="nothing-wordmark" aria-hidden="true">
       <div style="font-family:'Roboto Mono',ui-monospace,monospace;font-size:28px;font-weight:700;letter-spacing:0.42em;color:rgba(255,255,255,0.68);text-shadow:0 0 16px rgba(255,255,255,0.18)">NOTHING</div>
     </div>
+    <div class="nothing2-wm" aria-hidden="true">
+      <div style="font-family:'Roboto Mono',ui-monospace,monospace;font-size:22px;font-weight:700;letter-spacing:0.38em;color:#111111;display:flex;align-items:center;gap:10px"><span style="width:9px;height:9px;border-radius:50%;background:#d71921"></span>NOTHING (2)</div>
+    </div>
   </div>
 
   <!-- === PAGE 2: FEATURES (12 Live Functions — Completely Separate Page!) === -->
@@ -1112,11 +1251,12 @@
     <!-- Full-App Liquid Glass UI Switch Card -->
     <div class="glass-card">
       <div class="native-head"><span>App Interface Style</span></div>
-      <div class="style-strip" style="grid-template-columns:repeat(4,1fr)">
-        <button class="style-chip" data-style-pick="emerald">Emerald</button>
-        <button class="style-chip" data-style-pick="liquid">Liquid</button>
-        <button class="style-chip" data-style-pick="iphone">iPhone</button>
-        <button class="style-chip" data-style-pick="nothing">NOTHING</button>
+      <div class="style-strip" style="grid-template-columns:repeat(5,1fr);gap:4px">
+        <button class="style-chip" data-style-pick="emerald" style="font-size:9px;padding:7px 2px">Emerald</button>
+        <button class="style-chip" data-style-pick="liquid" style="font-size:9px;padding:7px 2px">Liquid</button>
+        <button class="style-chip" data-style-pick="iphone" style="font-size:9px;padding:7px 2px">iPhone</button>
+        <button class="style-chip" data-style-pick="nothing" style="font-size:9px;padding:7px 2px">Nothing</button>
+        <button class="style-chip" data-style-pick="nothing2" style="font-size:9px;padding:7px 2px">Nothing 2</button>
       </div>
       <div class="native-head" style="margin-top:4px"><span>Permanent Menu Style (1 – 6)</span></div>
       <div class="menu-picker-grid" id="menuPickerSettings">
@@ -1224,6 +1364,7 @@
       <div class="trow"><span>Hide Sensitive Content</span><div class="switch" data-toggle="hideSensitive"></div></div>
       <div class="trow"><span>Music -10s / +10s Buttons</span><div class="switch on" data-toggle="musicFf"></div></div>
       <div class="trow"><span>NOTHING Obsidian Red Mode</span><div class="switch" data-toggle="nothingMode"></div></div>
+      <div class="trow"><span>Nothing 2 (Clean OS UI)</span><div class="switch" data-toggle="nothing2Mode"></div></div>
       <div class="trow"><span>Music Live Synced Lyrics</span><div class="switch on" data-toggle="showLyrics"></div></div>
       <div class="trow"><span>Scroll Buttons Inside Small Bar</span><div class="switch on" data-toggle="popupScroll"></div></div>
       <div class="trow"><span>Ring / Vibrate / Silent Popup</span><div class="switch on" data-toggle="sysRinger"></div></div>
@@ -1427,7 +1568,7 @@
     theme:'dark', pillStyle:'obsidian', bgHex:'#06080D', borderStyle:'neon_liquid', notifStyle:'expanded',
     titleSp:15, subSp:11,
     glow:true, faceUnlock:true, hideIdle:true, lockBar:true, landscape:false, swipeDismiss:true, hideSensitive:false,
-    musicFf:true, showLyrics:true, popupScroll:true, nothingMode:false, iphoneMode:false, emeraldGlass:true, menuStyle:6, barEnabled:true, alwaysPill:false, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
+    musicFf:true, showLyrics:true, popupScroll:true, nothingMode:false, nothing2Mode:false, iphoneMode:false, emeraldGlass:true, menuStyle:6, barEnabled:true, alwaysPill:false, sysRinger:true, btPopup:true, chargeAnim:false, haptics:true
   };
   let settings = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem('ndb_v43_set')||'{}')) }; } catch { return { ...DEF }; } })();
   const LIMITS = { width:[40,320], height:[20,64], topDp:[-20,50], xDp:[-60,60], popWidth:[70,100], popupDrop:[8,90], radius:[8,44], hideSec:[2,10], titleSp:[11,22], subSp:[9,16] };
@@ -1437,6 +1578,7 @@
       if (B.setShowLyrics) B.setShowLyrics(!!settings.showLyrics);
       if (B.setPopupScroll) B.setPopupScroll(!!settings.popupScroll);
       if (B.setNothingMode) B.setNothingMode(!!settings.nothingMode);
+      if (B.setNothing2Mode) B.setNothing2Mode(!!settings.nothing2Mode);
       if (B.setIphoneMode) B.setIphoneMode(!!settings.iphoneMode);
       if (B.setAlwaysPill) B.setAlwaysPill(!!settings.alwaysPill);
       const darkPill = settings.nothingMode ? false : (settings.iphoneMode ? true : (settings.pillStyle === 'obsidian' || document.documentElement.getAttribute('data-theme') === 'dark'));
@@ -1501,17 +1643,18 @@
   function applySettings() {
     const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const eff = settings.theme === 'auto' ? (sysDark ? 'dark' : 'light') : settings.theme;
-    root.setAttribute('data-theme', settings.nothingMode ? 'dark' : (settings.iphoneMode ? 'dark' : eff));
+    root.setAttribute('data-theme', settings.nothing2Mode ? 'light' : (settings.nothingMode ? 'dark' : (settings.iphoneMode ? 'dark' : eff)));
     root.setAttribute('data-always-pill', settings.alwaysPill ? 'on' : 'off');
+    root.setAttribute('data-nothing2', settings.nothing2Mode ? 'on' : 'off');
     const apSw = document.getElementById('alwaysPillSwitch');
     const prBar = document.getElementById('pillResizeBar');
     const pSzLbl = document.getElementById('pillSizeLbl');
     if (apSw) apSw.classList.toggle('on', !!settings.alwaysPill);
     if (prBar) prBar.style.display = settings.alwaysPill ? 'flex' : 'none';
     if (pSzLbl) pSzLbl.textContent = `${settings.width}×${settings.height}`;
-    root.setAttribute('data-nothing', settings.nothingMode ? 'on' : 'off');
-    root.setAttribute('data-iphone', !settings.nothingMode && settings.iphoneMode ? 'on' : 'off');
-    root.setAttribute('data-emerald', !settings.nothingMode && !settings.iphoneMode && settings.emeraldGlass ? 'on' : 'off');
+    root.setAttribute('data-nothing', !settings.nothing2Mode && settings.nothingMode ? 'on' : 'off');
+    root.setAttribute('data-iphone', !settings.nothing2Mode && !settings.nothingMode && settings.iphoneMode ? 'on' : 'off');
+    root.setAttribute('data-emerald', !settings.nothing2Mode && !settings.nothingMode && !settings.iphoneMode && settings.emeraldGlass ? 'on' : 'off');
     const mp = document.getElementById('masterPowerBtn');
     const ms = document.getElementById('masterSubTxt');
     if (mp) {
@@ -1523,7 +1666,7 @@
         ? 'Active · Screen OFF me display nahi jalega'
         : 'Dynamic Bar poori tarah BAND hai';
     }
-    const activeStyle = settings.nothingMode ? 'nothing' : (settings.iphoneMode ? 'iphone' : (settings.emeraldGlass ? 'emerald' : 'liquid'));
+    const activeStyle = settings.nothing2Mode ? 'nothing2' : (settings.nothingMode ? 'nothing' : (settings.iphoneMode ? 'iphone' : (settings.emeraldGlass ? 'emerald' : 'liquid')));
     document.querySelectorAll('[data-style-pick]').forEach(b => b.classList.toggle('active', b.dataset.stylePick === activeStyle));
     // Permanent 6-style Glass Menu (stays anchored across EVERY theme!)
     const msVal = Math.max(1, Math.min(6, +(settings.menuStyle || 6)));
@@ -1699,13 +1842,14 @@
 
   function renderCompact() {
     let l = '', r = '';
-    if ((settings.nothingMode || settings.alwaysPill) && !st.expanded && !hasAnyLive()) {
-      if (settings.iphoneMode && !settings.nothingMode) {
+    if ((settings.nothingMode || settings.nothing2Mode || settings.alwaysPill) && !st.expanded && !hasAnyLive()) {
+      if (settings.iphoneMode && !settings.nothingMode && !settings.nothing2Mode) {
         l = ''; r = '';
       } else {
-        const dc = settings.nothingMode ? '#d71921' : '#5fe2ff';
+        const dc = (settings.nothingMode || settings.nothing2Mode) ? '#d71921' : '#5fe2ff';
+        const waveOn = (B && B.isIdleWaveAnimating) ? !!B.isIdleWaveAnimating() : (!!st.media.playing || !!st.recOn);
         l = `<span style="width:10px;height:10px;border-radius:50%;background:${dc};box-shadow:0 0 10px ${dc};display:inline-block;flex-shrink:0"></span>`;
-        r = `<div style="display:flex;align-items:center;gap:3px"><span style="width:3px;height:8px;border-radius:2px;background:#fff;display:inline-block"></span><span style="width:3px;height:15px;border-radius:2px;background:#fff;display:inline-block"></span><span style="width:3px;height:8px;border-radius:2px;background:#fff;display:inline-block"></span></div>`;
+        r = `<div class="iwave ${waveOn?'active':''}"><span></span><span></span><span></span></div>`;
       }
     } else if (st.mode === 'music' && st.media.active) {
       l = `${eqHtml(!st.media.playing)}<span class="c-txt">${esc(st.media.title)}</span>`;
@@ -2055,11 +2199,11 @@
   });
   document.getElementById('nothingTopBtn').addEventListener('click', () => {
     settings.nothingMode = !settings.nothingMode;
-    if (settings.nothingMode) { settings.iphoneMode = false; settings.emeraldGlass = false; }
+    if (settings.nothingMode) { settings.nothing2Mode = false; settings.iphoneMode = false; settings.emeraldGlass = false; }
     vib(12);
     applySettings();
     saveSettings();
-    renderAll();
+    renderAll(true);
   });
   document.getElementById('masterPowerBtn').addEventListener('click', () => {
     settings.barEnabled = !settings.barEnabled;
@@ -2071,13 +2215,14 @@
   });
   document.querySelectorAll('[data-style-pick]').forEach(btn => btn.addEventListener('click', () => {
     const p = btn.dataset.stylePick;
+    settings.nothing2Mode = (p === 'nothing2');
     settings.nothingMode = (p === 'nothing');
     settings.iphoneMode = (p === 'iphone');
     settings.emeraldGlass = (p === 'emerald');
     vib(10);
     applySettings();
     saveSettings();
-    renderAll();
+    renderAll(true);
   }));
   // === 5 SEPARATE DEDICATED PAGES + PERMANENT 6-STYLE GLASS BOTTOM MENU ===
   const NAV_PAGES = {
@@ -2448,7 +2593,13 @@
   }));
   document.querySelectorAll('[data-theme-opt]').forEach(b => b.addEventListener('click', () => { settings.theme=b.dataset.themeOpt; applySettings(); saveSettings(); }));
   document.querySelectorAll('[data-pill-opt]').forEach(b => b.addEventListener('click', () => { settings.pillStyle=b.dataset.pillOpt; applySettings(); saveSettings(); }));
-  document.querySelectorAll('[data-toggle]').forEach(s => s.addEventListener('click', () => { settings[s.dataset.toggle]=!settings[s.dataset.toggle]; applySettings(); saveSettings(); renderAll(); }));
+  document.querySelectorAll('[data-toggle]').forEach(s => s.addEventListener('click', () => {
+    const k = s.dataset.toggle;
+    settings[k] = !settings[k];
+    if (k === 'nothing2Mode' && settings.nothing2Mode) { settings.nothingMode = false; settings.iphoneMode = false; }
+    if (k === 'nothingMode' && settings.nothingMode) { settings.nothing2Mode = false; settings.iphoneMode = false; }
+    applySettings(); saveSettings(); renderAll(true);
+  }));
   document.getElementById('resetBtn').addEventListener('click', () => { settings={...DEF}; applySettings(); saveSettings(); renderAll(); });
 
   // IN-APP DIRECT GITHUB AUTO-UPDATER
@@ -2545,6 +2696,7 @@
   if (B && B.isShowLyrics) { try { settings.showLyrics = !!B.isShowLyrics(); } catch {} }
   if (B && B.isPopupScroll) { try { settings.popupScroll = !!B.isPopupScroll(); } catch {} }
   if (B && B.isNothingMode) { try { settings.nothingMode = !!B.isNothingMode(); } catch {} }
+  if (B && B.isNothing2Mode) { try { settings.nothing2Mode = !!B.isNothing2Mode(); } catch {} }
   if (B && B.isIphoneMode) { try { settings.iphoneMode = !!B.isIphoneMode(); } catch {} }
   // Always-Visible Camera Pill Toggle + Live S/M/L & Width/Height Resize
   const apSwBtn = document.getElementById('alwaysPillSwitch');

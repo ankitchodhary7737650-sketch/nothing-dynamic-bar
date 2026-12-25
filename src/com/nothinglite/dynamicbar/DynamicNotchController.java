@@ -81,6 +81,12 @@ public class DynamicNotchController {
     private FrameLayout touchWrapper;
     private LinearLayout pillRoot, scrollInner, notifBox, nReplyRow, controlsBox, mediaBox, mapBox, timerBox, torchBox, aiBox, btBox, chargeBox, shotBox, alignBox, idlePillBox, faceBox;
     private View idleDot, idleBar1, idleBar2, idleBar3;
+    private ValueAnimator idleWaveAnim;
+    private boolean idleWaveActive = false;
+    private long lastAiSessionMs = 0L;
+    private int idleWaveTick = 0;
+
+    public boolean isIdleWaveActive() { return idleWaveActive; }
     private ScrollView contentScroll;
     private TextView scrollHint;
     private FaceUnlockView faceRing;
@@ -519,6 +525,7 @@ public class DynamicNotchController {
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
             LockBarActivity.dismissInstant();
             lastAiPkg = pkg == null ? "" : pkg;
+            lastAiSessionMs = System.currentTimeMillis();
             String title = (label == null || label.isEmpty()) ? "Gemini Live" : label;
             aiTitle.setText(title);
             aiSub.setText("Listening");
@@ -675,9 +682,123 @@ public class DynamicNotchController {
             } else if (curMode == Mode.TIMER) {
                 updateTimerUi();
             }
+            if ((++idleWaveTick & 1) == 0) {
+                updateIdleWaveState();
+            }
             handler.postDelayed(this, 250);
         }
     };
+
+    /**
+     * Smart real-audio detector for the 3 white bars inside the Always-Show Camera Pill:
+     *  - Music / song playing -> ANIMATE
+     *  - Voice message played -> ANIMATE
+     *  - AI assistant SPEAKING (Gemini Live / ChatGPT audio output) -> ANIMATE
+     *  - User SPEAKING TO AI (mic active during AI session, no assistant audio out) -> STILL!
+     *  - Sending a voice message (mic active outside AI session) -> ANIMATE
+     */
+    private void updateIdleWaveState() {
+        if (idlePillBox == null || curMode != Mode.HIDDEN || !Prefs.isAlwaysPill(ctx)) {
+            setIdleWaveAnimating(false);
+            return;
+        }
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            if (pm != null && !pm.isInteractive()) {
+                setIdleWaveAnimating(false);
+                return;
+            }
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) { setIdleWaveAnimating(false); return; }
+
+            boolean audioOutActive = am.isMusicActive();
+            boolean assistantAudioOut = false;
+            boolean micActive = false;
+
+            if (Build.VERSION.SDK_INT >= 26) {
+                try {
+                    java.util.List<android.media.AudioPlaybackConfiguration> pbs = am.getActivePlaybackConfigurations();
+                    if (pbs != null) {
+                        for (android.media.AudioPlaybackConfiguration cfg : pbs) {
+                            android.media.AudioAttributes attr = cfg.getAudioAttributes();
+                            if (attr == null) continue;
+                            int u = attr.getUsage();
+                            if (u == android.media.AudioAttributes.USAGE_ASSISTANT) {
+                                assistantAudioOut = true;
+                                audioOutActive = true;
+                            } else if (u == android.media.AudioAttributes.USAGE_MEDIA
+                                    || u == android.media.AudioAttributes.USAGE_GAME
+                                    || u == android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION) {
+                                audioOutActive = true;
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {}
+                try {
+                    java.util.List<android.media.AudioRecordingConfiguration> recs = am.getActiveRecordingConfigurations();
+                    micActive = recs != null && !recs.isEmpty();
+                } catch (Throwable ignored) {}
+            }
+
+            long now = System.currentTimeMillis();
+            boolean inAiSession = assistantAudioOut || (lastAiSessionMs > 0L && (now - lastAiSessionMs) < 90_000L);
+            boolean shouldAnimate;
+            if (inAiSession) {
+                // AI Assistant rule: animate ONLY when assistant speaks (output audio), stay STILL when user speaks (mic only)!
+                shouldAnimate = audioOutActive;
+            } else {
+                // Music, voice note playback, OR sending a voice message -> animate!
+                shouldAnimate = audioOutActive || micActive;
+            }
+            setIdleWaveAnimating(shouldAnimate);
+        } catch (Throwable ignored) {
+            setIdleWaveAnimating(false);
+        }
+    }
+
+    private void setIdleWaveAnimating(boolean active) {
+        if (idleWaveActive == active) return;
+        idleWaveActive = active;
+        if (!active) {
+            if (idleWaveAnim != null) { idleWaveAnim.cancel(); idleWaveAnim = null; }
+            resetIdleBarHeights();
+            return;
+        }
+        if (idleWaveAnim != null) idleWaveAnim.cancel();
+        idleWaveAnim = ValueAnimator.ofFloat(0f, (float) (Math.PI * 2.0));
+        idleWaveAnim.setDuration(920L);
+        idleWaveAnim.setRepeatCount(ValueAnimator.INFINITE);
+        idleWaveAnim.setInterpolator(new android.view.animation.LinearInterpolator());
+        idleWaveAnim.addUpdateListener(a -> {
+            if (!idleWaveActive || idlePillBox == null || idlePillBox.getVisibility() != View.VISIBLE) return;
+            float ph = (float) a.getAnimatedValue();
+            int hDp = Math.max(24, Math.min(54, Prefs.getHeightDp(ctx)));
+            int minH = dp(Math.max(4, Math.round(hDp * 0.14f)));
+            int maxH = dp(Math.max(12, Math.round(hDp * 0.50f)));
+            int span = Math.max(4, maxH - minH);
+            applyBarH(idleBar1, minH + Math.round(span * (0.25f + 0.75f * (0.5f + 0.5f * (float) Math.sin(ph * 1.0f)))));
+            applyBarH(idleBar2, minH + Math.round(span * (0.35f + 0.65f * (0.5f + 0.5f * (float) Math.sin(ph * 1.0f + 1.8f)))));
+            applyBarH(idleBar3, minH + Math.round(span * (0.25f + 0.75f * (0.5f + 0.5f * (float) Math.sin(ph * 1.0f + 3.4f)))));
+        });
+        idleWaveAnim.start();
+    }
+
+    private void applyBarH(View v, int hPx) {
+        if (v == null || v.getLayoutParams() == null) return;
+        if (v.getLayoutParams().height != hPx) {
+            v.getLayoutParams().height = hPx;
+            v.requestLayout();
+        }
+    }
+
+    private void resetIdleBarHeights() {
+        int hDp = Math.max(24, Math.min(54, Prefs.getHeightDp(ctx)));
+        int barShort = dp(Math.max(5, Math.min(11, Math.round(hDp * 0.22f))));
+        int barTall = dp(Math.max(10, Math.min(20, Math.round(hDp * 0.42f))));
+        applyBarH(idleBar1, barShort);
+        applyBarH(idleBar2, barTall);
+        applyBarH(idleBar3, barShort);
+    }
 
     private boolean lastHiddenForLandscape = false;
     private void syncOrientationVisibility() {
@@ -752,6 +873,7 @@ public class DynamicNotchController {
     public void detach() {
         if (active == this) active = null;
         handler.removeCallbacksAndMessages(null);
+        if (idleWaveAnim != null) { idleWaveAnim.cancel(); idleWaveAnim = null; }
         if (glowAnim != null) glowAnim.cancel();
         if (widthAnim != null) widthAnim.cancel();
         try { if (shotObserver != null) ctx.getContentResolver().unregisterContentObserver(shotObserver); } catch (Throwable ignored) {}
@@ -2564,12 +2686,13 @@ public class DynamicNotchController {
 
     private void refreshColors(boolean alignGuide) {
         if (pillRoot == null) return;
-        boolean nothingMode = Prefs.isNothingMode(ctx);
-        boolean iphoneMode = !nothingMode && Prefs.isIphoneMode(ctx);
-        boolean dark = nothingMode ? true : (iphoneMode ? true : Prefs.isDarkPill(ctx));
-        boolean glow = !iphoneMode && Prefs.isGlyphEnabled(ctx);
+        boolean nothing2Mode = Prefs.isNothing2Mode(ctx);
+        boolean nothingMode = !nothing2Mode && Prefs.isNothingMode(ctx);
+        boolean iphoneMode = !nothing2Mode && !nothingMode && Prefs.isIphoneMode(ctx);
+        boolean dark = (nothing2Mode && curMode != Mode.HIDDEN) ? false : ((nothingMode || iphoneMode || nothing2Mode) ? true : Prefs.isDarkPill(ctx));
+        boolean glow = !iphoneMode && !nothing2Mode && Prefs.isGlyphEnabled(ctx);
         String bs = Prefs.getBorderStyle(ctx);
-        boolean neonTheme = !nothingMode && !iphoneMode && "neon_liquid".equals(bs);
+        boolean neonTheme = !nothing2Mode && !nothingMode && !iphoneMode && "neon_liquid".equals(bs);
         int radDp = curMode == Mode.POPUP_NOTIF || curMode == Mode.MEDIA || curMode == Mode.CONTROLS || curMode == Mode.MAP || curMode == Mode.TIMER || curMode == Mode.TORCH || curMode == Mode.AI_VOICE || curMode == Mode.BT_DEVICE || curMode == Mode.CHARGE || curMode == Mode.SCREENSHOT
                 ? (iphoneMode ? Math.max(28, Prefs.getPopupRadiusDp(ctx)) : Prefs.getPopupRadiusDp(ctx)) : Prefs.getRadiusDp(ctx);
         int rad = dp(radDp);
@@ -2579,7 +2702,23 @@ public class DynamicNotchController {
         sheenLayer.setCornerRadius(rad);
 
         int alpha = Math.round((Math.max(35, Math.min(95, Prefs.getGlassOpacityPct(ctx))) / 100f) * 255f);
-        if (nothingMode && glassLayer != null) {
+        if (nothing2Mode && curMode != Mode.HIDDEN && nothingBgDrawable != null) {
+            // NOTHING 2 (CLEAN NOTHING OS 2.5/3.0 CHALK-WHITE DOT-GRID POPUP!)
+            nothingBgDrawable.setCornerRadius(rad);
+            nothingBgDrawable.setAlphaPct(Math.max(235, alpha));
+            nothingBgDrawable.setShowRedDot(true);
+            pillRoot.setBackground(nothingBgDrawable);
+            if (mArtBg != null) mArtBg.setVisibility(View.GONE);
+        } else if (nothing2Mode && curMode == Mode.HIDDEN && glassLayer != null) {
+            // Matte black seamless camera pill for Nothing 2 idle state
+            pillRoot.setBackground(glassLayer);
+            outerGlow.setColors(new int[] { 0x00000000, 0x00000000, 0x00000000 });
+            shimmerLayer.setColors(new int[] { 0x00000000, 0x00000000, 0x00000000 });
+            sheenLayer.setColors(new int[] { 0x18FFFFFF, 0x00FFFFFF });
+            glassBody.setColors(new int[] { 0xFF0D0E12, 0xFF060709 });
+            glassBody.setStroke(dp(1), 0x44FFFFFF);
+            if (mArtBg != null) mArtBg.setVisibility(View.GONE);
+        } else if (nothingMode && glassLayer != null) {
             // SIGNATURE NOTHING OS DARK OBSIDIAN GLASS + GLOWING RED GLYPH BORDER!
             pillRoot.setBackground(glassLayer);
             outerGlow.setColors(new int[] { 0x00D71921, 0xA8D71921, 0x00D71921 });
@@ -2617,7 +2756,7 @@ public class DynamicNotchController {
         // Apply authentic 5x7 LED dot-matrix typography when NOTHING mode is ON!
         DotMatrixTextView[] dotViews = { faceTitle, nKicker, nTitle, mKick, mTitle, cLbl, mapTitle, timerTitle, torchTitle, aiTitle, btTitle, chargeTitle, shotTitle };
         for (DotMatrixTextView dtv : dotViews) {
-            if (dtv != null) dtv.setDotMode(nothingMode);
+            if (dtv != null) dtv.setDotMode(nothingMode || nothing2Mode);
         }
         if (miniMapView != null) miniMapView.setNothingMode(nothingMode);
         if (torchSwitchView != null) torchSwitchView.setNothingMode(nothingMode);
@@ -2992,7 +3131,7 @@ public class DynamicNotchController {
         glowAnim.setRepeatCount(ValueAnimator.INFINITE);
         glowAnim.addUpdateListener(a -> {
             shimmerPhase = (float) a.getAnimatedValue();
-            if (outerGlow == null || !Prefs.isGlyphEnabled(ctx) || Prefs.isIphoneMode(ctx) || Prefs.isNothingMode(ctx)) return;
+            if (outerGlow == null || !Prefs.isGlyphEnabled(ctx) || Prefs.isIphoneMode(ctx) || Prefs.isNothingMode(ctx) || Prefs.isNothing2Mode(ctx)) return;
             String bs = Prefs.getBorderStyle(ctx);
             if ("off".equals(bs)) {
                 outerGlow.setColors(new int[] {0,0,0});
