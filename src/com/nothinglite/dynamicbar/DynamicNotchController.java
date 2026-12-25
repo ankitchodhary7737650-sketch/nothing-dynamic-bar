@@ -79,7 +79,8 @@ public class DynamicNotchController {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout touchWrapper;
-    private LinearLayout pillRoot, scrollInner, notifBox, nReplyRow, controlsBox, mediaBox, mapBox, timerBox, torchBox, aiBox, btBox, chargeBox, shotBox, alignBox, faceBox;
+    private LinearLayout pillRoot, scrollInner, notifBox, nReplyRow, controlsBox, mediaBox, mapBox, timerBox, torchBox, aiBox, btBox, chargeBox, shotBox, alignBox, idlePillBox, faceBox;
+    private View idleDot, idleBar1, idleBar2, idleBar3;
     private ScrollView contentScroll;
     private TextView scrollHint;
     private FaceUnlockView faceRing;
@@ -1075,6 +1076,34 @@ public class DynamicNotchController {
         alignBox.addView(alignText);
         alignBox.setVisibility(View.GONE);
         pillRoot.addView(alignBox);
+
+        // 1a) ALWAYS-VISIBLE CAMERA PILL (iPhone Dynamic Island / Nothing Pill — ON/OFF & resizable!)
+        idlePillBox = new LinearLayout(ctx);
+        idlePillBox.setOrientation(LinearLayout.HORIZONTAL);
+        idlePillBox.setGravity(Gravity.CENTER_VERTICAL);
+        idlePillBox.setVisibility(View.GONE);
+        idleDot = new View(ctx);
+        GradientDrawable idBg = new GradientDrawable();
+        idBg.setShape(GradientDrawable.OVAL);
+        idBg.setColor(Color.parseColor("#D71921"));
+        idleDot.setBackground(idBg);
+        idlePillBox.addView(idleDot, new LinearLayout.LayoutParams(dp(9), dp(9)));
+        View idleSpacer = new View(ctx);
+        idlePillBox.addView(idleSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        LinearLayout idleBarsWrap = new LinearLayout(ctx);
+        idleBarsWrap.setOrientation(LinearLayout.HORIZONTAL);
+        idleBarsWrap.setGravity(Gravity.CENTER_VERTICAL);
+        idleBar1 = makeIdleWaveBar(dp(3), dp(7));
+        idleBar2 = makeIdleWaveBar(dp(3), dp(13));
+        idleBar3 = makeIdleWaveBar(dp(3), dp(7));
+        LinearLayout.LayoutParams ib2Lp = new LinearLayout.LayoutParams(dp(3), dp(13));
+        ib2Lp.setMarginStart(dp(3)); ib2Lp.setMarginEnd(dp(3));
+        idleBarsWrap.addView(idleBar1, new LinearLayout.LayoutParams(dp(3), dp(7)));
+        idleBarsWrap.addView(idleBar2, ib2Lp);
+        idleBarsWrap.addView(idleBar3, new LinearLayout.LayoutParams(dp(3), dp(7)));
+        idlePillBox.addView(idleBarsWrap);
+        pillRoot.addView(idlePillBox, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
 
         // 1b) FACE UNLOCK RGB SPINNING RING BOX (slides cleanly right below the camera cutout!)
         faceBox = new LinearLayout(ctx);
@@ -2089,6 +2118,15 @@ public class DynamicNotchController {
         hideToBlankCamera();
     }
 
+    private View makeIdleWaveBar(int w, int h) {
+        View v = new View(ctx);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(Color.WHITE);
+        gd.setCornerRadius(w * 0.5f);
+        v.setBackground(gd);
+        return v;
+    }
+
     private LinearLayout.LayoutParams weighted(int startDp) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
         if (startDp > 0) p.setMarginStart(dp(startDp));
@@ -2305,6 +2343,7 @@ public class DynamicNotchController {
         if (earbudsView != null && next != Mode.BT_DEVICE) earbudsView.stopSpin();
         if (mArtBg != null) mArtBg.setVisibility(!Prefs.isNothingMode(ctx) && !Prefs.isIphoneMode(ctx) && next == Mode.MEDIA && mArtBg.getDrawable() != null ? View.VISIBLE : View.GONE);
         alignBox.setVisibility(next == Mode.ALIGN ? View.VISIBLE : View.GONE);
+        if (idlePillBox != null) idlePillBox.setVisibility(next == Mode.HIDDEN && Prefs.isAlwaysPill(ctx) ? View.VISIBLE : View.GONE);
         faceBox.setVisibility(next == Mode.FACE_UNLOCK ? View.VISIBLE : View.GONE);
 
         boolean nothingMode = Prefs.isNothingMode(ctx);
@@ -2403,18 +2442,57 @@ public class DynamicNotchController {
         if (curMode == Mode.HIDDEN) {
             lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
             lp.x = dp(Prefs.getXOffsetDp(ctx));
-            pillRoot.setPadding(0, 0, 0, 0);
-            // User-controlled Idle Camera Glow / Hide slider (0% = 100% invisible behind camera!)
-            int idlePct = Prefs.getIdleGlowPct(ctx);
-            pillRoot.setAlpha(Prefs.isHideIdle(ctx) ? (idlePct / 100f) : Math.max(0.25f, idlePct / 100f));
-            lp.width = dp(Math.max(72, Prefs.getWidthDp(ctx)));
-            lp.height = dp(Math.max(38, Prefs.getHeightDp(ctx)));
-            lp.y = dp(Prefs.getTopOffsetDp(ctx));
-            FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) pillRoot.getLayoutParams();
-            fp.width = dp(Math.max(34, Math.min(Prefs.getWidthDp(ctx), 52)));
-            fp.height = dp(Math.max(26, Math.min(Prefs.getHeightDp(ctx), 36)));
-            fp.gravity = Gravity.CENTER;
-            pillRoot.setLayoutParams(fp);
+            boolean alwaysPill = Prefs.isAlwaysPill(ctx);
+            if (alwaysPill) {
+                int wDp = Math.max(64, Math.min(240, Prefs.getWidthDp(ctx)));
+                int hDp = Math.max(24, Math.min(54, Prefs.getHeightDp(ctx)));
+                int hPad = dp(Math.max(8, Math.round(hDp * 0.30f)));
+                pillRoot.setPadding(hPad, 0, hPad, 0);
+                pillRoot.setAlpha(1f);
+                lp.width = dp(wDp);
+                lp.height = dp(hDp);
+                lp.y = dp(Prefs.getTopOffsetDp(ctx));
+                FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) pillRoot.getLayoutParams();
+                fp.width = FrameLayout.LayoutParams.MATCH_PARENT;
+                fp.height = FrameLayout.LayoutParams.MATCH_PARENT;
+                fp.gravity = Gravity.CENTER;
+                pillRoot.setLayoutParams(fp);
+                if (idlePillBox != null) {
+                    idlePillBox.setVisibility(View.VISIBLE);
+                    boolean iphoneMode = !Prefs.isNothingMode(ctx) && Prefs.isIphoneMode(ctx);
+                    int dotSz = dp(Math.max(7, Math.min(13, Math.round(hDp * 0.28f))));
+                    if (idleDot != null && idleDot.getLayoutParams() != null) {
+                        idleDot.getLayoutParams().width = dotSz;
+                        idleDot.getLayoutParams().height = dotSz;
+                        idleDot.setVisibility(iphoneMode ? View.INVISIBLE : View.VISIBLE);
+                        GradientDrawable dBg = new GradientDrawable();
+                        dBg.setShape(GradientDrawable.OVAL);
+                        dBg.setColor(Prefs.isNothingMode(ctx) ? Color.parseColor("#D71921") : Color.parseColor("#5FE2FF"));
+                        idleDot.setBackground(dBg);
+                    }
+                    int barW = dp(Math.max(2, Math.min(4, Math.round(hDp * 0.085f))));
+                    int barShort = dp(Math.max(5, Math.min(11, Math.round(hDp * 0.22f))));
+                    int barTall = dp(Math.max(10, Math.min(20, Math.round(hDp * 0.42f))));
+                    if (idleBar1 != null) { idleBar1.getLayoutParams().width = barW; idleBar1.getLayoutParams().height = barShort; idleBar1.setVisibility(iphoneMode ? View.INVISIBLE : View.VISIBLE); }
+                    if (idleBar2 != null) { idleBar2.getLayoutParams().width = barW; idleBar2.getLayoutParams().height = barTall; idleBar2.setVisibility(iphoneMode ? View.INVISIBLE : View.VISIBLE); }
+                    if (idleBar3 != null) { idleBar3.getLayoutParams().width = barW; idleBar3.getLayoutParams().height = barShort; idleBar3.setVisibility(iphoneMode ? View.INVISIBLE : View.VISIBLE); }
+                    idlePillBox.requestLayout();
+                }
+            } else {
+                if (idlePillBox != null) idlePillBox.setVisibility(View.GONE);
+                pillRoot.setPadding(0, 0, 0, 0);
+                // User-controlled Idle Camera Glow / Hide slider (0% = 100% invisible behind camera!)
+                int idlePct = Prefs.getIdleGlowPct(ctx);
+                pillRoot.setAlpha(Prefs.isHideIdle(ctx) ? (idlePct / 100f) : Math.max(0.25f, idlePct / 100f));
+                lp.width = dp(Math.max(72, Prefs.getWidthDp(ctx)));
+                lp.height = dp(Math.max(38, Prefs.getHeightDp(ctx)));
+                lp.y = dp(Prefs.getTopOffsetDp(ctx));
+                FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) pillRoot.getLayoutParams();
+                fp.width = dp(Math.max(34, Math.min(Prefs.getWidthDp(ctx), 52)));
+                fp.height = dp(Math.max(26, Math.min(Prefs.getHeightDp(ctx), 36)));
+                fp.gravity = Gravity.CENTER;
+                pillRoot.setLayoutParams(fp);
+            }
         } else if (curMode == Mode.ALIGN) {
             lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
             lp.x = dp(Prefs.getXOffsetDp(ctx));

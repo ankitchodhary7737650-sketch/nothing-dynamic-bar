@@ -26,6 +26,7 @@ public final class Prefs {
     public static final String KEY_DARK_PILL = "bar_dark_pill";
     public static final String KEY_GLYPH = "bar_liquid_glow";
     public static final String KEY_HIDE_IDLE = "bar_hide_idle";
+    public static final String KEY_ALWAYS_PILL = "bar_always_pill";
     public static final String KEY_AUTO_HIDE_SEC = "bar_auto_hide_sec";
     public static final String KEY_LOCK_BAR = "bar_lock_screen";
 
@@ -92,6 +93,7 @@ public final class Prefs {
     public static boolean isDarkPill(Context ctx) { return get(ctx).getBoolean(KEY_DARK_PILL, true); }
     public static boolean isGlyphEnabled(Context ctx) { return get(ctx).getBoolean(KEY_GLYPH, true); }
     public static boolean isHideIdle(Context ctx) { return get(ctx).getBoolean(KEY_HIDE_IDLE, true); }
+    public static boolean isAlwaysPill(Context ctx) { return get(ctx).getBoolean(KEY_ALWAYS_PILL, false); }
     public static int getAutoHideSec(Context ctx) { return get(ctx).getInt(KEY_AUTO_HIDE_SEC, 3); }
     public static boolean isLockBarEnabled(Context ctx) { return get(ctx).getBoolean(KEY_LOCK_BAR, true); }
 

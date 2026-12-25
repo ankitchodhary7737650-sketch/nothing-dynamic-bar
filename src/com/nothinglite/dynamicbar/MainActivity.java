@@ -698,6 +698,15 @@ public class MainActivity extends Activity {
         public boolean isNothingMode() { return Prefs.isNothingMode(MainActivity.this); }
 
         @JavascriptInterface
+        public boolean isAlwaysPill() { return Prefs.isAlwaysPill(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setAlwaysPill(boolean enabled) {
+            Prefs.get(MainActivity.this).edit().putBoolean(Prefs.KEY_ALWAYS_PILL, enabled).apply();
+            if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);
+        }
+
+        @JavascriptInterface
         public void setNothingMode(boolean enabled) {
             Prefs.get(MainActivity.this).edit().putBoolean(Prefs.KEY_NOTHING_MODE, enabled).apply();
             if (DynamicNotchController.active != null) DynamicNotchController.active.applyInstantStyle(false);
