@@ -525,6 +525,15 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void testWrongFace() {
+            if (DynamicNotchController.active != null) {
+                DynamicNotchController.active.showWrongFaceAnim();
+            } else {
+                Toast.makeText(MainActivity.this, "Pehle Dynamic Bar ON karo", Toast.LENGTH_SHORT).show();
+            }
+        }
+
+        @JavascriptInterface
         public void setUnlockStyle(String style) {
             Prefs.get(MainActivity.this).edit().putString(Prefs.KEY_UNLOCK_STYLE, style == null ? "rgb_ring" : style).apply();
         }

@@ -114,6 +114,18 @@ public class FaceUnlockView extends View {
             return;
         }
 
+        if ("angry_fail".equals(style)) {
+            int red = Color.parseColor("#D71921");
+            // Sharp angry head shake (NO! left-right dampened oscillation)
+            float shake = (float) Math.sin(phase * Math.PI * 10.0) * (1f - 0.55f * phase) * (r * 0.28f);
+            float scx = cx + shake;
+            drawRadialGlow(c, scx, cy, r * 1.28f, Color.argb((int)(115 + 60 * pulse()), 215, 25, 33));
+            ringPaint.setShader(null);
+            ringPaint.setColor(red);
+            c.drawCircle(scx, cy, r * 0.96f, ringPaint);
+            drawAngryFaceBrackets(c, scx, cy, r * 0.88f, red);
+            return;
+        }
         if ("lock_pill".equals(style) || "lock_glow".equals(style)) {
             drawPadlock(c, cx, cy, r, false, "lock_glow".equals(style));
             return;
@@ -214,6 +226,31 @@ public class FaceUnlockView extends View {
         iconPaint.setColor(color);
         c.drawLine(cx - r * 0.36f, cy + r * 0.02f, cx - r * 0.08f, cy + r * 0.30f, iconPaint);
         c.drawLine(cx - r * 0.08f, cy + r * 0.30f, cx + r * 0.38f, cy - r * 0.24f, iconPaint);
+    }
+
+    private void drawAngryFaceBrackets(Canvas c, float cx, float cy, float r, int color) {
+        iconPaint.setColor(color);
+        float b = r * 0.52f;
+        float e = r * 0.21f;
+        // Red corner brackets
+        c.drawLine(cx - b, cy - b + e, cx - b, cy - b, iconPaint);
+        c.drawLine(cx - b, cy - b, cx - b + e, cy - b, iconPaint);
+        c.drawLine(cx + b - e, cy - b, cx + b, cy - b, iconPaint);
+        c.drawLine(cx + b, cy - b, cx + b, cy - b + e, iconPaint);
+        c.drawLine(cx - b, cy + b - e, cx - b, cy + b, iconPaint);
+        c.drawLine(cx - b, cy + b, cx - b + e, cy + b, iconPaint);
+        c.drawLine(cx + b - e, cy + b, cx + b, cy + b, iconPaint);
+        c.drawLine(cx + b, cy + b, cx + b, cy + b - e, iconPaint);
+        // Angry slanted eyebrows ( \  / )
+        c.drawLine(cx - b * 0.56f, cy - b * 0.36f, cx - b * 0.14f, cy - b * 0.16f, iconPaint);
+        c.drawLine(cx + b * 0.56f, cy - b * 0.36f, cx + b * 0.14f, cy - b * 0.16f, iconPaint);
+        // Sharp squinted eyes
+        fillPaint.setShader(null);
+        fillPaint.setColor(color);
+        c.drawCircle(cx - b * 0.36f, cy - b * 0.01f, Math.max(2f, r * 0.085f), fillPaint);
+        c.drawCircle(cx + b * 0.36f, cy - b * 0.01f, Math.max(2f, r * 0.085f), fillPaint);
+        // Angry downward frown mouth
+        c.drawArc(cx - b * 0.40f, cy + b * 0.18f, cx + b * 0.40f, cy + b * 0.62f, 200, 140, false, iconPaint);
     }
 
     private void drawFaceBrackets(Canvas c, float cx, float cy, float r, int color) {

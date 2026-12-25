@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Nothing Dynamic Bar — AB Studio v1.8</title>
+<title>Nothing Dynamic Bar — AB Studio v1.9</title>
 <style>
   :root {
     --bg: #050608;
@@ -1085,7 +1085,7 @@
         <rect x="45" y="27.5" width="3" height="9" rx="1.5" fill="#fff"/>
       </svg>
       <div>
-        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.8</span></div>
+        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.9</span></div>
         <div class="brand-sub">by AB Studio</div>
       </div>
     </div>
@@ -1226,6 +1226,7 @@
         <button class="n-btn" id="openAnimPageBtn">Unlock Styles</button>
         <button class="n-btn" id="testPopupBtn">Alert Preview</button>
         <button class="n-btn" id="testFaceBtn">Unlock Preview</button>
+        <button class="n-btn" id="testWrongFaceBtn" style="border-color:rgba(215,25,33,0.55)">Wrong Face Shake</button>
         <button class="n-btn" id="testMusicBtn">Music Player</button>
         <button class="n-btn" id="testMapBtn">Live Map</button>
         <button class="n-btn" id="testTorchBtn">Flashlight Switch</button>
@@ -2184,6 +2185,11 @@
     saveSettings();
     vib(10);
     if (B && B.testFaceUnlock) B.testFaceUnlock();
+  });
+  document.getElementById('testWrongFaceBtn').addEventListener('click', () => {
+    saveSettings();
+    vib(14);
+    if (B && B.testWrongFace) B.testWrongFace();
   });
   document.getElementById('testMusicBtn').addEventListener('click', () => {
     saveSettings();

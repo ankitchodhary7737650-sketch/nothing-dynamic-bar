@@ -625,6 +625,61 @@ public class DynamicNotchController {
         });
     }
 
+    /** Plays REAL Angry Red Shaking Head ("NO! Wrong Face!") inside Always-Show pill OR as popup when pill is OFF! */
+    public void showWrongFaceAnim() {
+        handler.post(() -> {
+            if (!Prefs.isBarEnabled(ctx) || touchWrapper == null) return;
+            if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            // Double sharp error buzz!
+            try {
+                Vibrator v = (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
+                if (v != null) {
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        v.vibrate(VibrationEffect.createWaveform(new long[]{0, 55, 60, 55}, -1));
+                    } else {
+                        v.vibrate(110);
+                    }
+                }
+            } catch (Throwable ignored) {}
+
+            if (Prefs.isAlwaysPill(ctx) && curMode == Mode.HIDDEN && idlePillBox != null && idleFaceView != null) {
+                handler.removeCallbacks(resetIdleUnlock);
+                idleUnlockActive = true;
+                idleFaceView.setVisibility(View.VISIBLE);
+                if (idleDot != null) idleDot.setVisibility(View.GONE);
+                idleFaceView.setStyle("angry_fail");
+                idleFaceView.setIdleStatic(false);
+                idleFaceView.setUnlocked(false);
+                idleFaceView.startSpin();
+                glassBody.setStroke(dp(2), Color.parseColor("#D71921"));
+                // Also shake the whole pill gently left-right like Nothing OS error shake!
+                pillRoot.animate().cancel();
+                pillRoot.setTranslationX(0f);
+                android.animation.ObjectAnimator shake = android.animation.ObjectAnimator.ofFloat(
+                        pillRoot, "translationX", 0f, -dp(7), dp(7), -dp(5), dp(5), -dp(2), 0f);
+                shake.setDuration(420L);
+                shake.start();
+                handler.postDelayed(resetIdleUnlock, 1750L);
+                return;
+            }
+            if (faceRing == null) return;
+            faceRing.setStyle("angry_fail");
+            faceRing.setIdleStatic(false);
+            faceRing.setUnlocked(false);
+            faceRing.startSpin();
+            faceTitle.setText("WRONG FACE");
+            faceSub.setText("Try again");
+            faceSub.setTextColor(Color.parseColor("#D71921"));
+            setGlowHex("#D71921");
+            hideAtMs = System.currentTimeMillis() + 1650L;
+            switchMode(Mode.FACE_UNLOCK, true);
+            android.animation.ObjectAnimator shake = android.animation.ObjectAnimator.ofFloat(
+                    pillRoot, "translationX", 0f, -dp(9), dp(9), -dp(6), dp(6), 0f);
+            shake.setDuration(440L);
+            shake.start();
+        });
+    }
+
     private void playInPillFaceUnlock(String style) {
         handler.removeCallbacks(resetIdleUnlock);
         idleUnlockActive = true;
