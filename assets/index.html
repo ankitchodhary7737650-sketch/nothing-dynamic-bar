@@ -791,7 +791,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.0</span></div>
+        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.1</span></div>
         <div class="brand-sub">by AB Studio</div>
       </div>
     </div>
@@ -805,6 +805,24 @@
         <span>UPD</span>
       </button>
       <button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button>
+    </div>
+  </div>
+
+  <!-- Direct Update Banner (always visible across all tabs when a new version exists!) -->
+  <div class="glass-card" id="updateCard" style="display:none;border-color:rgba(95,226,255,0.55)">
+    <div class="native-head">
+      <span id="updateTitle">App Update</span>
+      <button class="mini-act" id="closeUpdateBtn">×</button>
+    </div>
+    <div id="updateStatusMsg" style="font-size:12px;color:var(--text);line-height:1.4">Checking GitHub for updates...</div>
+    <div id="updateNotesBox" style="display:none;font-size:10.5px;color:var(--muted);background:var(--surface-2);padding:8px 10px;border-radius:12px;white-space:pre-wrap;max-height:100px;overflow-y:auto"></div>
+    <div id="updateProgWrap" style="display:none">
+      <div class="ptrack" style="margin-top:2px"><div class="pfill" id="updateProgFill" style="width:0%"></div></div>
+      <div id="updateProgTxt" style="font-family:var(--font-dot);font-size:10px;color:var(--cyan);margin-top:4px">0%</div>
+    </div>
+    <div class="native-grid">
+      <button class="n-btn primary" id="installUpdateBtn" style="display:none">Download &amp; Update</button>
+      <button class="n-btn" id="recheckUpdateBtn">Check Now</button>
     </div>
   </div>
 
@@ -839,24 +857,6 @@
             <div class="expanded-view" id="expandedView"></div>
           </div>
         </div>
-      </div>
-    </div>
-
-    <!-- In-App Direct Update Banner -->
-    <div class="glass-card" id="updateCard" style="display:none;border-color:rgba(95,226,255,0.55)">
-      <div class="native-head">
-        <span id="updateTitle">App Update</span>
-        <button class="mini-act" id="closeUpdateBtn">×</button>
-      </div>
-      <div id="updateStatusMsg" style="font-size:12px;color:var(--text);line-height:1.4">Checking GitHub for updates...</div>
-      <div id="updateNotesBox" style="display:none;font-size:10.5px;color:var(--muted);background:var(--surface-2);padding:8px 10px;border-radius:12px;white-space:pre-wrap;max-height:100px;overflow-y:auto"></div>
-      <div id="updateProgWrap" style="display:none">
-        <div class="ptrack" style="margin-top:2px"><div class="pfill" id="updateProgFill" style="width:0%"></div></div>
-        <div id="updateProgTxt" style="font-family:var(--font-dot);font-size:10px;color:var(--cyan);margin-top:4px">0%</div>
-      </div>
-      <div class="native-grid">
-        <button class="n-btn primary" id="installUpdateBtn" style="display:none">Download &amp; Update</button>
-        <button class="n-btn" id="recheckUpdateBtn">Check Now</button>
       </div>
     </div>
 

@@ -36,9 +36,14 @@ public final class RealDataFetcher {
             URL url = new URL(urlStr);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(8000);
-            conn.setRequestProperty("User-Agent", "NothingDynamicBar/2.0");
+            conn.setUseCaches(false);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            conn.setRequestProperty("User-Agent", "NothingDynamicBar/1.1 (AB Studio)");
+            conn.setRequestProperty("Cache-Control", "no-cache");
+            if (urlStr.contains("api.github.com")) {
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+            }
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
                 throw new Exception("HTTP " + code);
@@ -220,14 +225,28 @@ public final class RealDataFetcher {
 
         JSONArray assets = rel.optJSONArray("assets");
         if (assets != null) {
+            String fallbackUrl = "";
+            long fallbackSize = 0L;
             for (int i = 0; i < assets.length(); i++) {
                 JSONObject a = assets.getJSONObject(i);
-                String aname = a.optString("name", "");
-                if (aname.toLowerCase(Locale.US).endsWith(".apk")) {
-                    apkUrl = a.optString("browser_download_url", "");
-                    apkSize = a.optLong("size", 0L);
+                String aname = a.optString("name", "").toLowerCase(Locale.US);
+                if (!aname.endsWith(".apk")) continue;
+                String durl = a.optString("browser_download_url", "");
+                long dsz = a.optLong("size", 0L);
+                // Prefer the official AdMob APK when multiple assets exist!
+                if (aname.contains("admob")) {
+                    apkUrl = durl;
+                    apkSize = dsz;
                     break;
                 }
+                if (fallbackUrl.isEmpty()) {
+                    fallbackUrl = durl;
+                    fallbackSize = dsz;
+                }
+            }
+            if (apkUrl.isEmpty()) {
+                apkUrl = fallbackUrl;
+                apkSize = fallbackSize;
             }
         }
 
