@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Nothing Dynamic Bar — Liquid Glass v3.0</title>
+<title>Nothing Dynamic Bar — AB Studio v1.2</title>
 <style>
   :root {
     --bg: #050608;
@@ -202,7 +202,7 @@
   [data-border-mode="neon_liquid"] body::after { opacity: 0.42 !important; }
   [data-iphone="on"] body::before,
   [data-iphone="on"] body::after { display: none !important; }
-  .glass-card, .stage { box-shadow: 0 4px 20px rgba(0,0,0,0.22); backdrop-filter: blur(18px); }
+  .glass-card, .stage { box-shadow: 0 4px 18px rgba(0,0,0,0.20); }
   .native-head, .section-label { font-family: var(--font-ui); letter-spacing: 0.02em; font-weight: 600; font-size: 11.5px; text-transform: none; }
   .brand-title { font-family: var(--font-ui); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
   .brand-sub { font-family: var(--font-ui); font-size: 10.5px; letter-spacing: 0; }
@@ -243,18 +243,32 @@
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+  button, .switch, .mode-card, .tile, .anim-card, .menu-pick-card, .style-chip,
+  .seg-btn, .sec-btn, .step-btn, .pbtn, .n-btn, .nav-tab, .pill, .icon-btn, .master-btn, .mini-act {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  button:active:not(.nav-tab):not(.pill),
+  .mode-card:active, .menu-pick-card:active, .anim-card:active, .style-chip:active,
+  .seg-btn:active, .sec-btn:active, .mini-act:active, .n-btn:active, .pbtn:active, .master-btn:active {
+    transform: scale(0.95);
+    transition: transform 0.06s ease-out !important;
+  }
+
   html, body {
     margin: 0; padding: 0; font-family: var(--font-ui);
     background: var(--bg); color: var(--text); overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
   }
 
   body::before, body::after {
-    content: ''; position: fixed; border-radius: 50%; filter: blur(70px);
+    content: ''; position: fixed; border-radius: 50%;
     pointer-events: none; z-index: 0; opacity: 0.42;
-    animation: ambientFloat 9s infinite alternate ease-in-out;
+    transform: translateZ(0);
   }
-  body::before { width: 220px; height: 220px; top: -40px; left: -30px; background: radial-gradient(circle, #5fe2ff, transparent 70%); }
-  body::after { width: 240px; height: 240px; top: 80px; right: -50px; background: radial-gradient(circle, #d71921, transparent 70%); animation-delay: 2s; }
+  body::before { width: 280px; height: 280px; top: -70px; left: -60px; background: radial-gradient(circle, rgba(95,226,255,0.45), transparent 68%); }
+  body::after { width: 300px; height: 300px; top: 40px; right: -80px; background: radial-gradient(circle, rgba(215,25,33,0.42), transparent 68%); }
 
   .app {
     position: relative; z-index: 1;
@@ -270,8 +284,9 @@
   .top-actions { display: flex; gap: 6px; }
   .icon-btn {
     width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border);
-    background: var(--surface); backdrop-filter: blur(18px); color: var(--text);
+    background: var(--surface); color: var(--text);
     display: grid; place-items: center; cursor: pointer; font-size: 15px;
+    transition: border-color 0.14s, color 0.14s, transform 0.08s;
   }
   .icon-btn.active { border-color: var(--cyan); color: var(--cyan); }
 
@@ -281,9 +296,9 @@
     display: flex; flex-direction: column; align-items: center;
     padding: 14px 8px 10px; border-radius: 28px;
     background: var(--surface);
-    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
     border: 1px solid var(--border);
-    box-shadow: 0 16px 40px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.22);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.22);
+    contain: layout style;
   }
 
   /* Subtle background status speed layer (behind the expanded popup!) */
@@ -325,8 +340,9 @@
     min-height: 42px;
     border-radius: var(--bar-radius);
     background: linear-gradient(180deg, var(--pill-glass-top), var(--pill-glass-bot));
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    will-change: width, min-height, transform;
     color: var(--pill-fg);
     border: 1px solid var(--pill-border);
     box-shadow:
@@ -459,11 +475,11 @@
   /* Glass Cards */
   .glass-card {
     background: var(--surface);
-    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
     border: 1px solid var(--border);
     border-radius: 24px; padding: 12px;
     display: flex; flex-direction: column; gap: 8px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.18);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.18);
+    contain: layout style;
   }
   .native-head { display: flex; justify-content: space-between; font-family: var(--font-dot); font-size: 10px; letter-spacing: 0.08em; color: var(--muted); }
   .native-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
@@ -477,9 +493,11 @@
   .section-label { display: flex; justify-content: space-between; padding: 2px 4px; font-family: var(--font-dot); font-size: 10px; letter-spacing: 0.1em; color: var(--muted); }
   .mode-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
   .mode-card {
-    border: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(18px);
+    border: 1px solid var(--border); background: var(--surface);
     color: var(--text); border-radius: 18px; padding: 10px 4px;
     display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; position: relative;
+    transition: border-color 0.14s, transform 0.08s;
+    contain: layout style;
   }
   .mode-card.active { border-color: var(--cyan); box-shadow: 0 0 16px rgba(95,226,255,0.28); }
   .mode-card .ldot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
@@ -617,9 +635,9 @@
 
   /* === 5 SEPARATE DEDICATED PAGES (zero Home bleeding!) === */
   .app { padding-bottom: 102px !important; }
-  .tab-page { display: none; flex-direction: column; gap: 11px; animation: pageFade 0.2s ease; }
-  .tab-page.active { display: flex; }
-  @keyframes pageFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .tab-page { display: none; flex-direction: column; gap: 11px; contain: layout style; }
+  .tab-page.active { display: flex; animation: pageFade 0.14s cubic-bezier(0.2, 0.8, 0.2, 1); will-change: opacity, transform; }
+  @keyframes pageFade { from { opacity: 0.4; transform: translate3d(0, 5px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 
   /* === DEEP-EMERALD LIQUID GLASS WHOLE-APP UI (Matches Video-26636.mp4!) === */
   :root {
@@ -650,9 +668,7 @@
   [data-emerald="on"] .glass-card,
   [data-emerald="on"] .stage,
   [data-emerald="on"] .mode-card {
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(160, 255, 240, 0.22) !important;
-    backdrop-filter: blur(22px) saturate(150%) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(160, 255, 240, 0.24) !important;
   }
   [data-iphone="on"] {
     --menu-accent: #0a84ff;
@@ -680,11 +696,13 @@
     border-radius: 32px; z-index: 80;
     background: var(--menu-bg);
     border: 1px solid var(--menu-border);
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
-    box-shadow: 0 14px 36px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.22);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 12px 28px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.22);
     display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
     padding: 0 6px; overflow: visible;
+    transform: translate3d(-50%, 0, 0);
+    will-change: transform;
   }
   [data-nothing="on"] .glass-nav-dock {
     background-image: radial-gradient(rgba(17,17,17,0.12) 0.9px, transparent 0.9px);
@@ -693,7 +711,8 @@
   }
   .nav-indicator {
     position: absolute; pointer-events: none; z-index: 1;
-    transition: left 0.34s cubic-bezier(0.32, 1.25, 0.5, 1), width 0.3s ease, opacity 0.2s;
+    will-change: left, opacity;
+    transition: left 0.24s cubic-bezier(0.25, 1.18, 0.45, 1), opacity 0.16s;
   }
   .nav-tab {
     position: relative; z-index: 2;
@@ -701,7 +720,8 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 3px; height: 100%; cursor: pointer; padding: 0;
     font-family: var(--font-ui); font-size: 9.5px; font-weight: 600;
-    transition: transform 0.28s cubic-bezier(0.32, 1.32, 0.5, 1), color 0.2s;
+    will-change: transform;
+    transition: transform 0.2s cubic-bezier(0.25, 1.25, 0.45, 1), color 0.14s;
   }
   [data-nothing="on"] .nav-tab { font-family: var(--font-dot); letter-spacing: 0.06em; text-transform: uppercase; font-size: 8.5px; }
   .nav-tab.active { color: var(--menu-fg); }
@@ -791,7 +811,7 @@
     <div class="brand">
       <div class="brand-dot"></div>
       <div>
-        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.1</span></div>
+        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.2</span></div>
         <div class="brand-sub">by AB Studio</div>
       </div>
     </div>
@@ -1058,6 +1078,10 @@
         <input class="city-input" id="blockedAppsInput" placeholder="e.g. com.instagram.android">
         <button class="mini-act" id="saveBlockedBtn">Save</button>
       </div>
+    </div>
+    <div class="sgroup">
+      <div class="shead"><span>Ad Status (Google AdMob)</span><button class="mini-act" id="reloadAdsBtn">Reload Ads</button></div>
+      <div id="adStatusTxt" style="font-family:var(--font-dot);font-size:10px;color:var(--muted);line-height:1.45;word-break:break-word">Checking AdMob SDK...</div>
     </div>
     <button class="mini-act" id="resetBtn" style="width:100%;padding:9px">Reset Defaults</button>
     </div>
@@ -1345,7 +1369,7 @@
     const ml = document.getElementById('menuStyleLabel');
     if (ml) ml.textContent = MENU_NAMES[msVal] || '#6 Floating';
     document.querySelectorAll('[data-menu-pick]').forEach(c => c.classList.toggle('active', +c.dataset.menuPick === msVal));
-    if (typeof updateNavIndicator === 'function') setTimeout(updateNavIndicator, 20);
+    if (typeof updateNavIndicator === 'function') requestAnimationFrame(updateNavIndicator);
     root.setAttribute('data-pill-style', settings.pillStyle);
     root.setAttribute('data-border-mode', settings.borderStyle || 'liquid');
     root.style.setProperty('--bar-width', `${Math.max(150, settings.width)}px`);
@@ -1432,13 +1456,13 @@
       st.nav = safeJson(B.getActiveNavJson(), null);
       st.sportNotif = safeJson(B.getSportNotifJson(), null);
       st.notifs = safeJson(B.getNotificationsJson(), []);
-      st.audioDevs = safeJson(B.getAudioOutputsJson(), []);
-      st.recs = safeJson(B.getRecordingsJson(), []);
+      if (st.mode === 'audio' && st.expanded) st.audioDevs = safeJson(B.getAudioOutputsJson(), []);
+      if (st.mode === 'recorder' && st.expanded) st.recs = safeJson(B.getRecordingsJson(), []);
       st.ringer = B.getRingerMode();
       st.vol = B.getVolumePct();
       st.notifOk = B.hasNotifAccess();
       st.overlayOn = B.isOverlayRunning();
-      if (B.getNetSpeed) st.netSpeed = B.getNetSpeed();
+      if (B.getNetSpeed && (activeTab === 'home' || activeTab === 'features')) st.netSpeed = B.getNetSpeed();
       if (!st.weather) { const cw = safeJson(B.getCachedWeatherJson(), null); if (cw && cw.ok) st.weather = cw; }
 
       // Auto pop-up inside app preview when a brand new notification arrives
@@ -1495,6 +1519,19 @@
   const hasAnyLive = () => (st.media.active && st.media.playing) || !!st.call || !!st.delivery || !!st.nav || st.timerRunning || st.recOn;
   const eqHtml = (p) => `<div class="eq ${p?'paused':''}"><span></span><span></span><span></span></div>`;
 
+  let cachedArtKey = '', cachedArtUrl = '';
+  function getCachedArtUrl(m) {
+    if (!m || !m.active || !B || !B.getActiveMediaArtDataUrl) return '';
+    const k = `${m.title||''}|${m.pkg||''}`;
+    if (k !== cachedArtKey) {
+      cachedArtKey = k;
+      try { cachedArtUrl = B.getActiveMediaArtDataUrl() || ''; } catch { cachedArtUrl = ''; }
+    }
+    return cachedArtUrl;
+  }
+
+  let lastCompactSig = '', lastExpandedSig = '', lastGridSig = '', lastNetSig = '', lastModeLbl = '';
+
   function renderCompact() {
     let l = '', r = '';
     if (st.mode === 'music' && st.media.active) {
@@ -1519,12 +1556,18 @@
       l = `<span class="dot"></span><span class="c-txt">${esc(st.mode.toUpperCase())}</span>`;
       r = `<span class="c-sub">LIVE</span>`;
     }
-    compactView.innerHTML = `<div class="c-left">${l}</div><div class="c-right">${r}</div>`;
+    const html = `<div class="c-left">${l}</div><div class="c-right">${r}</div>`;
+    if (html !== lastCompactSig) {
+      lastCompactSig = html;
+      compactView.innerHTML = html;
+    }
   }
 
   const hdr = (k) => `<div class="exp-hdr"><div class="exp-kicker">● ${k}</div><button class="exp-close" data-action="collapse">×</button></div>`;
 
-  function renderExpanded() {
+  function renderExpanded(force) {
+    if (!force && !st.expanded) return;
+    if (!force && document.activeElement && document.activeElement.id === 'volSlider') return;
     let body = '';
     switch (st.mode) {
       case 'notifs':
@@ -1536,8 +1579,7 @@
       case 'music': {
         const m = st.media;
         const pct = (m.active && m.durationSec>0) ? Math.min(100, m.positionSec*100/m.durationSec) : 0;
-        let artUrl = '';
-        if (m.active && B && B.getActiveMediaArtDataUrl) { try { artUrl = B.getActiveMediaArtDataUrl() || ''; } catch {} }
+        const artUrl = getCachedArtUrl(m);
         const specSpans = Array.from({length:20}, (_,i)=>`<span style="animation-delay:${(i*0.09).toFixed(2)}s"></span>`).join('');
         const [l0, l1, l2] = currentLyricLines(m.positionSec || 0);
         const cardStyle = `position:relative;border-radius:18px;overflow:hidden;padding:10px;border:1px solid rgba(156,77,255,0.45);background:linear-gradient(135deg,rgba(28,16,58,0.82),rgba(10,12,28,0.9))`;
@@ -1694,27 +1736,45 @@
           <div class="exp-muted" style="text-align:center">Floating bar popup status bar ki network speed ke upar smoothly khulta hai.</div>`;
         break;
     }
-    expandedView.innerHTML = body;
-    const vs = document.getElementById('volSlider');
-    if (vs) vs.addEventListener('input', e => { st.vol = +e.target.value; if (B) B.setVolumePct(st.vol); });
+    if (force || body !== lastExpandedSig) {
+      lastExpandedSig = body;
+      expandedView.innerHTML = body;
+      const vs = document.getElementById('volSlider');
+      if (vs) vs.addEventListener('input', e => { st.vol = +e.target.value; if (B) B.setVolumePct(st.vol); });
+    }
   }
 
   function renderGrid() {
-    modeGrid.innerHTML = MODES.map(m => {
+    const html = MODES.map(m => {
       const live = (m.id==='music' && st.media.active && st.media.playing) || (m.id==='call' && !!st.call)
         || (m.id==='delivery' && !!st.delivery) || (m.id==='map' && !!st.nav)
         || (m.id==='timer' && st.timerRunning) || (m.id==='recorder' && st.recOn);
       return `<button class="mode-card ${m.id===st.mode?'active':''}" data-mode="${m.id}">${live?'<span class="ldot"></span>':''}${svg(m.icon)}<span class="mode-name">${m.label}</span></button>`;
     }).join('');
+    if (html !== lastGridSig) {
+      lastGridSig = html;
+      modeGrid.innerHTML = html;
+    }
   }
 
-  function renderAll() {
+  function renderAll(force) {
+    if (activeTab !== 'home' && activeTab !== 'features' && !force) return;
     const isHidden = !st.expanded && settings.hideIdle && !hasAnyLive();
     pill.classList.toggle('hidden-cam', isHidden);
     pill.classList.toggle('expanded', st.expanded);
-    document.getElementById('bgNetSpeed').textContent = `↓↑ ${st.netSpeed}`;
-    document.getElementById('activeModeLabel').textContent = st.mode.toUpperCase();
-    renderCompact(); renderExpanded(); renderGrid();
+    const ns = `↓↑ ${st.netSpeed}`;
+    if (ns !== lastNetSig) {
+      lastNetSig = ns;
+      document.getElementById('bgNetSpeed').textContent = ns;
+    }
+    const ml = st.mode.toUpperCase();
+    if (ml !== lastModeLbl) {
+      lastModeLbl = ml;
+      document.getElementById('activeModeLabel').textContent = ml;
+    }
+    renderCompact();
+    if (st.expanded || force) renderExpanded(force);
+    if (activeTab === 'features' || force) renderGrid();
   }
 
   pill.addEventListener('click', (e) => {
@@ -1900,7 +1960,9 @@
       renderAppsList(document.getElementById('appsSearchInput').value);
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
-    setTimeout(updateNavIndicator, 15);
+    if (tab === 'home' || tab === 'features') renderAll(false);
+    if (tab === 'settings' && B && B.getAdStatus) { try { window.onAdStatus(B.getAdStatus()); } catch {} }
+    requestAnimationFrame(updateNavIndicator);
   }
   document.querySelectorAll('#glassNavDock .nav-tab').forEach(b => b.addEventListener('click', () => {
     vib(8);
@@ -2287,6 +2349,22 @@
     B.downloadAndInstallUpdate(latestUpdate.apkUrl);
   });
 
+  window.onAdStatus = (msg) => {
+    const el = document.getElementById('adStatusTxt');
+    if (el) el.textContent = msg || 'Unavailable';
+  };
+  const reloadAdsBtn = document.getElementById('reloadAdsBtn');
+  if (reloadAdsBtn) {
+    reloadAdsBtn.addEventListener('click', () => {
+      vib(8);
+      window.onAdStatus('Reloading Google AdMob...');
+      if (B && B.reloadAds) B.reloadAds();
+    });
+  }
+  if (B && B.getAdStatus) {
+    try { window.onAdStatus(B.getAdStatus()); } catch {}
+  }
+
   if (B && B.getAppVersion) {
     document.getElementById('appVerLabel').textContent = 'v' + B.getAppVersion();
     // Auto-check silently 2 seconds after app opens
@@ -2300,9 +2378,10 @@
     }
     if (st.swRunning) st.swSec++;
     if (st.recOn) { st.recSec++; if (B) { st.amps.shift(); st.amps.push(B.getRecAmplitude()); } }
+    if (activeTab !== 'home' && activeTab !== 'features') return;
     pullReal();
     if (document.activeElement && document.activeElement.id === 'cityInput') return;
-    renderAll();
+    renderAll(false);
   }, 1000);
 
   // Load real saved values from Android SharedPreferences on boot so nothing resets!

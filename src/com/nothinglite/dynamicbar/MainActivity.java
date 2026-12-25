@@ -81,6 +81,7 @@ public class MainActivity extends Activity {
         ws.setTextZoom(100);
 
         webView.setBackgroundColor(0xFF050505);
+        webView.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
         webView.setWebViewClient(new WebViewClient());
         webView.addJavascriptInterface(new NativeBridge(), "AndroidBridge");
         webView.loadUrl("file:///android_asset/index.html");
@@ -206,6 +207,12 @@ public class MainActivity extends Activity {
             recorder = null;
         }
         isRecording = false;
+    }
+
+    public void onAdStatusChanged(String status) {
+        if (status == null) return;
+        String safe = status.replace("\\", "\\\\").replace("'", "\\'");
+        evalJs("window.onAdStatus && window.onAdStatus('" + safe + "');");
     }
 
     private void evalJs(String js) {
@@ -1341,6 +1348,29 @@ public class MainActivity extends Activity {
                             .invoke(null, MainActivity.this, (Runnable) () ->
                                     evalJs("window.onAdRewarded && window.onAdRewarded();"));
                 } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public String getAdStatus() {
+            try {
+                Class<?> adCls = Class.forName("com.nothinglite.dynamicbar.AdManager");
+                Object res = adCls.getMethod("getStatus").invoke(null);
+                return res == null ? "Unavailable" : String.valueOf(res);
+            } catch (Throwable ignored) {
+                return "Local build (no AdMob SDK)";
+            }
+        }
+
+        @JavascriptInterface
+        public void reloadAds() {
+            runOnUiThread(() -> {
+                try {
+                    Class<?> adCls = Class.forName("com.nothinglite.dynamicbar.AdManager");
+                    adCls.getMethod("reloadAds", Activity.class).invoke(null, MainActivity.this);
+                } catch (Throwable ignored) {
+                    onAdStatusChanged("Local build (no AdMob SDK)");
+                }
             });
         }
 
