@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Nothing Dynamic Bar — AB Studio v1.7</title>
+<title>Nothing Dynamic Bar — AB Studio v1.8</title>
 <style>
   :root {
     --bg: #050608;
@@ -1085,7 +1085,7 @@
         <rect x="45" y="27.5" width="3" height="9" rx="1.5" fill="#fff"/>
       </svg>
       <div>
-        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.7</span></div>
+        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.8</span></div>
         <div class="brand-sub">by AB Studio</div>
       </div>
     </div>
@@ -1846,9 +1846,9 @@
       if (settings.iphoneMode && !settings.nothingMode && !settings.nothing2Mode) {
         l = ''; r = '';
       } else {
-        const dc = (settings.nothingMode || settings.nothing2Mode) ? '#d71921' : '#5fe2ff';
+        const dc = (settings.nothingMode || settings.nothing2Mode) ? '#ff3b47' : '#5fe2ff';
         const waveOn = (B && B.isIdleWaveAnimating) ? !!B.isIdleWaveAnimating() : (!!st.media.playing || !!st.recOn);
-        l = `<span style="width:10px;height:10px;border-radius:50%;background:${dc};box-shadow:0 0 10px ${dc};display:inline-block;flex-shrink:0"></span>`;
+        l = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${dc}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M4 8V6a2 2 0 0 1 2-2h2M20 8V6a2 2 0 0 0-2-2h-2M4 16v2a2 2 0 0 0 2 2h2M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M9 10v1M15 10v1M9 15c1.2 1.2 4.8 1.2 6 0"/></svg>`;
         r = `<div class="iwave ${waveOn?'active':''}"><span></span><span></span><span></span></div>`;
       }
     } else if (st.mode === 'music' && st.media.active) {

@@ -39,7 +39,7 @@ public final class RealDataFetcher {
             conn.setUseCaches(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
-            conn.setRequestProperty("User-Agent", "NothingDynamicBar/1.7 (AB Studio)");
+            conn.setRequestProperty("User-Agent", "NothingDynamicBar/1.8 (AB Studio)");
             conn.setRequestProperty("Cache-Control", "no-cache");
             if (urlStr.contains("api.github.com")) {
                 conn.setRequestProperty("Accept", "application/vnd.github+json");

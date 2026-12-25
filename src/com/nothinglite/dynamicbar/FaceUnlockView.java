@@ -40,6 +40,7 @@ public class FaceUnlockView extends View {
     private SweepGradient rgbGradient;
     private float phase = 0f; // 0..1 continuous animation cycle
     private boolean unlocked = false;
+    private boolean idleStatic = false;
     private String style = "rgb_ring";
     private ValueAnimator anim;
 
@@ -57,6 +58,12 @@ public class FaceUnlockView extends View {
 
     public void setStyle(String style) {
         this.style = (style == null || style.isEmpty()) ? "rgb_ring" : style;
+        invalidate();
+    }
+
+    public void setIdleStatic(boolean s) {
+        this.idleStatic = s;
+        if (s) stopSpin();
         invalidate();
     }
 
@@ -82,7 +89,7 @@ public class FaceUnlockView extends View {
         if (anim != null) { anim.cancel(); anim = null; }
     }
 
-    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); startSpin(); }
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); if (!idleStatic) startSpin(); }
     @Override protected void onDetachedFromWindow() { stopSpin(); super.onDetachedFromWindow(); }
 
     private float pulse() {
@@ -100,6 +107,12 @@ public class FaceUnlockView extends View {
         glowPaint.setStrokeWidth(stroke * 2.2f);
         iconPaint.setStrokeWidth(Math.max(2.6f, r * 0.11f));
         oval.set(cx - r, cy - r, cx + r, cy + r);
+
+        if (idleStatic) {
+            // Crisp calm Face ID icon inside the Always-Show Camera Pill (0% CPU when idle!)
+            drawFaceBrackets(c, cx, cy, r * 0.92f, "nothing_red".equals(style) ? Color.parseColor("#FF3B47") : Color.WHITE);
+            return;
+        }
 
         if ("lock_pill".equals(style) || "lock_glow".equals(style)) {
             drawPadlock(c, cx, cy, r, false, "lock_glow".equals(style));

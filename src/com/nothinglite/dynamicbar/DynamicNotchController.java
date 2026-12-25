@@ -81,6 +81,16 @@ public class DynamicNotchController {
     private FrameLayout touchWrapper;
     private LinearLayout pillRoot, scrollInner, notifBox, nReplyRow, controlsBox, mediaBox, mapBox, timerBox, torchBox, aiBox, btBox, chargeBox, shotBox, alignBox, idlePillBox, faceBox;
     private View idleDot, idleBar1, idleBar2, idleBar3;
+    private FaceUnlockView idleFaceView;
+    private boolean idleUnlockActive = false;
+    private final Runnable resetIdleUnlock = () -> {
+        idleUnlockActive = false;
+        if (idleFaceView != null) {
+            idleFaceView.setUnlocked(false);
+            idleFaceView.setIdleStatic(true);
+        }
+        refreshColors(false);
+    };
     private ValueAnimator idleWaveAnim;
     private boolean idleWaveActive = false;
     private long lastAiSessionMs = 0L;
@@ -592,6 +602,11 @@ public class DynamicNotchController {
             LockBarActivity.dismissInstant();
             if (touchWrapper == null || faceRing == null) return;
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            // When Always-Show Camera Pill is ON, animate Face ID -> Green Tick RIGHT INSIDE the pill (zero separate popup!)
+            if (Prefs.isAlwaysPill(ctx) && curMode == Mode.HIDDEN && idlePillBox != null && idleFaceView != null) {
+                playInPillFaceUnlock(s);
+                return;
+            }
             faceRing.setStyle(s);
             faceRing.startSpin();
             faceRing.setUnlocked(false);
@@ -610,6 +625,25 @@ public class DynamicNotchController {
         });
     }
 
+    private void playInPillFaceUnlock(String style) {
+        handler.removeCallbacks(resetIdleUnlock);
+        idleUnlockActive = true;
+        idleFaceView.setVisibility(View.VISIBLE);
+        if (idleDot != null) idleDot.setVisibility(View.GONE);
+        idleFaceView.setStyle(style);
+        idleFaceView.setIdleStatic(false);
+        idleFaceView.setUnlocked(false);
+        idleFaceView.startSpin();
+        glassBody.setStroke(dp(2), Color.parseColor("#38D96C"));
+        handler.postDelayed(() -> {
+            if (idleFaceView != null && idleUnlockActive) {
+                idleFaceView.setUnlocked(true);
+                vib(10);
+            }
+        }, 220L);
+        handler.postDelayed(resetIdleUnlock, 1700L);
+    }
+
     /** Plays user's selected Unlock style right below the camera cutout! */
     public void showFaceUnlockAnim() {
         showUnlockStyle(Prefs.getUnlockStyle(ctx));
@@ -620,6 +654,10 @@ public class DynamicNotchController {
         handler.post(() -> {
             if (touchWrapper == null || faceRing == null) return;
             if (isLandscape() && !Prefs.isShowLandscape(ctx)) return;
+            if (Prefs.isAlwaysPill(ctx) && !s.startsWith("lock_") && curMode == Mode.HIDDEN && idlePillBox != null && idleFaceView != null) {
+                playInPillFaceUnlock(s);
+                return;
+            }
             faceRing.setStyle(s);
             faceRing.startSpin();
             boolean instantGreen = "check_glow".equals(s) || "pill_unlocked".equals(s);
@@ -761,6 +799,8 @@ public class DynamicNotchController {
         idleWaveActive = active;
         if (!active) {
             if (idleWaveAnim != null) { idleWaveAnim.cancel(); idleWaveAnim = null; }
+        handler.removeCallbacks(resetIdleUnlock);
+        if (idleFaceView != null) idleFaceView.stopSpin();
             resetIdleBarHeights();
             return;
         }
@@ -874,6 +914,8 @@ public class DynamicNotchController {
         if (active == this) active = null;
         handler.removeCallbacksAndMessages(null);
         if (idleWaveAnim != null) { idleWaveAnim.cancel(); idleWaveAnim = null; }
+        handler.removeCallbacks(resetIdleUnlock);
+        if (idleFaceView != null) idleFaceView.stopSpin();
         if (glowAnim != null) glowAnim.cancel();
         if (widthAnim != null) widthAnim.cancel();
         try { if (shotObserver != null) ctx.getContentResolver().unregisterContentObserver(shotObserver); } catch (Throwable ignored) {}
@@ -1209,7 +1251,13 @@ public class DynamicNotchController {
         idBg.setShape(GradientDrawable.OVAL);
         idBg.setColor(Color.parseColor("#D71921"));
         idleDot.setBackground(idBg);
+        idleDot.setVisibility(View.GONE);
         idlePillBox.addView(idleDot, new LinearLayout.LayoutParams(dp(9), dp(9)));
+        // Crisp Face ID badge inside Always-Show Camera Pill (turns into glowing Green Tick on unlock!)
+        idleFaceView = new FaceUnlockView(ctx);
+        idleFaceView.setIdleStatic(true);
+        idleFaceView.setStyle(Prefs.isNothingMode(ctx) ? "nothing_red" : "rgb_ring");
+        idlePillBox.addView(idleFaceView, new LinearLayout.LayoutParams(dp(22), dp(22)));
         View idleSpacer = new View(ctx);
         idlePillBox.addView(idleSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
         LinearLayout idleBarsWrap = new LinearLayout(ctx);
@@ -2583,15 +2631,17 @@ public class DynamicNotchController {
                     idlePillBox.setVisibility(View.VISIBLE);
                     boolean iphoneMode = !Prefs.isNothingMode(ctx) && Prefs.isIphoneMode(ctx);
                     int dotSz = dp(Math.max(7, Math.min(13, Math.round(hDp * 0.28f))));
-                    if (idleDot != null && idleDot.getLayoutParams() != null) {
-                        idleDot.getLayoutParams().width = dotSz;
-                        idleDot.getLayoutParams().height = dotSz;
-                        idleDot.setVisibility(iphoneMode ? View.INVISIBLE : View.VISIBLE);
-                        GradientDrawable dBg = new GradientDrawable();
-                        dBg.setShape(GradientDrawable.OVAL);
-                        dBg.setColor(Prefs.isNothingMode(ctx) ? Color.parseColor("#D71921") : Color.parseColor("#5FE2FF"));
-                        idleDot.setBackground(dBg);
+                    if (idleFaceView != null && idleFaceView.getLayoutParams() != null) {
+                        int fSz = dp(Math.max(16, Math.min(30, Math.round(hDp * 0.64f))));
+                        idleFaceView.getLayoutParams().width = fSz;
+                        idleFaceView.getLayoutParams().height = fSz;
+                        idleFaceView.setVisibility(iphoneMode ? View.INVISIBLE : View.VISIBLE);
+                        if (!idleUnlockActive) {
+                            idleFaceView.setStyle(Prefs.isNothingMode(ctx) || Prefs.isNothing2Mode(ctx) ? "nothing_red" : "rgb_ring");
+                            idleFaceView.setIdleStatic(true);
+                        }
                     }
+                    if (idleDot != null) idleDot.setVisibility(View.GONE);
                     int barW = dp(Math.max(2, Math.min(4, Math.round(hDp * 0.085f))));
                     int barShort = dp(Math.max(5, Math.min(11, Math.round(hDp * 0.22f))));
                     int barTall = dp(Math.max(10, Math.min(20, Math.round(hDp * 0.42f))));
