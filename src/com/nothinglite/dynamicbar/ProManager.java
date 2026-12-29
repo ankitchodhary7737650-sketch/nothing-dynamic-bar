@@ -21,7 +21,11 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
 import java.security.MessageDigest;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.security.spec.X509EncodedKeySpec;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -38,6 +42,8 @@ public final class ProManager {
     private static final String HASH_SALT = "NDB-PRO-ABSTUDIO-v1|";
     private static final String ID_SALT = "NDB-ID-v1|";
     private static final String REGISTRY_URL = "https://ankitchodhary7737650-sketch.github.io/ndb-pro.json";
+    // X.509 EC P-256 PUBLIC KEY ONLY (mathematically impossible to forge keys from this!)
+    private static final String EC_PUB_B64 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE0aTmS1lle4cXxy81DITYSdQndLN55ZJVobjPXNMCkd1Ri21VbFi/q/7q6rQmVCW5kY/Ra+DrUhQXwjM4ZCsvdg==";
 
     private ProManager() {}
 
@@ -111,6 +117,52 @@ public final class ProManager {
                 .apply();
     }
 
+    public static String activateWithKey(Context ctx, String rawKey) {
+        if (ctx == null || rawKey == null) return getStatusJson(ctx, false, false, "Activation key khali hai");
+        String k = rawKey.trim();
+        if (!k.startsWith("ABPRO-")) {
+            return getStatusJson(ctx, false, false, "Galat key format (ABPRO-... se start honi chahiye)");
+        }
+        try {
+            String tok = k.substring(6).replaceAll("\\s+", "");
+            byte[] decoded = Base64.decode(tok, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            String payload = new String(decoded, StandardCharsets.UTF_8);
+            String[] parts = payload.split("\\|", 4);
+            if (parts.length != 4) {
+                return getStatusJson(ctx, false, false, "Invalid activation key");
+            }
+            String inv = parts[0];
+            int amt = Integer.parseInt(parts[1]);
+            String dt = parts[2];
+            byte[] sigBytes = Base64.decode(parts[3], Base64.DEFAULT);
+
+            String devId = getDeviceId(ctx).toUpperCase(Locale.US);
+            String signedMsg = "NDBPRO1|" + devId + "|" + inv + "|" + amt + "|" + dt;
+            PublicKey pub = KeyFactory.getInstance("EC")
+                    .generatePublic(new X509EncodedKeySpec(Base64.decode(EC_PUB_B64, Base64.DEFAULT)));
+            Signature sig = Signature.getInstance("SHA256withECDSA");
+            sig.initVerify(pub);
+            sig.update(signedMsg.getBytes(StandardCharsets.UTF_8));
+            if (!sig.verify(sigBytes)) {
+                return getStatusJson(ctx, false, false, "Yeh key is phone (" + devId + ") ke liye nahi hai!");
+            }
+
+            String plan = amt >= 29 ? "Lifetime PRO" : "Developer Support";
+            ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean("pro_unlocked", true)
+                    .putBoolean("pro_offline_key", true)
+                    .putString("pro_inv", inv)
+                    .putInt("pro_amt", amt)
+                    .putString("pro_dt", dt)
+                    .putString("pro_plan", plan)
+                    .putBoolean("unseen_bill", true)
+                    .apply();
+            return getStatusJson(ctx, true, false, "Lifetime PRO Unlocked! ✓");
+        } catch (Throwable e) {
+            return getStatusJson(ctx, false, false, "Key verify nahi hui — dobara sahi key paste karein");
+        }
+    }
+
     public static void syncAsync(Context ctx, SyncCallback cb) {
         final Context appCtx = ctx.getApplicationContext();
         new Thread(() -> {
@@ -122,7 +174,7 @@ public final class ProManager {
                 conn.setConnectTimeout(6000);
                 conn.setReadTimeout(6000);
                 conn.setUseCaches(false);
-                conn.setRequestProperty("User-Agent", "NothingDynamicBar/1.12");
+                conn.setRequestProperty("User-Agent", "NothingDynamicBar/1.13");
                 int code = conn.getResponseCode();
                 if (code < 200 || code >= 300) {
                     conn.disconnect();
@@ -181,10 +233,12 @@ public final class ProManager {
                     ed.apply();
                     msg = "Lifetime PRO Active ✓";
                 } else {
-                    if (wasPro) {
+                    if (wasPro && !sp.getBoolean("pro_offline_key", false)) {
                         sp.edit().putBoolean("pro_unlocked", false).apply();
                     }
-                    msg = "Approval pending — QR pay karke request bhejein";
+                    msg = sp.getBoolean("pro_offline_key", false)
+                            ? "Lifetime PRO Active ✓"
+                            : "QR pay karke WhatsApp par Activation Key lein";
                 }
                 if (cb != null) cb.onResult(getStatusJson(appCtx, justApproved, true, msg));
             } catch (Throwable e) {

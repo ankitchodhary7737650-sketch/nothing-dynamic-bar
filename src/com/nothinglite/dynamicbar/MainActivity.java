@@ -1487,6 +1487,32 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String activateProKey(String key) {
+            String json = ProManager.activateWithKey(MainActivity.this, key);
+            if (ProManager.isPro(MainActivity.this)) {
+                runOnUiThread(() -> {
+                    try {
+                        Class<?> adCls = Class.forName("com.nothinglite.dynamicbar.AdManager");
+                        adCls.getMethod("hideAllAds").invoke(null);
+                    } catch (Throwable ignored) {}
+                });
+            }
+            return json;
+        }
+
+        @JavascriptInterface
+        public String getClipboardText() {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+                    CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this);
+                    return cs == null ? "" : cs.toString().trim();
+                }
+            } catch (Throwable ignored) {}
+            return "";
+        }
+
+        @JavascriptInterface
         public void syncProStatus() {
             syncProLicenseSilently();
         }

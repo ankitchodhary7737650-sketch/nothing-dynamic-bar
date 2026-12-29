@@ -1157,7 +1157,7 @@
         <rect x="45" y="27.5" width="3" height="9" rx="1.5" fill="#fff"/>
       </svg>
       <div>
-        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.12</span></div>
+        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.13</span></div>
         <div class="brand-sub">by AB Studio</div>
       </div>
     </div>
@@ -1643,10 +1643,18 @@
         <button class="pro-cta wa" id="sendProWaBtn">Send Approval Request on WhatsApp →</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
           <button class="pro-cta ghost" id="sendProMailBtn" style="font-size:11px;padding:9px">Email Backup</button>
-          <button class="pro-cta ghost" id="checkProNowBtn" style="font-size:11px;padding:9px">Check PRO Status</button>
+          <button class="pro-cta ghost" id="checkProNowBtn" style="font-size:11px;padding:9px">Check Status</button>
+        </div>
+        <div style="border-top:1px dashed rgba(255,255,255,0.16);padding-top:9px;margin-top:2px;display:flex;flex-direction:column;gap:7px">
+          <div style="font-size:10.5px;color:#e5e7eb;text-align:center;font-weight:700">Step 3: WhatsApp par mili Activation Key yahan paste karein</div>
+          <input class="pro-inp" id="proKeyInp" type="text" placeholder="ABPRO-..." style="font-family:monospace;font-size:11px">
+          <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:7px">
+            <button class="pro-cta ghost" id="pasteProKeyBtn" style="font-size:11.5px;padding:9px">Paste Key</button>
+            <button class="pro-cta" id="activateProKeyBtn" style="font-size:11.5px;padding:9px">Activate PRO ✓</button>
+          </div>
         </div>
         <div id="proCheckMsg" style="font-size:10.5px;color:#9ca3af;text-align:center">
-          Approve hote hi is phone par PRO automatically unlock ho jayega aur Official Bill ban kar aa jayega!
+          Key activate hote hi is phone par PRO instantly unlock ho jayega aur Official Bill ban kar aa jayega!
         </div>
       </div>
     </div>
@@ -3117,6 +3125,32 @@
   document.getElementById('checkProNowBtn').addEventListener('click', () => {
     document.getElementById('proCheckMsg').textContent = 'Checking approval status...';
     if (B && B.syncProStatus) B.syncProStatus();
+  });
+  document.getElementById('pasteProKeyBtn').addEventListener('click', () => {
+    if (B && B.getClipboardText) {
+      const txt = (B.getClipboardText() || '').trim();
+      const m = txt.match(/ABPRO-[A-Za-z0-9_-]+/);
+      document.getElementById('proKeyInp').value = m ? m[0] : txt;
+      document.getElementById('proCheckMsg').textContent = m ? 'Key pasted ✓ — ab "Activate PRO" dabayein!' : 'Clipboard mein ABPRO-... key nahi mili';
+    }
+  });
+  document.getElementById('activateProKeyBtn').addEventListener('click', () => {
+    const raw = (document.getElementById('proKeyInp').value || '').trim();
+    const m = raw.match(/ABPRO-[A-Za-z0-9_-]+/);
+    const k = m ? m[0] : raw;
+    if (!k) { document.getElementById('proCheckMsg').textContent = 'Pehle Activation Key paste karein!'; return; }
+    if (B && B.activateProKey) {
+      try {
+        const res = JSON.parse(B.activateProKey(k) || '{}');
+        document.getElementById('proCheckMsg').textContent = res.msg || '';
+        if (res.isPro) {
+          document.getElementById('proModal').classList.remove('open');
+          window.onProStatus(res);
+        }
+      } catch {
+        document.getElementById('proCheckMsg').textContent = 'Key verify error';
+      }
+    }
   });
 
   function buildProRequestText() {
