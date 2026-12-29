@@ -1057,6 +1057,78 @@
     width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
     background: var(--menu-accent); color: var(--menu-orb-fg); font-size: 11px; font-weight: 800;
   }
+  /* === AB STUDIO LIFETIME PRO, SUPPORT & OFFICIAL DIGITAL BILL === */
+  .pro-tag {
+    display: inline-block; font-size: 7.5px; font-weight: 800; letter-spacing: 0.08em;
+    padding: 1.5px 5px; border-radius: 99px; background: #d71921; color: #fff;
+    margin-left: 3px; vertical-align: middle; line-height: 1.2;
+  }
+  .pro-tag.ok { background: #22c55e; color: #04130a; }
+  .pro-overlay {
+    position: fixed; inset: 0; z-index: 950; display: none; align-items: flex-end; justify-content: center;
+    background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    padding: 10px;
+  }
+  .pro-overlay.open { display: flex; }
+  .pro-sheet {
+    width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto;
+    background: linear-gradient(180deg, #111319 0%, #07080b 100%);
+    border: 1px solid rgba(255,255,255,0.16); border-top: 2px solid #d71921;
+    border-radius: 26px; padding: 16px; display: flex; flex-direction: column; gap: 11px;
+    color: #fff; box-shadow: 0 -10px 44px rgba(0,0,0,0.8);
+  }
+  .pro-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: rgba(255,255,255,0.06); padding: 4px; border-radius: 99px; }
+  .pro-tab {
+    border: 0; border-radius: 99px; padding: 8px 6px; font-size: 11.5px; font-weight: 700;
+    background: transparent; color: rgba(255,255,255,0.65); cursor: pointer;
+  }
+  .pro-tab.active { background: #d71921; color: #fff; box-shadow: 0 4px 14px rgba(215,25,33,0.45); }
+  .pro-qr-wrap {
+    background: #ffffff; border-radius: 18px; padding: 10px; text-align: center;
+    max-width: 225px; margin: 0 auto; box-shadow: 0 8px 26px rgba(0,0,0,0.45);
+  }
+  .pro-qr-wrap img { width: 100%; height: auto; display: block; border-radius: 10px; }
+  .pro-id-box {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: rgba(255,255,255,0.06); border: 1px dashed rgba(215,25,33,0.65);
+    border-radius: 14px; padding: 9px 12px;
+  }
+  .pro-id-val { font-family: monospace; font-size: 14.5px; font-weight: 800; letter-spacing: 0.08em; color: #fff; }
+  .pro-perks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 10.5px; color: #e5e7eb; }
+  .pro-perk { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); border-radius: 12px; padding: 7px 9px; }
+  .pro-inp {
+    width: 100%; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px; padding: 10px 12px; color: #fff; font-size: 13px; outline: none;
+  }
+  .pro-inp:focus { border-color: #d71921; }
+  .amt-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .amt-chip {
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #fff;
+    border-radius: 14px; padding: 10px 4px; font-size: 13px; font-weight: 800; cursor: pointer;
+  }
+  .amt-chip.active { background: #d71921; border-color: #d71921; box-shadow: 0 0 14px rgba(215,25,33,0.45); }
+  .pro-cta {
+    width: 100%; border: 0; border-radius: 14px; padding: 11px 12px; font-size: 12.5px; font-weight: 800;
+    cursor: pointer; background: #d71921; color: #fff;
+  }
+  .pro-cta.wa { background: #1ea952; color: #fff; }
+  .pro-cta.ghost { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #fff; }
+  /* Official Digital Receipt */
+  .bill-card {
+    background: linear-gradient(160deg, #101218 0%, #07080b 100%);
+    border: 1.5px solid rgba(255,255,255,0.22); border-top: 4px solid #d71921;
+    border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 8px;
+    position: relative; overflow: hidden;
+  }
+  .bill-stamp {
+    position: absolute; top: 14px; right: 14px; padding: 4px 10px; border-radius: 99px;
+    border: 1.5px solid #22c55e; background: rgba(34,197,94,0.16); color: #4ade80;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.1em;
+  }
+  .bill-row { display: flex; justify-content: space-between; font-size: 11.5px; gap: 8px; border-bottom: 1px dashed rgba(255,255,255,0.12); padding-bottom: 5px; }
+  .bill-row span:first-child { color: rgba(255,255,255,0.58); }
+  .bill-row span:last-child { color: #fff; font-weight: 700; text-align: right; font-family: monospace; }
+  .pro-mode-lock { position: absolute; top: 5px; right: 5px; font-size: 7.5px; font-weight: 800; background: #d71921; color: #fff; padding: 1.5px 4.5px; border-radius: 99px; }
 </style>
 </head>
 <body>
@@ -1085,11 +1157,14 @@
         <rect x="45" y="27.5" width="3" height="9" rx="1.5" fill="#fff"/>
       </svg>
       <div>
-        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.11</span></div>
+        <div class="brand-title">Dynamic Bar <span style="opacity:0.55;font-weight:500;font-size:12px" id="appVerLabel">v1.12</span></div>
         <div class="brand-sub">by AB Studio</div>
       </div>
     </div>
     <div class="top-actions">
+      <button class="icon-btn" id="proTopBtn" aria-label="PRO" style="width:auto;padding:0 9px;border-radius:99px;font-family:var(--font-dot);font-size:9.5px;font-weight:800;gap:4px;display:flex;align-items:center;border-color:rgba(215,25,33,0.75);color:#fff">
+        <span id="proTopTxt">PRO ₹29</span>
+      </button>
       <button class="icon-btn" id="nothingTopBtn" aria-label="Nothing Mode" style="width:auto;padding:0 9px;border-radius:99px;font-family:var(--font-dot);font-size:9.5px;font-weight:700;gap:4px;display:flex;align-items:center">
         <span class="dot-txt-badge"></span>
         <span>NOTHING</span>
@@ -1136,7 +1211,7 @@
         <button class="style-chip" data-style-pick="liquid" style="font-size:9px;padding:7px 2px">Liquid</button>
         <button class="style-chip" data-style-pick="iphone" style="font-size:9px;padding:7px 2px">iPhone</button>
         <button class="style-chip" data-style-pick="nothing" style="font-size:9px;padding:7px 2px">Nothing</button>
-        <button class="style-chip" data-style-pick="nothing2" style="font-size:9px;padding:7px 2px">Nothing 2</button>
+        <button class="style-chip" data-style-pick="nothing2" style="font-size:9px;padding:7px 2px">Nothing 2<span class="pro-tag" data-pro-hide>PRO</span></button>
       </div>
     </div>
 
@@ -1249,6 +1324,22 @@
 
   <!-- === PAGE 5: SETTINGS (100% Separate Settings Page — ZERO Home cards visible!) === -->
   <div class="tab-page" id="pageSettings">
+    <!-- AB Studio Lifetime PRO & Developer Support Card -->
+    <div class="glass-card" id="proSettingsCard" style="border-color:rgba(215,25,33,0.55);gap:8px">
+      <div class="native-head">
+        <span id="proCardTitle">Nothing Dynamic Bar PRO</span>
+        <span class="pro-tag" id="proCardBadge">₹29 LIFETIME</span>
+      </div>
+      <div style="font-size:11px;color:var(--muted);line-height:1.4" id="proCardSub">
+        No Ads · All Face-Unlock Pro Styles · Live Sports Scores · Nothing 2 Clean OS Theme — Ek baar pay, Lifetime unlock!
+      </div>
+      <div class="native-grid">
+        <button class="n-btn primary" id="openProBtn" style="background:#d71921;border-color:#d71921;color:#fff">Unlock PRO ₹29</button>
+        <button class="n-btn" id="openSupportBtn">Support ₹10–₹50</button>
+      </div>
+      <button class="n-btn" id="viewBillBtn" style="display:none;width:100%;height:34px">View Official Bill / Receipt ✓</button>
+    </div>
+
     <!-- Full-App Liquid Glass UI Switch Card -->
     <div class="glass-card">
       <div class="native-head"><span>App Interface Style</span></div>
@@ -1257,7 +1348,7 @@
         <button class="style-chip" data-style-pick="liquid" style="font-size:9px;padding:7px 2px">Liquid</button>
         <button class="style-chip" data-style-pick="iphone" style="font-size:9px;padding:7px 2px">iPhone</button>
         <button class="style-chip" data-style-pick="nothing" style="font-size:9px;padding:7px 2px">Nothing</button>
-        <button class="style-chip" data-style-pick="nothing2" style="font-size:9px;padding:7px 2px">Nothing 2</button>
+        <button class="style-chip" data-style-pick="nothing2" style="font-size:9px;padding:7px 2px">Nothing 2<span class="pro-tag" data-pro-hide>PRO</span></button>
       </div>
       <div class="native-head" style="margin-top:4px"><span>Permanent Menu Style (1 – 6)</span></div>
       <div class="menu-picker-grid" id="menuPickerSettings">
@@ -1365,7 +1456,7 @@
       <div class="trow"><span>Hide Sensitive Content</span><div class="switch" data-toggle="hideSensitive"></div></div>
       <div class="trow"><span>Music -10s / +10s Buttons</span><div class="switch on" data-toggle="musicFf"></div></div>
       <div class="trow"><span>NOTHING Obsidian Red Mode</span><div class="switch" data-toggle="nothingMode"></div></div>
-      <div class="trow"><span>Nothing 2 (Clean OS UI)</span><div class="switch" data-toggle="nothing2Mode"></div></div>
+      <div class="trow"><span>Nothing 2 (Clean OS UI)<span class="pro-tag" data-pro-hide>PRO</span></span><div class="switch" data-toggle="nothing2Mode"></div></div>
       <div class="trow"><span>Show Red Dot in Camera Pill</span><div class="switch" data-toggle="pillRedDot"></div></div>
       <div class="trow"><span>Show Face ID Icon in Pill</span><div class="switch on" data-toggle="pillFaceIcon"></div></div>
       <div class="trow"><span>Show 3 White Wave Lines</span><div class="switch on" data-toggle="pillWaveLines"></div></div>
@@ -1497,6 +1588,122 @@
 
     <div class="footer-note" style="font-size:10.5px;letter-spacing:0.1em;padding-top:8px">
       Designed by AB Studio
+    </div>
+  </div>
+</div>
+
+<!-- === AB STUDIO ₹29 LIFETIME PRO & DEVELOPER SUPPORT MODAL === -->
+<div class="pro-overlay" id="proModal">
+  <div class="pro-sheet">
+    <div class="native-head">
+      <span>AB STUDIO · PRO &amp; SUPPORT</span>
+      <button class="mini-act" id="closeProModalBtn">×</button>
+    </div>
+    <div class="pro-tabs">
+      <button class="pro-tab active" data-pro-tab="pro">PRO Lifetime · ₹29</button>
+      <button class="pro-tab" data-pro-tab="support">Support · ₹10–₹50</button>
+    </div>
+
+    <!-- TAB 1: ₹29 LIFETIME PRO -->
+    <div id="proPanePro" style="display:flex;flex-direction:column;gap:10px">
+      <div class="pro-perks">
+        <div class="pro-perk">✓ 100% Ad-Free (No Ads)</div>
+        <div class="pro-perk">✓ All Face-Unlock Styles</div>
+        <div class="pro-perk">✓ Live Sports Scores</div>
+        <div class="pro-perk">✓ Nothing 2 Clean OS</div>
+      </div>
+
+      <div class="pro-id-box">
+        <div>
+          <div style="font-size:9px;color:rgba(255,255,255,0.58);letter-spacing:0.1em">YOUR UNIQUE DEVICE ID (LOCKED)</div>
+          <div class="pro-id-val" id="proDeviceIdTxt">NDB-XXXX-XXXX</div>
+        </div>
+        <button class="mini-act" id="copyDeviceIdBtn" style="padding:6px 10px">Copy</button>
+      </div>
+
+      <div id="proActiveBox" style="display:none;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.5);border-radius:14px;padding:12px;text-align:center">
+        <div style="font-size:15px;font-weight:800;color:#4ade80">LIFETIME PRO ACTIVE ✓</div>
+        <div style="font-size:11px;color:#d1fae5;margin:4px 0 8px" id="proActiveSub">Is phone par saare PRO features hamesha ke liye unlock hain!</div>
+        <button class="pro-cta" id="proModalViewBillBtn" style="background:#22c55e;color:#04130a">View Official Bill / Receipt</button>
+      </div>
+
+      <div id="proBuyBox" style="display:flex;flex-direction:column;gap:9px">
+        <div style="font-size:11px;color:rgba(255,255,255,0.75);text-align:center">
+          Step 1: PhonePe QR scan karke <b style="color:#fff">₹29</b> pay karein (<b>ANKIT BAGARIYA</b>)
+        </div>
+        <div class="pro-qr-wrap">
+          <img src="phonepe_qr.png" alt="PhonePe QR - ANKIT BAGARIYA">
+          <div style="font-size:10px;font-weight:800;color:#111;margin-top:4px">Pay ₹29 · ANKIT BAGARIYA</div>
+        </div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.75);text-align:center">
+          Step 2: Apna Phone Number &amp; UPI UTR dal kar approval bhejein:
+        </div>
+        <input class="pro-inp" id="proPhoneInp" type="tel" maxlength="12" placeholder="Aapka Phone Number (10 digits)">
+        <input class="pro-inp" id="proUtrInp" type="text" maxlength="20" placeholder="UPI UTR / Ref No. (12 digits)">
+        <button class="pro-cta wa" id="sendProWaBtn">Send Approval Request on WhatsApp →</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+          <button class="pro-cta ghost" id="sendProMailBtn" style="font-size:11px;padding:9px">Email Backup</button>
+          <button class="pro-cta ghost" id="checkProNowBtn" style="font-size:11px;padding:9px">Check PRO Status</button>
+        </div>
+        <div id="proCheckMsg" style="font-size:10.5px;color:#9ca3af;text-align:center">
+          Approve hote hi is phone par PRO automatically unlock ho jayega aur Official Bill ban kar aa jayega!
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: DEVELOPER SUPPORT (₹10 - ₹50) -->
+    <div id="proPaneSupport" style="display:none;flex-direction:column;gap:10px">
+      <div style="font-size:11.5px;color:rgba(255,255,255,0.78);text-align:center;line-height:1.45">
+        AB Studio ko support karein ❤️ — apni pasand se <b style="color:#fff">₹10 se ₹50</b> tak kuch bhi pay kar sakte hain!
+      </div>
+      <div class="amt-chips" id="supportAmtChips">
+        <button class="amt-chip" data-sup-amt="10">₹10</button>
+        <button class="amt-chip" data-sup-amt="20">₹20</button>
+        <button class="amt-chip" data-sup-amt="30">₹30</button>
+        <button class="amt-chip" data-sup-amt="40">₹40</button>
+        <button class="amt-chip active" data-sup-amt="49">₹49 ★</button>
+        <button class="amt-chip" data-sup-amt="50">₹50</button>
+      </div>
+      <div class="pro-qr-wrap">
+        <img src="phonepe_qr.png" alt="PhonePe QR - ANKIT BAGARIYA">
+        <div style="font-size:11px;font-weight:800;color:#111;margin-top:4px" id="supQrLabel">Support ₹49 · ANKIT BAGARIYA</div>
+      </div>
+      <input class="pro-inp" id="supNameInp" maxlength="28" placeholder="Aapka Naam (Receipt par aayega)">
+      <input class="pro-inp" id="supUtrInp" maxlength="20" placeholder="UPI UTR / Ref No. (optional)">
+      <button class="pro-cta wa" id="sendSupWaBtn">Confirm Support &amp; Get Bill →</button>
+      <div style="font-size:10px;color:#9ca3af;text-align:center">Note: Support plan voluntary donation hai — PRO features ke liye ₹29 PRO tab use karein.</div>
+    </div>
+  </div>
+</div>
+
+<!-- === OFFICIAL DIGITAL BILL / RECEIPT MODAL === -->
+<div class="pro-overlay" id="billModal">
+  <div class="pro-sheet" style="gap:12px">
+    <div class="native-head">
+      <span>OFFICIAL PAYMENT BILL</span>
+      <button class="mini-act" id="closeBillModalBtn">×</button>
+    </div>
+    <div class="bill-card" id="billCardDom">
+      <div class="bill-stamp">PAID ✓</div>
+      <div style="font-size:10px;letter-spacing:0.16em;color:#d71921;font-weight:800">AB STUDIO</div>
+      <div style="font-size:18px;font-weight:800;color:#fff;margin-bottom:4px">Nothing Dynamic Bar</div>
+      <div class="bill-row"><span>Invoice No.</span><span id="billInvTxt">AB-NDB-2026-0001</span></div>
+      <div class="bill-row"><span>Date</span><span id="billDateTxt">—</span></div>
+      <div class="bill-row"><span>Plan</span><span id="billPlanTxt">Lifetime PRO</span></div>
+      <div class="bill-row"><span>Device ID</span><span id="billDevTxt">NDB-XXXX-XXXX</span></div>
+      <div class="bill-row"><span>Customer</span><span id="billCustTxt">Verified User</span></div>
+      <div class="bill-row"><span>Payment Mode</span><span>PhonePe / UPI</span></div>
+      <div class="bill-row" style="border-bottom:0;padding-top:4px;font-size:15px">
+        <span style="color:#fff;font-weight:700">Total Paid</span>
+        <span style="color:#4ade80;font-size:18px" id="billAmtTxt">₹29</span>
+      </div>
+      <div style="font-size:9.5px;color:rgba(255,255,255,0.52);text-align:center;margin-top:4px">
+        Authorized by Ankit Bagariya (AB Studio) · Thank you for your support!
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="pro-cta" id="saveBillPngBtn">Save Bill PNG</button>
+      <button class="pro-cta ghost" id="shareBillBtn">Share Bill</button>
     </div>
   </div>
 </div>
@@ -2075,7 +2282,7 @@
       const live = (m.id==='music' && st.media.active && st.media.playing) || (m.id==='call' && !!st.call)
         || (m.id==='delivery' && !!st.delivery) || (m.id==='map' && !!st.nav)
         || (m.id==='timer' && st.timerRunning) || (m.id==='recorder' && st.recOn);
-      return `<button class="mode-card ${m.id===st.mode?'active':''}" data-mode="${m.id}">${live?'<span class="ldot"></span>':''}${svg(m.icon)}<span class="mode-name">${m.label}</span></button>`;
+      return `<button class="mode-card ${m.id===st.mode?'active':''}" data-mode="${m.id}" style="position:relative">${live?'<span class="ldot"></span>':''}${(m.id==='sports' && !proState.isPro)?'<span class="pro-mode-lock">PRO</span>':''}${svg(m.icon)}<span class="mode-name">${m.label}</span></button>`;
     }).join('');
     if (html !== lastGridSig) {
       lastGridSig = html;
@@ -2167,6 +2374,7 @@
   modeGrid.addEventListener('click', (e) => {
     const c = e.target.closest('[data-mode]');
     if (!c) return;
+    if (c.dataset.mode === 'sports' && !proState.isPro) { vib(12); openProModal('pro'); return; }
     clearTimeout(autoHideTimer);
     st.mode = c.dataset.mode;
     st.expanded = true;
@@ -2229,6 +2437,7 @@
   });
   document.querySelectorAll('[data-style-pick]').forEach(btn => btn.addEventListener('click', () => {
     const p = btn.dataset.stylePick;
+    if (p === 'nothing2' && !proState.isPro) { vib(12); openProModal('pro'); return; }
     settings.nothing2Mode = (p === 'nothing2');
     settings.nothingMode = (p === 'nothing');
     settings.iphoneMode = (p === 'iphone');
@@ -2410,15 +2619,17 @@
   let selLock = (B && B.getLockStyle) ? B.getLockStyle() : 'lock_glow';
 
   function renderAnimStudio() {
-    document.getElementById('unlockAnimGrid').innerHTML = UNLOCK_STYLES.map(s => `
-      <div class="anim-card ${s.id === selUnlock ? 'selected' : ''}" data-pick-unlock="${s.id}">
-        <span class="anim-badge">ON</span>
+    document.getElementById('unlockAnimGrid').innerHTML = UNLOCK_STYLES.map(s => {
+      const locked = (s.id !== 'rgb_ring' && !proState.isPro);
+      return `
+      <div class="anim-card ${s.id === selUnlock ? 'selected' : ''}" data-pick-unlock="${s.id}" style="position:relative">
+        ${locked ? '<span class="pro-mode-lock" style="top:8px;right:8px">PRO</span>' : '<span class="anim-badge">ON</span>'}
         <div class="anim-thumb">${s.thumb}</div>
         <div class="anim-name">${s.name}</div>
         <div class="anim-sub">${s.sub}</div>
-        <button class="anim-prev-btn" data-prev-style="${s.id}">Preview on Camera</button>
-      </div>
-    `).join('');
+        <button class="anim-prev-btn" data-prev-style="${s.id}">${locked ? 'Unlock ₹29' : 'Preview on Camera'}</button>
+      </div>`;
+    }).join('');
   }
 
   const animPage = document.getElementById('animPage');
@@ -2544,12 +2755,14 @@
     const pv = e.target.closest('[data-prev-style]');
     if (pv) {
       e.stopPropagation();
+      if (pv.dataset.prevStyle !== 'rgb_ring' && !proState.isPro) { vib(12); openProModal('pro'); return; }
       vib(10);
       if (B && B.previewAnimStyle) B.previewAnimStyle(pv.dataset.prevStyle);
       return;
     }
     const u = e.target.closest('[data-pick-unlock]');
     if (u) {
+      if (u.dataset.pickUnlock !== 'rgb_ring' && !proState.isPro) { vib(12); openProModal('pro'); return; }
       selUnlock = u.dataset.pickUnlock;
       if (B && B.setUnlockStyle) B.setUnlockStyle(selUnlock);
       vib(10); renderAnimStudio();
@@ -2609,6 +2822,7 @@
   document.querySelectorAll('[data-pill-opt]').forEach(b => b.addEventListener('click', () => { settings.pillStyle=b.dataset.pillOpt; applySettings(); saveSettings(); }));
   document.querySelectorAll('[data-toggle]').forEach(s => s.addEventListener('click', () => {
     const k = s.dataset.toggle;
+    if (k === 'nothing2Mode' && !settings.nothing2Mode && !proState.isPro) { vib(12); openProModal('pro'); return; }
     settings[k] = !settings[k];
     if (k === 'nothing2Mode' && settings.nothing2Mode) { settings.nothingMode = false; settings.iphoneMode = false; }
     if (k === 'nothingMode' && settings.nothingMode) { settings.nothing2Mode = false; settings.iphoneMode = false; }
@@ -2740,8 +2954,223 @@
   if (B && B.isPillFaceIcon) { try { settings.pillFaceIcon = !!B.isPillFaceIcon(); } catch {} }
   if (B && B.isPillWaveLines) { try { settings.pillWaveLines = !!B.isPillWaveLines(); } catch {} }
   if (B && B.isBarEnabled) { try { settings.barEnabled = !!B.isBarEnabled(); } catch {} }
+  // === AB STUDIO LIFETIME PRO (₹29), SUPPORT (₹10–₹50) & AUTO DIGITAL BILL ===
+  const WA_ADMIN = '918233485161';
+  let proState = { isPro: false, deviceId: 'NDB-XXXX-XXXX', inv: '', amt: 29, dt: '', plan: 'Lifetime PRO', pendingPhone: '', pendingUtr: '' };
+  let activeBill = null;
+  let supAmt = 49;
+
+  function loadLocalProState() {
+    if (B && B.getProStatusJson) {
+      try { proState = { ...proState, ...JSON.parse(B.getProStatusJson() || '{}') }; } catch {}
+    }
+    updateProUi();
+  }
+
+  function updateProUi() {
+    const isP = !!proState.isPro;
+    const topBtn = document.getElementById('proTopBtn');
+    const topTxt = document.getElementById('proTopTxt');
+    if (topTxt) topTxt.textContent = isP ? 'PRO ✓' : 'PRO ₹29';
+    if (topBtn) {
+      topBtn.style.borderColor = isP ? '#22c55e' : 'rgba(215,25,33,0.75)';
+      topBtn.style.color = isP ? '#4ade80' : '#fff';
+    }
+    document.querySelectorAll('[data-pro-hide]').forEach(el => { el.style.display = isP ? 'none' : 'inline-block'; });
+    const cTitle = document.getElementById('proCardTitle');
+    const cBadge = document.getElementById('proCardBadge');
+    const cSub = document.getElementById('proCardSub');
+    const vBill = document.getElementById('viewBillBtn');
+    const oPro = document.getElementById('openProBtn');
+    if (cTitle) cTitle.textContent = isP ? 'Lifetime PRO Unlocked ✓' : 'Nothing Dynamic Bar PRO';
+    if (cBadge) { cBadge.textContent = isP ? 'ACTIVE ✓' : '₹29 LIFETIME'; cBadge.className = 'pro-tag' + (isP ? ' ok' : ''); }
+    if (cSub) cSub.textContent = isP
+      ? `Invoice ${proState.inv || 'Verified'} · Is phone (${proState.deviceId}) par No Ads & sabhi PRO features lifetime active hain!`
+      : 'No Ads · All Face-Unlock Pro Styles · Live Sports Scores · Nothing 2 Clean OS Theme — Ek baar pay, Lifetime unlock!';
+    if (vBill) vBill.style.display = isP ? 'block' : 'none';
+    if (oPro) oPro.textContent = isP ? 'PRO Active ✓' : 'Unlock PRO ₹29';
+    const devTxt = document.getElementById('proDeviceIdTxt');
+    if (devTxt) devTxt.textContent = proState.deviceId || 'NDB-XXXX-XXXX';
+    const pAct = document.getElementById('proActiveBox');
+    const pBuy = document.getElementById('proBuyBox');
+    if (pAct) pAct.style.display = isP ? 'block' : 'none';
+    if (pBuy) pBuy.style.display = isP ? 'none' : 'flex';
+    const pInp = document.getElementById('proPhoneInp');
+    const uInp = document.getElementById('proUtrInp');
+    if (pInp && !pInp.value && proState.pendingPhone) pInp.value = proState.pendingPhone;
+    if (uInp && !uInp.value && proState.pendingUtr) uInp.value = proState.pendingUtr;
+    if (isP && proState.inv) {
+      document.getElementById('proActiveSub').textContent = `Device ${proState.deviceId} · Invoice ${proState.inv} · Lifetime Active!`;
+    }
+    lastGridSig = '';
+  }
+
+  function openProModal(tab) {
+    loadLocalProState();
+    switchProTab(tab || 'pro');
+    document.getElementById('proModal').classList.add('open');
+  }
+  function switchProTab(t) {
+    document.querySelectorAll('[data-pro-tab]').forEach(b => b.classList.toggle('active', b.dataset.proTab === t));
+    document.getElementById('proPanePro').style.display = (t === 'pro') ? 'flex' : 'none';
+    document.getElementById('proPaneSupport').style.display = (t === 'support') ? 'flex' : 'none';
+  }
+  function showOfficialBill(bill) {
+    activeBill = bill;
+    document.getElementById('billInvTxt').textContent = bill.inv || 'AB-NDB-2026-0001';
+    document.getElementById('billDateTxt').textContent = bill.dt || new Date().toISOString().slice(0,10);
+    document.getElementById('billPlanTxt').textContent = bill.plan || 'Lifetime PRO';
+    document.getElementById('billDevTxt').textContent = bill.deviceId || proState.deviceId;
+    document.getElementById('billCustTxt').textContent = bill.customer || 'Verified User';
+    document.getElementById('billAmtTxt').textContent = '₹' + (bill.amt || 29);
+    document.getElementById('billModal').classList.add('open');
+  }
+
+  function buildBillPngDataUrl(b) {
+    const cv = document.createElement('canvas');
+    cv.width = 720; cv.height = 980;
+    const ctx = cv.getContext('2d');
+    const rr = (x,y,w,h,r) => {
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); return; }
+      ctx.beginPath(); ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+      ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h); ctx.lineTo(x+r,y+h);
+      ctx.quadraticCurveTo(x,y+h,x,y+h-r); ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+    };
+    ctx.fillStyle = '#07080b'; ctx.fillRect(0, 0, 720, 980);
+    ctx.fillStyle = '#111319';
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 3;
+    rr(44, 48, 632, 884, 34); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#d71921'; ctx.fillRect(44, 48, 632, 16);
+    ctx.fillStyle = '#d71921'; ctx.font = 'bold 22px sans-serif'; ctx.fillText('AB STUDIO · OFFICIAL RECEIPT', 88, 128);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 42px sans-serif'; ctx.fillText('Nothing Dynamic Bar', 88, 184);
+    ctx.fillStyle = 'rgba(34,197,94,0.18)'; ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 3;
+    rr(486, 98, 146, 52, 26); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#4ade80'; ctx.font = 'bold 24px sans-serif'; ctx.fillText('PAID ✓', 518, 132);
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(88, 224); ctx.lineTo(632, 224); ctx.stroke();
+
+    const rows = [
+      ['Invoice No.', b.inv || 'AB-NDB-2026-0001'],
+      ['Date', b.dt || ''],
+      ['Plan', b.plan || 'Lifetime PRO'],
+      ['Device ID', b.deviceId || ''],
+      ['Customer', b.customer || 'Verified User'],
+      ['Payment Mode', 'PhonePe / UPI (Verified)'],
+      ['Merchant', 'ANKIT BAGARIYA'],
+    ];
+    let y = 290;
+    rows.forEach(([k, v]) => {
+      ctx.fillStyle = '#9ca3af'; ctx.font = '24px sans-serif'; ctx.fillText(k, 88, y);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 24px monospace';
+      ctx.textAlign = 'right'; ctx.fillText(String(v), 632, y); ctx.textAlign = 'left';
+      ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.beginPath(); ctx.moveTo(88, y + 24); ctx.lineTo(632, y + 24); ctx.stroke();
+      y += 74;
+    });
+    ctx.fillStyle = 'rgba(34,197,94,0.12)'; ctx.strokeStyle = 'rgba(34,197,94,0.5)';
+    rr(88, 800, 544, 72, 18); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 30px sans-serif'; ctx.fillText('TOTAL PAID', 116, 847);
+    ctx.fillStyle = '#4ade80'; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'right';
+    ctx.fillText('₹' + (b.amt || 29), 604, 849); ctx.textAlign = 'left';
+    ctx.fillStyle = '#6b7280'; ctx.font = '19px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Authorized by Ankit Bagariya (AB Studio) · Thank you!', 360, 910);
+    return cv.toDataURL('image/png');
+  }
+
+  window.onProStatus = (res) => {
+    if (!res) return;
+    proState = { ...proState, ...res };
+    updateProUi();
+    renderAnimStudio();
+    renderAll(true);
+    const msgEl = document.getElementById('proCheckMsg');
+    if (msgEl && res.msg) msgEl.textContent = res.msg;
+    if (res.isPro && (res.justApproved || res.unseenBill)) {
+      if (B && B.markProBillSeen) B.markProBillSeen();
+      showOfficialBill({
+        inv: res.inv || 'AB-NDB-2026-PRO',
+        dt: res.dt || new Date().toISOString().slice(0,10),
+        plan: res.plan || 'Lifetime PRO',
+        deviceId: res.deviceId,
+        customer: res.pendingPhone ? ('+91 ' + res.pendingPhone) : 'Verified PRO User',
+        amt: res.amt || 29
+      });
+    }
+  };
+
+  document.getElementById('proTopBtn').addEventListener('click', () => { vib(8); openProModal('pro'); });
+  document.getElementById('openProBtn').addEventListener('click', () => { vib(8); openProModal('pro'); });
+  document.getElementById('openSupportBtn').addEventListener('click', () => { vib(8); openProModal('support'); });
+  document.getElementById('closeProModalBtn').addEventListener('click', () => document.getElementById('proModal').classList.remove('open'));
+  document.getElementById('closeBillModalBtn').addEventListener('click', () => document.getElementById('billModal').classList.remove('open'));
+  document.getElementById('viewBillBtn').addEventListener('click', () => showOfficialBill({
+    inv: proState.inv, dt: proState.dt, plan: proState.plan || 'Lifetime PRO',
+    deviceId: proState.deviceId, customer: proState.pendingPhone ? ('+91 ' + proState.pendingPhone) : 'Verified PRO User', amt: proState.amt || 29
+  }));
+  document.getElementById('proModalViewBillBtn').addEventListener('click', () => {
+    document.getElementById('proModal').classList.remove('open');
+    document.getElementById('viewBillBtn').click();
+  });
+  document.querySelectorAll('[data-pro-tab]').forEach(b => b.addEventListener('click', () => { vib(6); switchProTab(b.dataset.proTab); }));
+  document.getElementById('copyDeviceIdBtn').addEventListener('click', () => {
+    if (B && B.copyText) B.copyText(proState.deviceId);
+  });
+  document.getElementById('checkProNowBtn').addEventListener('click', () => {
+    document.getElementById('proCheckMsg').textContent = 'Checking approval status...';
+    if (B && B.syncProStatus) B.syncProStatus();
+  });
+
+  function buildProRequestText() {
+    const ph = (document.getElementById('proPhoneInp').value || '').trim();
+    const utr = (document.getElementById('proUtrInp').value || '').trim();
+    if (B && B.saveProPending) B.saveProPending(ph, utr);
+    return `Nothing Dynamic Bar — Lifetime PRO (₹29) Approval Request\nDevice ID: ${proState.deviceId}\nPhone: ${ph || 'Not entered'}\nUPI UTR: ${utr || 'Not entered'}\nPaid to: ANKIT BAGARIYA (PhonePe QR)\n\nPlease Approve & send Official Bill!`;
+  }
+  document.getElementById('sendProWaBtn').addEventListener('click', () => {
+    const ph = (document.getElementById('proPhoneInp').value || '').replace(/\D/g, '');
+    if (ph.length < 10) { document.getElementById('proCheckMsg').textContent = 'Pehle apna 10-digit Phone Number daalein!'; return; }
+    const msg = buildProRequestText();
+    if (B && B.openWhatsAppUrl) B.openWhatsAppUrl(WA_ADMIN, msg);
+  });
+  document.getElementById('sendProMailBtn').addEventListener('click', () => {
+    const msg = buildProRequestText();
+    if (B && B.openSupportEmail) B.openSupportEmail('PRO ₹29 Approval — ' + proState.deviceId, msg);
+  });
+
+  document.getElementById('supportAmtChips').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-sup-amt]');
+    if (!c) return;
+    supAmt = +c.dataset.supAmt || 49;
+    document.querySelectorAll('[data-sup-amt]').forEach(x => x.classList.toggle('active', x === c));
+    document.getElementById('supQrLabel').textContent = `Support ₹${supAmt} · ANKIT BAGARIYA`;
+    vib(6);
+  });
+  document.getElementById('sendSupWaBtn').addEventListener('click', () => {
+    const nm = (document.getElementById('supNameInp').value || 'AB Studio Fan').trim();
+    const utr = (document.getElementById('supUtrInp').value || 'N/A').trim();
+    const dt = new Date().toISOString().slice(0,10);
+    const inv = 'AB-SUP-' + dt.replace(/-/g,'').slice(2) + '-' + String(Math.floor(100 + Math.random()*899));
+    const msg = `AB Studio Developer Support ❤️\nAmount: ₹${supAmt}\nName: ${nm}\nUTR: ${utr}\nDevice ID: ${proState.deviceId}\nRef Bill: ${inv}`;
+    if (B && B.openWhatsAppUrl) B.openWhatsAppUrl(WA_ADMIN, msg);
+    document.getElementById('proModal').classList.remove('open');
+    showOfficialBill({ inv, dt, plan: 'Developer Support', deviceId: proState.deviceId, customer: nm, amt: supAmt });
+  });
+
+  document.getElementById('saveBillPngBtn').addEventListener('click', () => {
+    if (!activeBill) return;
+    const url = buildBillPngDataUrl(activeBill);
+    const fn = (activeBill.inv || 'AB_Studio_Bill').replace(/[^A-Za-z0-9_-]/g,'_') + '.png';
+    if (B && B.saveBillImage) B.saveBillImage(url, fn);
+  });
+  document.getElementById('shareBillBtn').addEventListener('click', () => {
+    if (!activeBill) return;
+    const txt = `AB STUDIO — OFFICIAL RECEIPT (PAID ✓)\nApp: Nothing Dynamic Bar\nInvoice: ${activeBill.inv}\nDate: ${activeBill.dt}\nPlan: ${activeBill.plan}\nAmount: ₹${activeBill.amt}\nDevice ID: ${activeBill.deviceId}\nCustomer: ${activeBill.customer}\nAuthorized by Ankit Bagariya (AB Studio)`;
+    if (B && B.shareBillText) B.shareBillText(txt);
+  });
+
+  loadLocalProState();
   applySettings();
   window.syncNativeStatus();
+  if (B && B.syncProStatus) setTimeout(() => { try { B.syncProStatus(); } catch {} }, 1500);
   // Auto-fetch real live weather location on boot whenever Location permission is granted!
   if (B && B.hasLocationPerm && B.hasLocationPerm() && B.requestLocationWeather) {
     setTimeout(() => { try { B.requestLocationWeather(); } catch {} }, 1200);

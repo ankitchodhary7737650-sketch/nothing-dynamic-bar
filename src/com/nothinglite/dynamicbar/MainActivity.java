@@ -6,6 +6,8 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.appwidget.AppWidgetManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -99,6 +101,7 @@ public class MainActivity extends Activity {
 
         // Anonymous daily active user / install counter (zero PII, background thread)
         UsageCounter.ping(this);
+        syncProLicenseSilently();
 
         if (Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
@@ -124,6 +127,19 @@ public class MainActivity extends Activity {
             adCls.getMethod("onResume", Activity.class).invoke(null, this);
         } catch (Throwable ignored) {}
         UsageCounter.ping(this);
+        syncProLicenseSilently();
+    }
+
+    private void syncProLicenseSilently() {
+        ProManager.syncAsync(this, json -> {
+            if (ProManager.isPro(MainActivity.this)) {
+                try {
+                    Class<?> adCls = Class.forName("com.nothinglite.dynamicbar.AdManager");
+                    adCls.getMethod("hideAllAds").invoke(null);
+                } catch (Throwable ignored) {}
+            }
+            evalJs("window.onProStatus && window.onProStatus(" + json + ");");
+        });
     }
 
     @Override
@@ -1457,6 +1473,92 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getAppVersion() {
             return getInstalledVersionName();
+        }
+
+        // === LIFETIME PRO LICENSE, PHONEPE QR REQUEST & DIGITAL BILL ===
+        @JavascriptInterface
+        public boolean isPro() {
+            return ProManager.isPro(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String getProStatusJson() {
+            return ProManager.getStatusJson(MainActivity.this, false, false, "");
+        }
+
+        @JavascriptInterface
+        public void syncProStatus() {
+            syncProLicenseSilently();
+        }
+
+        @JavascriptInterface
+        public void markProBillSeen() {
+            ProManager.markBillSeen(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void saveProPending(String phone, String utr) {
+            ProManager.savePendingRequest(MainActivity.this, phone, utr);
+        }
+
+        @JavascriptInterface
+        public void openWhatsAppUrl(String waDigits, String message) {
+            runOnUiThread(() -> {
+                try {
+                    String num = waDigits == null ? "918233485161" : waDigits.replaceAll("[^0-9]", "");
+                    String enc = Uri.encode(message == null ? "" : message);
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + num + "?text=" + enc));
+                    startActivity(i);
+                } catch (Throwable e) {
+                    Toast.makeText(MainActivity.this, "WhatsApp nahi mila — Request copy karke bhejein", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openSupportEmail(String subject, String body) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SENDTO);
+                    i.setData(Uri.parse("mailto:ankitchodhary7737650@gmail.com"
+                            + "?subject=" + Uri.encode(subject == null ? "Nothing Dynamic Bar PRO" : subject)
+                            + "&body=" + Uri.encode(body == null ? "" : body)));
+                    startActivity(Intent.createChooser(i, "Send Approval Request"));
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void copyText(String text) {
+            runOnUiThread(() -> {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Nothing Dynamic Bar", text));
+                    Toast.makeText(MainActivity.this, "Copied ✓", Toast.LENGTH_SHORT).show();
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public boolean saveBillImage(String dataUrl, String fileName) {
+            boolean ok = ProManager.savePngDataUrlToDownloads(MainActivity.this, dataUrl, fileName);
+            runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    ok ? "Bill saved in Downloads ✓" : "Save fail — screenshot le lo",
+                    Toast.LENGTH_SHORT).show());
+            return ok;
+        }
+
+        @JavascriptInterface
+        public void shareBillText(String text) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_SUBJECT, "AB Studio Official Receipt");
+                    i.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                    startActivity(Intent.createChooser(i, "Share Official Bill"));
+                } catch (Throwable ignored) {}
+            });
         }
 
         @JavascriptInterface

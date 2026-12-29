@@ -133,7 +133,7 @@ final class UsageCounter {
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(5000);
             conn.setUseCaches(false);
-            conn.setRequestProperty("User-Agent", "NothingDynamicBar/1.11");
+            conn.setRequestProperty("User-Agent", "NothingDynamicBar/1.12");
             int code = conn.getResponseCode();
             return code >= 200 && code < 300;
         } catch (Throwable ignored) {

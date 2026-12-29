@@ -89,10 +89,19 @@ public final class AdManager {
     public static void init(Activity activity, FrameLayout rootContainer) {
         if (!AdConfig.ENABLE_REAL_ADMOB || activity == null) return;
         rootRef = rootContainer;
+        if (ProManager.isPro(activity)) {
+            Log.d(TAG, "PRO unlocked — ads disabled");
+            hideAllAds();
+            return;
+        }
         MobileAds.initialize(activity, status -> {
             sdkReady = true;
             Log.d(TAG, "MobileAds initialized");
             MAIN.post(() -> {
+                if (ProManager.isPro(activity)) {
+                    hideAllAds();
+                    return;
+                }
                 attachBottomBanner(activity, rootContainer);
                 preloadInterstitial(activity);
                 preloadRewardedInterstitial(activity);
@@ -100,8 +109,33 @@ public final class AdManager {
         });
     }
 
+    public static void hideAllAds() {
+        MAIN.post(() -> {
+            interstitialAd = null;
+            rewardedInterAd = null;
+            if (bannerView != null) {
+                try {
+                    bannerView.setVisibility(View.GONE);
+                    if (rootRef != null) rootRef.removeView(bannerView);
+                    bannerView.destroy();
+                } catch (Throwable ignored) {}
+                bannerView = null;
+            }
+            if (rootRef != null) {
+                setWebBottomMarginPx(rootRef, 0);
+            }
+            bannerState = "PRO (Ad-Free)";
+            interState = "PRO";
+            rewardState = "PRO";
+        });
+    }
+
     public static void onResume(Activity activity) {
         if (!AdConfig.ENABLE_REAL_ADMOB || activity == null) return;
+        if (ProManager.isPro(activity)) {
+            hideAllAds();
+            return;
+        }
         MAIN.post(() -> {
             if (bannerView != null) {
                 try { bannerView.resume(); } catch (Throwable ignored) {}
@@ -239,6 +273,7 @@ public final class AdManager {
     }
 
     public static void showInterstitialIfReady(Activity activity) {
+        if (activity == null || ProManager.isPro(activity)) return;
         long now = System.currentTimeMillis();
         if (interstitialAd == null || (now - lastInterMs) < AdConfig.INTERSTITIAL_COOLDOWN_MS) return;
         lastInterMs = now;
@@ -269,6 +304,10 @@ public final class AdManager {
     }
 
     public static void showRewardedInterstitial(Activity activity, Runnable onReward) {
+        if (activity == null || ProManager.isPro(activity)) {
+            if (onReward != null) onReward.run();
+            return;
+        }
         if (rewardedInterAd == null) {
             preloadRewardedInterstitial(activity);
             return;
